@@ -74,7 +74,9 @@
             <form
                 method="post"
                 action="{% url 'dashboard:manage_book_delete' book.pk %}"
+                data-confirm-title="Delete Book"
                 data-confirm="Delete '{{ book.title }}' from the catalogue? Books in past orders cannot be deleted."
+                data-confirm-ok="Delete Book"
                 class="manage-inline-form"
             >
                 {% csrf_token %}

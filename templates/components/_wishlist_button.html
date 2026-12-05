@@ -10,7 +10,9 @@
     data-book-title="{{ book.title }}"
     {% if wishlist_mode %}
         data-wishlist-style="remove"
-        data-confirm="Remove &quot;{{ book.title }}&quot; from your wishlist?"
+        data-confirm-title="Remove from Wishlist"
+        data-confirm="Remove '{{ book.title }}' from your wishlist?"
+        data-confirm-ok="Remove"
     {% endif %}
     aria-pressed="{% if is_saved %}true{% else %}false{% endif %}"
     aria-label="{% if is_saved %}Remove {{ book.title }} from Wishlist{% else %}Save {{ book.title }} to Wishlist{% endif %}"

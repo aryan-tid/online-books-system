@@ -42,7 +42,9 @@
                     action="{% url 'dashboard:manage_user_role' managed_user.pk %}"
                     data-ajax-form
                     data-swap-target="#manage-user-{{ managed_user.pk }}"
+                    data-confirm-title="Change User Role"
                     data-confirm="{% if managed_user.is_admin_role %}Demote {{ managed_user.display_name }} to Customer?{% else %}Promote {{ managed_user.display_name }} to Administrator?{% endif %}"
+                    data-confirm-ok="{% if managed_user.is_admin_role %}Demote{% else %}Promote{% endif %}"
                     class="manage-inline-form"
                 >
                     {% csrf_token %}
@@ -79,7 +81,9 @@
                     action="{% url 'dashboard:manage_user_delete' managed_user.pk %}"
                     data-ajax-form
                     data-swap-target="#manage-user-{{ managed_user.pk }}"
+                    data-confirm-title="Delete User Account"
                     data-confirm="Delete user '{{ managed_user.display_name }}' (@{{ managed_user.username }})? Users with existing orders cannot be deleted."
+                    data-confirm-ok="Delete User"
                     class="manage-inline-form"
                 >
                     {% csrf_token %}

@@ -296,3 +296,24 @@ class CacheControlStateAndIdempotencyTests(TestCase):
         self.assertEqual(cart_admin.annotated_total_items(cart_obj), 2)
         self.assertEqual(cart_admin.annotated_total_amount(cart_obj), self.book.price * 2)
 
+    def test_contextual_confirm_dialog_attributes_and_shared_pagination_css(self) -> None:
+        from pathlib import Path
+        from apps.orders.services import place_order
+
+        # Shared pagination CSS lives in components.css and is not duplicated in catalogue.css
+        components_css = Path("static/css/components.css").read_text(encoding="utf-8")
+        catalogue_css = Path("static/css/catalogue.css").read_text(encoding="utf-8")
+        self.assertIn(".pagination {", components_css)
+        self.assertIn(".confirm-dialog-message", components_css)
+        self.assertNotIn(".pagination {", catalogue_css)
+
+        # Customer Order Detail renders friendly contextual confirm attributes
+        self.client.login(username="reader", password="Reader@12345")
+        add_to_cart(self.user, self.book.pk, quantity=1)
+        order = place_order(self.user, "10 Archival Lane, Pune", Order.PaymentMethod.COD)
+        detail_res = self.client.get(reverse("orders:order_detail", kwargs={"order_id": order.pk}))
+        self.assertContains(detail_res, 'id="confirm-dialog-accept"')
+        self.assertContains(detail_res, 'data-confirm-title="Cancel Order"')
+        self.assertContains(detail_res, f'data-confirm="Are you sure you want to cancel Order #{order.pk}?"')
+        self.assertContains(detail_res, 'data-confirm-ok="Yes, Cancel Order"')
+

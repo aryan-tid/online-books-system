@@ -680,15 +680,22 @@
 
 .confirm-dialog-message {
     margin: 0;
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--text-primary);
+    background-color: var(--bg-subtle);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    border-left: 3px solid var(--status-danger-text);
+    overflow-wrap: anywhere;
 }
 
 .confirm-dialog-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: var(--space-2);
+    gap: var(--space-3);
     padding-top: var(--space-2);
 }
 
@@ -698,8 +705,59 @@
     color: var(--text-on-accent);
 }
 
+/* Pagination Component (_pagination.html) — Shared across Catalogue & Admin */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.pagination-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.pagination-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    transition:
+        transform var(--duration-fast) var(--ease-editorial),
+        background-color var(--duration-fast) var(--ease-editorial),
+        border-color var(--duration-fast) var(--ease-editorial),
+        color var(--duration-fast) var(--ease-editorial);
+}
+
+.pagination-page.is-current {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--text-on-accent);
+}
+
+.pagination-link.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
 @media (pointer: coarse) {
-    .cart-inline-btn {
+    .cart-inline-btn,
+    .pagination-page {
         min-width: var(--touch-target-min);
         min-height: var(--touch-target-min);
     }
@@ -710,17 +768,24 @@
         background-color: var(--accent-primary);
         color: var(--text-on-accent);
     }
+
+    .pagination-page:hover:not(.is-current) {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+    }
 }
 
 @media (hover: none) and (pointer: coarse) {
-    .cart-inline-btn:active:not(:disabled) {
+    .cart-inline-btn:active:not(:disabled),
+    .pagination-page:active {
         transform: scale(0.95);
         transition-duration: var(--duration-tap);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .cart-inline-btn {
+    .cart-inline-btn,
+    .pagination-page {
         transition: none;
     }
 }

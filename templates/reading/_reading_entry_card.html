@@ -78,7 +78,9 @@
                 data-book-id="{{ entry.book.pk }}"
                 data-book-title="{{ entry.book.title }}"
                 data-reading-status-url="{% url 'reading:set_reading_status' entry.book.pk %}"
-                data-confirm="Remove &quot;{{ entry.book.title }}&quot; from your reading list?"
+                data-confirm-title="Remove from Reading List"
+                data-confirm="Remove '{{ entry.book.title }}' from your reading list?"
+                data-confirm-ok="Remove"
             >
                 Remove
             </button>

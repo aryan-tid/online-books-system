@@ -104,7 +104,13 @@
             </div>
 
             {% if order.status == "PLACED" %}
-                <form method="post" action="{% url 'orders:cancel_order' order.pk %}" data-confirm="Cancel this order and restore books to inventory?">
+                <form
+                    method="post"
+                    action="{% url 'orders:cancel_order' order.pk %}"
+                    data-confirm-title="Cancel Order"
+                    data-confirm="Are you sure you want to cancel Order #{{ order.id }}?"
+                    data-confirm-ok="Yes, Cancel Order"
+                >
                     {% csrf_token %}
                     {% idempotency_token %}
                     <button type="submit" class="btn btn-danger-outline summary-cta-full">

@@ -66,7 +66,9 @@
                         action="{% url 'dashboard:manage_order_status' order.pk %}"
                         data-ajax-form
                         data-swap-target="#manage-order-{{ order.pk }}"
+                        data-confirm-title="Cancel Customer Order"
                         data-confirm="Cancel Order #{{ order.pk }} and restore all books to inventory?"
+                        data-confirm-ok="Cancel Order"
                         class="manage-inline-form"
                     >
                         {% csrf_token %}

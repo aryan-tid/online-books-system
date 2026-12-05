@@ -275,16 +275,34 @@
     // Universal Confirmation Dialog SSOT (<dialog id="confirm-dialog">)
     let pendingConfirmCallback = null;
 
-    function openConfirmDialog(message, onConfirm) {
+    function openConfirmDialog(config, onConfirm) {
+        const opts = typeof config === "string" ? { message: config } : config || {};
+        const title = opts.title || "Please Confirm";
+        const message = opts.message || "Are you sure you want to continue?";
+        const okLabel = opts.okLabel || "Confirm";
+
         const dialog = document.getElementById("confirm-dialog");
+        const titleEl = document.getElementById("confirm-dialog-title");
         const msgEl = document.getElementById("confirm-dialog-message");
+        const acceptBtn = document.getElementById("confirm-dialog-accept");
+
         if (!dialog || typeof dialog.showModal !== "function") {
             if (window.confirm(message)) onConfirm();
             return;
         }
-        if (msgEl) msgEl.textContent = message || "Are you sure you want to continue?";
+        if (titleEl) titleEl.textContent = title;
+        if (msgEl) msgEl.textContent = message;
+        if (acceptBtn) acceptBtn.textContent = okLabel;
         pendingConfirmCallback = onConfirm;
         if (!dialog.open) dialog.showModal();
+    }
+
+    function closeConfirmDialog(confirmed) {
+        const dialog = document.getElementById("confirm-dialog");
+        const cb = pendingConfirmCallback;
+        pendingConfirmCallback = null;
+        if (dialog && dialog.open) dialog.close();
+        if (confirmed && typeof cb === "function") cb();
     }
 
     function initConfirmDialog() {
@@ -299,21 +317,29 @@
     document.addEventListener(
         "click",
         (event) => {
+            if (event.target.closest("#confirm-dialog")) return;
             const trigger = event.target.closest("[data-confirm]:not(form)");
             if (!trigger) return;
 
-            if (trigger.dataset.confirmed === "true") {
-                delete trigger.dataset.confirmed;
+            if (trigger.dataset.confirmedOnce === "true") {
+                delete trigger.dataset.confirmedOnce;
                 return;
             }
 
             event.preventDefault();
             event.stopImmediatePropagation();
-            const message = trigger.dataset.confirm || "Are you sure?";
-            openConfirmDialog(message, () => {
-                trigger.dataset.confirmed = "true";
-                trigger.click();
-            });
+            openConfirmDialog(
+                {
+                    title: trigger.dataset.confirmTitle,
+                    message: trigger.dataset.confirm,
+                    okLabel: trigger.dataset.confirmOk,
+                },
+                () => {
+                    trigger.dataset.confirmedOnce = "true";
+                    trigger.click();
+                    delete trigger.dataset.confirmedOnce;
+                }
+            );
         },
         true
     );
@@ -322,24 +348,33 @@
         "submit",
         (event) => {
             const form = event.target;
-            if (!form || !form.matches("form[data-confirm]")) return;
+            if (!form || form.closest("#confirm-dialog") || !form.matches("form[data-confirm]")) {
+                return;
+            }
 
-            if (form.dataset.confirmed === "true") {
-                delete form.dataset.confirmed;
+            if (form.dataset.confirmedOnce === "true") {
+                delete form.dataset.confirmedOnce;
                 return;
             }
 
             event.preventDefault();
             event.stopImmediatePropagation();
-            const message = form.dataset.confirm || "Are you sure?";
-            openConfirmDialog(message, () => {
-                form.dataset.confirmed = "true";
-                if (typeof form.requestSubmit === "function") {
-                    form.requestSubmit();
-                } else {
-                    form.submit();
+            openConfirmDialog(
+                {
+                    title: form.dataset.confirmTitle,
+                    message: form.dataset.confirm,
+                    okLabel: form.dataset.confirmOk,
+                },
+                () => {
+                    form.dataset.confirmedOnce = "true";
+                    if (typeof form.requestSubmit === "function") {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                    delete form.dataset.confirmedOnce;
                 }
-            });
+            );
         },
         true
     );
@@ -445,8 +480,10 @@
                 trigger.dataset.message || "Sample archival notification triggered.";
             showToast(message, variant);
         } else if (action === "confirm-cancel") {
+            event.preventDefault();
             closeConfirmDialog(false);
         } else if (action === "confirm-accept") {
+            event.preventDefault();
             closeConfirmDialog(true);
         }
     });

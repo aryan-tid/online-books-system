@@ -51,7 +51,9 @@
                                 <form
                                     method="post"
                                     action="{% url 'accounts:delete_address' addr.pk %}"
-                                    data-confirm="Delete saved address &quot;{{ addr.label }}&quot;?"
+                                    data-confirm-title="Delete Address"
+                                    data-confirm="Delete the saved address '{{ addr.label }}'?"
+                                    data-confirm-ok="Delete"
                                     data-ajax-form
                                     data-swap-target="#address-book-section"
                                 >

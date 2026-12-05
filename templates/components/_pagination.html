@@ -1,5 +1,5 @@
 {% if page_obj.has_other_pages %}
-<nav class="pagination" aria-label="Catalogue pagination">
+<nav class="pagination" aria-label="{{ pagination_label|default:'Pagination' }}">
     {% if page_obj.has_previous %}
         <a
             href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
