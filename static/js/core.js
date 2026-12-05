@@ -164,6 +164,15 @@
         trigger.setAttribute("aria-expanded", String(isOpen));
     }
 
+    function setNotificationMenuOpen(isOpen) {
+        const wrapper = document.getElementById("notification-bell-wrapper");
+        const trigger = document.querySelector('[data-action="toggle-notification-menu"]');
+        if (!wrapper || !trigger) return;
+
+        wrapper.classList.toggle("is-open", isOpen);
+        trigger.setAttribute("aria-expanded", String(isOpen));
+    }
+
     function initUserMenuHoverIntent() {
         const menu = document.getElementById("user-menu");
         if (!menu) return;
@@ -322,7 +331,7 @@
     );
 
     // Centralized event delegation via data-action & data-ajax-link
-    document.addEventListener("click", (event) => {
+    document.addEventListener("click", async (event) => {
         const ajaxLink = event.target.closest("a[data-ajax-link][data-swap-target]");
         if (ajaxLink) {
             event.preventDefault();
@@ -344,6 +353,10 @@
                 delete userMenu.dataset.pinnedOpen;
                 setUserMenuOpen(false);
             }
+            const notifWrapper = document.getElementById("notification-bell-wrapper");
+            if (notifWrapper && notifWrapper.classList.contains("is-open") && !event.target.closest("#notification-bell-wrapper")) {
+                setNotificationMenuOpen(false);
+            }
             return;
         }
 
@@ -364,6 +377,48 @@
                 }
             }
             setUserMenuOpen(nextState);
+        } else if (action === "toggle-notification-menu") {
+            const wrapper = document.getElementById("notification-bell-wrapper");
+            const nextState = !(wrapper && wrapper.classList.contains("is-open"));
+            setNotificationMenuOpen(nextState);
+        } else if (action === "read-notification") {
+            const isRead = trigger.dataset.isRead === "true";
+            const notifId = trigger.dataset.notificationId;
+            const markUrl = trigger.dataset.markReadUrl;
+            const targetHref = trigger.tagName === "A" ? trigger.getAttribute("href") : "";
+            if (!isRead && notifId && markUrl) {
+                event.preventDefault();
+                const wrapper = document.getElementById("notification-bell-wrapper");
+                const tokenInput = wrapper
+                    ? wrapper.querySelector('.notification-single-token input[name="submission_token"]')
+                    : null;
+                const formData = new FormData();
+                formData.append("notification_id", notifId);
+                if (tokenInput && tokenInput.value) {
+                    formData.append("submission_token", tokenInput.value);
+                }
+                if (targetHref) {
+                    try {
+                        await fetch(markUrl, {
+                            method: "POST",
+                            credentials: "same-origin",
+                            headers: {
+                                "X-CSRFToken": getCsrfToken(),
+                                "X-Requested-With": "XMLHttpRequest",
+                            },
+                            body: formData,
+                        });
+                    } finally {
+                        window.location.href = targetHref;
+                    }
+                } else {
+                    await performAjaxSwap(
+                        markUrl,
+                        { method: "POST", body: formData },
+                        "#notification-bell-wrapper"
+                    );
+                }
+            }
         } else if (action === "dismiss-alert") {
             const alertEl = trigger.closest(".alert");
             if (alertEl) alertEl.remove();
@@ -430,6 +485,7 @@
             const userMenu = document.getElementById("user-menu");
             if (userMenu) delete userMenu.dataset.pinnedOpen;
             setUserMenuOpen(false);
+            setNotificationMenuOpen(false);
         }
     });
 

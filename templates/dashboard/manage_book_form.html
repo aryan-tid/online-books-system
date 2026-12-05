@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% load static core_tags %}
+
+{% block title %}{% if book %}Edit {{ book.title }}{% else %}Add New Book{% endif %} — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% if book %}
+        {% include "dashboard/_manage_nav.html" with page_heading="Edit Book Edition" page_subtitle="Update metadata, pricing, cover, or inventory count for this edition." %}
+    {% else %}
+        {% include "dashboard/_manage_nav.html" with page_heading="Add New Book Edition" page_subtitle="Register a new title in the Archival Books catalogue. Blank covers auto-generate an editorial SVG cover." %}
+    {% endif %}
+
+    <div class="panel manage-form-panel">
+        <form method="post" enctype="multipart/form-data" class="form-grid" novalidate>
+            {% csrf_token %}
+            {% idempotency_token %}
+            {% include "components/_form_errors.html" with form=form %}
+
+            <div class="manage-form-columns">
+                <div class="form-field">
+                    <label for="{{ form.title.id_for_label }}" class="form-label">{{ form.title.label }}</label>
+                    {{ form.title }}
+                    {% if form.title.errors %}
+                        <div class="field-error">{{ form.title.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.isbn.id_for_label }}" class="form-label">{{ form.isbn.label }}</label>
+                    {{ form.isbn }}
+                    {% if form.isbn.errors %}
+                        <div class="field-error">{{ form.isbn.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="manage-form-columns">
+                <div class="form-field">
+                    <label for="{{ form.author.id_for_label }}" class="form-label">{{ form.author.label }}</label>
+                    {{ form.author }}
+                    {% if form.author.errors %}
+                        <div class="field-error">{{ form.author.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.new_author_name.id_for_label }}" class="form-label">{{ form.new_author_name.label }}</label>
+                    {{ form.new_author_name }}
+                    {% if form.new_author_name.errors %}
+                        <div class="field-error">{{ form.new_author_name.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="manage-form-columns">
+                <div class="form-field">
+                    <label for="{{ form.genre.id_for_label }}" class="form-label">{{ form.genre.label }}</label>
+                    {{ form.genre }}
+                    {% if form.genre.errors %}
+                        <div class="field-error">{{ form.genre.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.new_genre_name.id_for_label }}" class="form-label">{{ form.new_genre_name.label }}</label>
+                    {{ form.new_genre_name }}
+                    {% if form.new_genre_name.errors %}
+                        <div class="field-error">{{ form.new_genre_name.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="manage-form-columns manage-form-columns--three">
+                <div class="form-field">
+                    <label for="{{ form.price.id_for_label }}" class="form-label">{{ form.price.label }}</label>
+                    {{ form.price }}
+                    {% if form.price.errors %}
+                        <div class="field-error">{{ form.price.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.stock.id_for_label }}" class="form-label">{{ form.stock.label }}</label>
+                    {{ form.stock }}
+                    {% if form.stock.errors %}
+                        <div class="field-error">{{ form.stock.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.page_count.id_for_label }}" class="form-label">{{ form.page_count.label }}</label>
+                    {{ form.page_count }}
+                    {% if form.page_count.errors %}
+                        <div class="field-error">{{ form.page_count.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="manage-form-columns manage-form-columns--three">
+                <div class="form-field">
+                    <label for="{{ form.publisher_name.id_for_label }}" class="form-label">{{ form.publisher_name.label }}</label>
+                    {{ form.publisher_name }}
+                    {% if form.publisher_name.errors %}
+                        <div class="field-error">{{ form.publisher_name.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.language.id_for_label }}" class="form-label">{{ form.language.label }}</label>
+                    {{ form.language }}
+                    {% if form.language.errors %}
+                        <div class="field-error">{{ form.language.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.publication_date.id_for_label }}" class="form-label">{{ form.publication_date.label }}</label>
+                    {{ form.publication_date }}
+                    {% if form.publication_date.errors %}
+                        <div class="field-error">{{ form.publication_date.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="manage-form-columns">
+                <div class="form-field">
+                    <label for="{{ form.cover_image.id_for_label }}" class="form-label">{{ form.cover_image.label }}</label>
+                    {{ form.cover_image }}
+                    {% if form.cover_image.errors %}
+                        <div class="field-error">{{ form.cover_image.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.cover_url.id_for_label }}" class="form-label">{{ form.cover_url.label }}</label>
+                    {{ form.cover_url }}
+                    <span class="form-help">{{ form.cover_url.help_text }}</span>
+                    {% if form.cover_url.errors %}
+                        <div class="field-error">{{ form.cover_url.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.description.id_for_label }}" class="form-label">{{ form.description.label }}</label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                    <div class="field-error">{{ form.description.errors }}</div>
+                {% endif %}
+            </div>
+
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary">
+                    {% if book %}Save Changes{% else %}Create Book Edition{% endif %}
+                </button>
+                <a href="{% url 'dashboard:manage_books' %}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

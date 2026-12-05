@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 
@@ -12,6 +13,7 @@ INDIAN_MOBILE_PATTERN = r"(?:\+91[\s\-]?)?[6-9]\d{9}"
 INDIAN_PINCODE_PATTERN = r"[1-9][0-9]{5}"
 CITY_STATE_PATTERN = r"[A-Za-z][A-Za-z ]{1,49}"
 UPI_ID_PATTERN = r"[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}"
+ISBN13_PATTERN = r"97[89][0-9\-\s]{10,16}"
 
 _PERSON_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z .\-]{1,59}$")
 _USERNAME_RE = re.compile(r"^[a-z0-9_]{3,30}$")
@@ -20,6 +22,7 @@ _INDIAN_PINCODE_RE = re.compile(r"^[1-9][0-9]{5}$")
 _CITY_STATE_RE = re.compile(r"^[A-Za-z][A-Za-z ]{1,49}$")
 _UPI_ID_RE = re.compile(r"^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}$")
 _GATEWAY_REF_RE = re.compile(r"^(?:pay_sim_[A-Za-z0-9]{4,40}|TXN-[A-Za-z0-9]{4,40})$")
+_ISBN13_RE = re.compile(r"^97[89]\d{10}$")
 
 
 def validate_person_name(value: str) -> str:
@@ -131,4 +134,63 @@ def validate_gateway_reference(value: str) -> str:
     cleaned = str(value or "").strip()
     if cleaned and not _GATEWAY_REF_RE.match(cleaned):
         raise ValidationError("Invalid payment gateway reference token.")
+    return cleaned
+
+
+def validate_isbn13(value: str) -> str:
+    """Validate and normalize a 13-digit ISBN starting with 978 or 979."""
+    compact = re.sub(r"[\s\-]+", "", str(value or "").strip())
+    if not _ISBN13_RE.match(compact):
+        raise ValidationError("Enter a valid 13-digit ISBN-13 starting with 978 or 979.")
+    return compact
+
+
+def validate_positive_price(value: Decimal | int | float | str) -> Decimal:
+    """Validate that a book price is a positive decimal value."""
+    try:
+        parsed = Decimal(str(value).strip())
+    except (InvalidOperation, AttributeError, ValueError) as exc:
+        raise ValidationError("Enter a valid price in rupees.") from exc
+    if parsed <= Decimal("0.00"):
+        raise ValidationError("Book price must be greater than zero.")
+    if parsed > Decimal("999999.99"):
+        raise ValidationError("Book price cannot exceed ₹9,99,999.99.")
+    return parsed.quantize(Decimal("0.01"))
+
+
+def validate_non_negative_stock(value: int | str) -> int:
+    """Validate that stock quantity is a non-negative integer."""
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Stock quantity must be a whole number.") from exc
+    if parsed < 0 or parsed > 100000:
+        raise ValidationError("Stock quantity must be between 0 and 100,000.")
+    return parsed
+
+
+def validate_page_count(value: int | str) -> int:
+    """Validate that book page count is a positive integer."""
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Page count must be a whole number.") from exc
+    if parsed < 1 or parsed > 20000:
+        raise ValidationError("Page count must be between 1 and 20,000 pages.")
+    return parsed
+
+
+def validate_book_title(value: str) -> str:
+    """Validate book title length and meaningful characters."""
+    cleaned = " ".join(str(value or "").split())
+    if len(cleaned) < 2 or len(cleaned) > 255 or not any(ch.isalnum() for ch in cleaned):
+        raise ValidationError("Book title must be between 2 and 255 meaningful characters.")
+    return cleaned
+
+
+def validate_book_description(value: str) -> str:
+    """Validate book description length and meaningful characters."""
+    cleaned = str(value or "").strip()
+    if len(cleaned) < 10 or len(cleaned) > 5000:
+        raise ValidationError("Book description must be between 10 and 5000 characters.")
     return cleaned

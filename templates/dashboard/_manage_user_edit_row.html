@@ -1,0 +1,117 @@
+{% load core_tags %}
+<tr id="manage-user-{{ managed_user.pk }}" class="manage-table-row manage-table-row--editing">
+    <td colspan="5" data-label="Edit User">
+        <form
+            method="post"
+            action="{% url 'dashboard:manage_user_edit' managed_user.pk %}"
+            data-ajax-form
+            data-swap-target="#manage-user-{{ managed_user.pk }}"
+            class="manage-user-edit-form"
+            novalidate
+        >
+            {% csrf_token %}
+            {% idempotency_token %}
+            {% include "components/_form_errors.html" with form=form %}
+
+            <div class="manage-user-edit-grid">
+                <div class="form-field">
+                    <label for="{{ form.first_name.id_for_label }}-row-{{ managed_user.pk }}" class="form-label">{{ form.first_name.label }}</label>
+                    <input
+                        id="{{ form.first_name.id_for_label }}-row-{{ managed_user.pk }}"
+                        type="text"
+                        name="first_name"
+                        value="{{ form.first_name.value|default:'' }}"
+                        class="form-control"
+                        minlength="2"
+                        maxlength="60"
+                        required
+                    >
+                    {% if form.first_name.errors %}<div class="field-error">{{ form.first_name.errors }}</div>{% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.last_name.id_for_label }}-row-{{ managed_user.pk }}" class="form-label">{{ form.last_name.label }}</label>
+                    <input
+                        id="{{ form.last_name.id_for_label }}-row-{{ managed_user.pk }}"
+                        type="text"
+                        name="last_name"
+                        value="{{ form.last_name.value|default:'' }}"
+                        class="form-control"
+                        maxlength="60"
+                    >
+                    {% if form.last_name.errors %}<div class="field-error">{{ form.last_name.errors }}</div>{% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.email.id_for_label }}-row-{{ managed_user.pk }}" class="form-label">{{ form.email.label }}</label>
+                    <input
+                        id="{{ form.email.id_for_label }}-row-{{ managed_user.pk }}"
+                        type="email"
+                        name="email"
+                        value="{{ form.email.value|default:'' }}"
+                        class="form-control"
+                        required
+                    >
+                    {% if form.email.errors %}<div class="field-error">{{ form.email.errors }}</div>{% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.role.id_for_label }}-row-{{ managed_user.pk }}" class="form-label">{{ form.role.label }}</label>
+                    <select id="{{ form.role.id_for_label }}-row-{{ managed_user.pk }}" name="role" class="form-control">
+                        {% for val, label in form.fields.role.choices %}
+                            <option value="{{ val }}"{% if form.role.value == val %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if form.role.errors %}<div class="field-error">{{ form.role.errors }}</div>{% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.annual_reading_goal.id_for_label }}-row-{{ managed_user.pk }}" class="form-label">{{ form.annual_reading_goal.label }}</label>
+                    <input
+                        id="{{ form.annual_reading_goal.id_for_label }}-row-{{ managed_user.pk }}"
+                        type="number"
+                        name="annual_reading_goal"
+                        value="{{ form.annual_reading_goal.value|default:12 }}"
+                        min="1"
+                        max="365"
+                        class="form-control"
+                        required
+                    >
+                    {% if form.annual_reading_goal.errors %}<div class="field-error">{{ form.annual_reading_goal.errors }}</div>{% endif %}
+                </div>
+
+                <div class="form-field manage-user-edit-toggle">
+                    <label class="checkbox-field">
+                        <input type="checkbox" name="is_active" value="on"{% if form.is_active.value %} checked{% endif %}>
+                        <span>{{ form.is_active.label }}</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="manage-inline-actions">
+                <button
+                    type="submit"
+                    class="btn-icon btn-icon--primary"
+                    aria-label="Save changes for {{ managed_user.display_name }}"
+                    title="Save user"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                </button>
+                <a
+                    href="{% url 'dashboard:manage_user_edit' managed_user.pk %}?cancel=1"
+                    data-ajax-link
+                    data-swap-target="#manage-user-{{ managed_user.pk }}"
+                    class="btn-icon btn-icon--secondary"
+                    aria-label="Cancel editing {{ managed_user.display_name }}"
+                    title="Cancel"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </a>
+            </div>
+        </form>
+    </td>
+</tr>

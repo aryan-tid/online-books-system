@@ -9,6 +9,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.services import save_user_address
@@ -243,30 +244,35 @@ def place_order(
     if new_entries:
         ReadingList.objects.bulk_create(new_entries)
 
+    _emit_order_placed_notifications(user, order, list(locked_books.values()))
     return order
 
 
-@transaction.atomic
-def checkout_with_address(user: User, cleaned_data: dict[str, Any]) -> Order:
-    """Persist optional new UserAddress and atomically place the checkout order."""
-    if cleaned_data.get("save_address") and cleaned_data.get("new_address_data"):
-        save_user_address(user, cleaned_data["new_address_data"])
+def _emit_order_placed_notifications(user: User, order: Order, updated_books: list[Book]) -> None:
+    """Emit customer, admin, and low/out-of-stock notifications after order placement."""
+    from apps.dashboard.services import notify_admins, notify_book_stock_alert, notify_user
 
-    return place_order(
+    order_link = reverse("orders:order_detail", kwargs={"order_id": order.pk})
+    notify_user(
         user,
-        cleaned_data["shipping_address"],
-        cleaned_data["payment_method"],
-        expected_total=cleaned_data.get("expected_total"),
+        title=f"Order #{order.pk} placed",
+        message=f"Your order totaling ₹{order.total_amount} has been placed and is queued for processing.",
+        link=order_link,
+        category="ORDER",
     )
+    notify_admins(
+        title=f"New order #{order.pk} received",
+        message=f"{user.display_name} placed order #{order.pk} for ₹{order.total_amount}.",
+        link=reverse("dashboard:manage_orders"),
+        category="ORDER",
+    )
+    for book in updated_books:
+        notify_book_stock_alert(book)
 
 
 @transaction.atomic
-def cancel_order(user: User, order_id: int) -> Order:
-    """Cancel a PLACED order belonging to user, restoring stock and updating payment."""
-    order = Order.objects.select_for_update().get(pk=order_id, user=user)
-    if order.status != Order.Status.PLACED:
-        raise OrderCancellationError("Only orders currently in Placed status can be cancelled.")
-
+def restore_order_stock_and_cancel(order: Order) -> Order:
+    """Restore inventory and mark payment cancelled/refunded for an unshipped order."""
     order_items = list(order.items.order_by("book_id"))
     book_ids = [item.book_id for item in order_items]
     locked_books = {
@@ -291,8 +297,33 @@ def cancel_order(user: User, order_id: int) -> Order:
         elif not payment.transaction_id:
             payment.transaction_id = "CANCELLED"
         payment.save(update_fields=["status", "transaction_id"])
+        order.payment = payment
 
     return order
+
+
+@transaction.atomic
+def checkout_with_address(user: User, cleaned_data: dict[str, Any]) -> Order:
+    """Persist optional new UserAddress and atomically place the checkout order."""
+    if cleaned_data.get("save_address") and cleaned_data.get("new_address_data"):
+        save_user_address(user, cleaned_data["new_address_data"])
+
+    return place_order(
+        user,
+        cleaned_data["shipping_address"],
+        cleaned_data["payment_method"],
+        expected_total=cleaned_data.get("expected_total"),
+    )
+
+
+@transaction.atomic
+def cancel_order(user: User, order_id: int) -> Order:
+    """Cancel a PLACED order belonging to user, restoring stock and updating payment."""
+    order = Order.objects.select_for_update().get(pk=order_id, user=user)
+    if order.status != Order.Status.PLACED:
+        raise OrderCancellationError("Only orders currently in Placed status can be cancelled.")
+
+    return restore_order_stock_and_cancel(order)
 
 
 @transaction.atomic

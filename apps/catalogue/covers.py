@@ -1,0 +1,83 @@
+"""Editorial SVG book cover generator shared by seeders and admin book creation."""
+
+from __future__ import annotations
+
+import base64
+import html
+import textwrap
+
+GENRE_PALETTES = {
+    "programming": {
+        "bg": "#1E4D3B",
+        "band": "#163A2C",
+        "accent": "#E8D5B5",
+        "text": "#FAF7F2",
+        "muted": "#CBE0D5",
+    },
+    "fiction": {
+        "bg": "#6B2D26",
+        "band": "#4F1F1A",
+        "accent": "#F3D9B1",
+        "text": "#FAF7F2",
+        "muted": "#E8CFCB",
+    },
+    "education": {
+        "bg": "#274156",
+        "band": "#1B2E3D",
+        "accent": "#E6CFA8",
+        "text": "#FAF7F2",
+        "muted": "#C8D6E2",
+    },
+    "self-help": {
+        "bg": "#8C4A19",
+        "band": "#693610",
+        "accent": "#FAF0DC",
+        "text": "#FAF7F2",
+        "muted": "#F0D8C2",
+    },
+    "competitive-examinations": {
+        "bg": "#3A3632",
+        "band": "#272421",
+        "accent": "#D99B4E",
+        "text": "#FAF7F2",
+        "muted": "#D6CCBC",
+    },
+}
+
+
+def build_book_cover_data_uri(
+    title: str,
+    author_name: str,
+    genre_slug: str,
+    genre_name: str,
+    isbn: str,
+) -> str:
+    """Build a crisp 200x300 (2:3) editorial SVG cover encoded as a data URI."""
+    palette = GENRE_PALETTES.get(genre_slug, GENRE_PALETTES["programming"])
+    wrapped_lines = textwrap.wrap(title, width=15)[:4]
+    if len(wrapped_lines) == 4 and len(" ".join(wrapped_lines)) < len(title):
+        wrapped_lines[3] = wrapped_lines[3][:12].rstrip() + "..."
+
+    title_tspans = "".join(
+        f'<tspan x="24" dy="{"0" if idx == 0 else "20"}">{html.escape(line)}</tspan>'
+        for idx, line in enumerate(wrapped_lines)
+    )
+    safe_genre = html.escape(genre_name.upper())
+    safe_author = html.escape(author_name)
+    safe_isbn = html.escape(f"ISBN {isbn[-4:]}")
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300" role="img" aria-label="{html.escape(title)}">
+  <rect width="200" height="300" fill="{palette['bg']}"/>
+  <rect x="0" y="0" width="14" height="300" fill="{palette['band']}"/>
+  <rect x="20" y="16" width="164" height="268" fill="none" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1.1"/>
+  <line x1="24" y1="50" x2="178" y2="50" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1"/>
+  <text x="24" y="38" fill="{palette['accent']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="8.5" font-weight="700" letter-spacing="1.1">{safe_genre[:22]}</text>
+  <text x="24" y="92" fill="{palette['text']}" font-family="Georgia, serif" font-size="16.5" font-weight="700">{title_tspans}</text>
+  <circle cx="102" cy="204" r="15" fill="none" stroke="{palette['accent']}" stroke-opacity="0.5" stroke-width="1.1"/>
+  <path d="M95 204h14M102 197v14" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1.1"/>
+  <line x1="24" y1="244" x2="178" y2="244" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="24" y="262" fill="{palette['text']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="10" font-weight="600">{safe_author[:23]}</text>
+  <text x="24" y="276" fill="{palette['muted']}" font-family="monospace" font-size="7.5" letter-spacing="0.6">ARCHIVAL EDITION · {safe_isbn}</text>
+</svg>"""
+    encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"

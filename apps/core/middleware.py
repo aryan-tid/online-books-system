@@ -11,7 +11,7 @@ from django.http import HttpRequest, HttpResponse
 class NoStoreDynamicPagesMiddleware:
     """Prevent browser and bfcache caching on authenticated and transactional routes."""
 
-    SENSITIVE_PREFIXES = ("/orders/", "/library/", "/accounts/", "/admin/", "/core/")
+    SENSITIVE_PREFIXES = ("/orders/", "/library/", "/accounts/", "/admin/", "/manage/", "/dashboard/", "/core/")
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response

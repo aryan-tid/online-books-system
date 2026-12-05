@@ -1,0 +1,98 @@
+{% load core_tags %}
+<div id="notification-bell-wrapper" class="notification-bell-wrapper{% if bell_open %} is-open{% endif %}">
+    <button
+        type="button"
+        class="nav-cart-icon-link nav-bell-trigger"
+        data-action="toggle-notification-menu"
+        aria-expanded="{% if bell_open %}true{% else %}false{% endif %}"
+        aria-controls="notification-dropdown"
+        aria-label="Notifications ({{ unread_notification_count|default:0 }} unread)"
+        title="Notifications"
+    >
+        <svg class="nav-cart-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+        </svg>
+        <span
+            id="nav-notification-badge"
+            class="nav-cart-dot nav-bell-dot{% if not unread_notification_count %} is-hidden{% endif %}"
+            aria-live="polite"
+        >{{ unread_notification_count|default:0 }}</span>
+    </button>
+
+    <div id="notification-dropdown" class="notification-dropdown" role="region" aria-label="Recent notifications">
+        <div class="notification-dropdown-header">
+            <strong class="notification-dropdown-title">Notifications</strong>
+            {% if unread_notification_count %}
+                <form
+                    method="post"
+                    action="{% url 'dashboard:notifications_mark_read' %}"
+                    data-ajax-form
+                    data-swap-target="#notification-bell-wrapper"
+                    class="notification-mark-all-form"
+                >
+                    {% csrf_token %}
+                    {% idempotency_token %}
+                    <button type="submit" class="btn btn-ghost btn-sm notification-mark-all-btn">
+                        Mark all as read
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+
+        <div class="notification-single-token" hidden>
+            {% idempotency_token %}
+        </div>
+
+        {% if recent_notifications %}
+            <ul class="notification-list">
+                {% for notif in recent_notifications %}
+                    <li class="notification-list-item">
+                        {% if notif.link %}
+                            <a
+                                href="{{ notif.link }}"
+                                class="notification-item{% if not notif.is_read %} is-unread{% endif %}"
+                                data-action="read-notification"
+                                data-notification-id="{{ notif.pk }}"
+                                data-mark-read-url="{% url 'dashboard:notifications_mark_read' %}"
+                                data-is-read="{{ notif.is_read|yesno:'true,false' }}"
+                            >
+                                <span class="notification-item-top">
+                                    <span class="notification-item-title">
+                                        {% if not notif.is_read %}
+                                            <span class="notification-unread-dot" aria-hidden="true"></span>
+                                        {% endif %}
+                                        {{ notif.title }}
+                                    </span>
+                                    <span class="notification-item-time">{{ notif.created_at|timesince }} ago</span>
+                                </span>
+                                <span class="notification-item-msg">{{ notif.message }}</span>
+                            </a>
+                        {% else %}
+                            <button
+                                type="button"
+                                class="notification-item notification-item--btn{% if not notif.is_read %} is-unread{% endif %}"
+                                data-action="read-notification"
+                                data-notification-id="{{ notif.pk }}"
+                                data-mark-read-url="{% url 'dashboard:notifications_mark_read' %}"
+                                data-is-read="{{ notif.is_read|yesno:'true,false' }}"
+                            >
+                                <span class="notification-item-top">
+                                    <span class="notification-item-title">
+                                        {% if not notif.is_read %}
+                                            <span class="notification-unread-dot" aria-hidden="true"></span>
+                                        {% endif %}
+                                        {{ notif.title }}
+                                    </span>
+                                    <span class="notification-item-time">{{ notif.created_at|timesince }} ago</span>
+                                </span>
+                                <span class="notification-item-msg">{{ notif.message }}</span>
+                            </button>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="notification-empty">No notifications yet. Order updates and alerts appear here.</p>
+        {% endif %}
+    </div>
+</div>

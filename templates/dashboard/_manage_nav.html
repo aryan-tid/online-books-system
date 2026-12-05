@@ -1,0 +1,48 @@
+<div class="manage-header-bar">
+    <div>
+        <span class="eyebrow">Operations Portal</span>
+        <h1>{{ page_heading }}</h1>
+        <p class="section-subtitle">{{ page_subtitle }}</p>
+    </div>
+    <div class="btn-group">
+        <a href="{% url 'dashboard:manage_book_create' %}" class="btn btn-primary btn-sm">+ Add Book</a>
+        <a href="{% url 'catalogue:home' %}" class="btn btn-secondary btn-sm">Storefront</a>
+    </div>
+</div>
+
+<nav class="manage-tabs" aria-label="Admin portal sections">
+    <a
+        href="{% url 'dashboard:manage_overview' %}"
+        class="manage-tab{% if active_manage_tab == 'overview' %} is-active{% endif %}"
+        {% if active_manage_tab == 'overview' %}aria-current="page"{% endif %}
+    >
+        Overview
+    </a>
+    <a
+        href="{% url 'dashboard:manage_books' %}"
+        class="manage-tab{% if active_manage_tab == 'books' %} is-active{% endif %}"
+        {% if active_manage_tab == 'books' %}aria-current="page"{% endif %}
+    >
+        Books
+    </a>
+    <a
+        href="{% url 'dashboard:manage_orders' %}"
+        class="manage-tab{% if active_manage_tab == 'orders' %} is-active{% endif %}"
+        {% if active_manage_tab == 'orders' %}aria-current="page"{% endif %}
+    >
+        Orders
+    </a>
+    <a
+        href="{% url 'dashboard:manage_users' %}"
+        class="manage-tab{% if active_manage_tab == 'users' %} is-active{% endif %}"
+        {% if active_manage_tab == 'users' %}aria-current="page"{% endif %}
+    >
+        Users
+    </a>
+    <a
+        href="{% url 'dashboard:manage_overview' %}#csv-reports"
+        class="manage-tab"
+    >
+        Export CSV
+    </a>
+</nav>

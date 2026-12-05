@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Users &amp; Roles — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Users &amp; Roles" page_subtitle="Review reader activity, order counts, and manage Customer vs. Administrator privileges." %}
+
+    <form method="get" action="{% url 'dashboard:manage_users' %}" class="panel-subtle manage-filter-bar">
+        <div class="manage-filter-field">
+            <label for="manage-users-q" class="form-label">Search Name, Username, or Email</label>
+            <input
+                id="manage-users-q"
+                type="search"
+                name="q"
+                value="{{ query }}"
+                placeholder="Search users..."
+                class="form-control"
+            >
+        </div>
+
+        <div class="manage-filter-field">
+            <label for="manage-users-role" class="form-label">Role</label>
+            <select id="manage-users-role" name="role" class="form-control">
+                <option value="ALL"{% if role_filter == 'ALL' %} selected{% endif %}>All Roles</option>
+                <option value="ADMIN"{% if role_filter == 'ADMIN' %} selected{% endif %}>Admins</option>
+                <option value="CUSTOMER"{% if role_filter == 'CUSTOMER' %} selected{% endif %}>Customers</option>
+            </select>
+        </div>
+
+        <div class="manage-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Filter Users</button>
+            <a href="{% url 'dashboard:manage_users' %}" class="btn btn-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="section panel" data-reveal>
+    {% if users %}
+        <div class="manage-table-wrap">
+            <table class="manage-table">
+                <thead>
+                    <tr>
+                        <th>Reader</th>
+                        <th>Role &amp; Status</th>
+                        <th class="num-col">Orders</th>
+                        <th>Reading Progress</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for managed_user in users %}
+                        {% include "dashboard/_manage_user_row.html" with managed_user=managed_user %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string %}
+    {% else %}
+        {% include "components/_empty_state.html" with title="No matching user accounts" description="Adjust your search query or role filter to inspect registered readers." %}
+    {% endif %}
+</section>
+{% endblock %}

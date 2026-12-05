@@ -1,0 +1,318 @@
+"""Forms for custom Admin Portal catalogue management and stock adjustments."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from django import forms
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+
+from apps.catalogue.models import Author, Book, Genre
+from apps.core.validators import (
+    ISBN13_PATTERN,
+    PERSON_NAME_PATTERN,
+    validate_book_description,
+    validate_book_title,
+    validate_isbn13,
+    validate_non_negative_stock,
+    validate_page_count,
+    validate_person_name,
+    validate_positive_price,
+    validate_reading_goal,
+)
+
+User = get_user_model()
+
+
+class AdminBookForm(forms.ModelForm):
+    """Create or edit a book with inline Author/Genre creation and SSOT validators."""
+
+    title = forms.CharField(
+        min_length=2,
+        max_length=255,
+        label="Book Title",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "e.g., Clean Code",
+                "minlength": 2,
+                "maxlength": 255,
+            }
+        ),
+    )
+    author = forms.ModelChoiceField(
+        queryset=Author.objects.order_by("name"),
+        required=False,
+        empty_label="Select existing author...",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+    new_author_name = forms.CharField(
+        max_length=200,
+        required=False,
+        label="Or Add New Author",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Optional: type new author name",
+                "maxlength": 200,
+            }
+        ),
+    )
+    genre = forms.ModelChoiceField(
+        queryset=Genre.objects.order_by("name"),
+        required=False,
+        empty_label="Select existing genre...",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+    new_genre_name = forms.CharField(
+        max_length=120,
+        required=False,
+        label="Or Add New Genre",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Optional: type new genre name",
+                "maxlength": 120,
+            }
+        ),
+    )
+    publisher_name = forms.CharField(
+        max_length=255,
+        required=False,
+        label="Publisher",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "e.g., O'Reilly Media",
+                "maxlength": 255,
+            }
+        ),
+    )
+    isbn = forms.CharField(
+        max_length=20,
+        label="ISBN-13",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "9780132350884",
+                "pattern": ISBN13_PATTERN,
+                "inputmode": "numeric",
+            }
+        ),
+    )
+    price = forms.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        label="Price (INR)",
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "min": "0.01",
+                "inputmode": "decimal",
+            }
+        ),
+    )
+    stock = forms.IntegerField(
+        min_value=0,
+        max_value=100000,
+        label="Stock Quantity",
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "min": 0,
+                "max": 100000,
+                "inputmode": "numeric",
+            }
+        ),
+    )
+    page_count = forms.IntegerField(
+        min_value=1,
+        max_value=20000,
+        label="Page Count",
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "min": 1,
+                "max": 20000,
+                "inputmode": "numeric",
+            }
+        ),
+    )
+    publication_date = forms.DateField(
+        required=False,
+        label="Publication Date",
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    language = forms.CharField(
+        max_length=50,
+        initial="English",
+        label="Language",
+        widget=forms.TextInput(attrs={"class": "form-control", "maxlength": 50}),
+    )
+    cover_image = forms.ImageField(
+        required=False,
+        label="Upload Cover Image",
+        widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
+    )
+    cover_url = forms.CharField(
+        required=False,
+        label="External Cover URL (Optional)",
+        help_text="Leave blank to auto-generate an archival SVG edition cover.",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "https://... or leave blank for auto SVG cover",
+            }
+        ),
+    )
+    description = forms.CharField(
+        min_length=10,
+        max_length=5000,
+        label="Editorial Synopsis / Description",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 4,
+                "minlength": 10,
+                "maxlength": 5000,
+                "placeholder": "Describe the edition, scope, and key topics...",
+            }
+        ),
+    )
+
+    class Meta:
+        model = Book
+        fields = [
+            "title",
+            "author",
+            "genre",
+            "publisher_name",
+            "isbn",
+            "price",
+            "stock",
+            "page_count",
+            "publication_date",
+            "language",
+            "cover_image",
+            "cover_url",
+            "description",
+        ]
+
+    def clean_title(self) -> str:
+        return validate_book_title(self.cleaned_data["title"])
+
+    def clean_isbn(self) -> str:
+        isbn = validate_isbn13(self.cleaned_data["isbn"])
+        qs = Book.objects.filter(isbn=isbn)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("Another book with this ISBN-13 already exists in the catalogue.")
+        return isbn
+
+    def clean_price(self) -> Decimal:
+        return validate_positive_price(self.cleaned_data["price"])
+
+    def clean_stock(self) -> int:
+        return validate_non_negative_stock(self.cleaned_data["stock"])
+
+    def clean_page_count(self) -> int:
+        return validate_page_count(self.cleaned_data["page_count"])
+
+    def clean_description(self) -> str:
+        return validate_book_description(self.cleaned_data["description"])
+
+    def clean(self) -> dict:
+        cleaned = super().clean()
+        author = cleaned.get("author")
+        new_author = (cleaned.get("new_author_name") or "").strip()
+        if not author and not new_author:
+            self.add_error("author", "Select an existing author or enter a new author name.")
+
+        genre = cleaned.get("genre")
+        new_genre = (cleaned.get("new_genre_name") or "").strip()
+        if not genre and not new_genre:
+            self.add_error("genre", "Select an existing genre or enter a new genre name.")
+
+        return cleaned
+
+
+class AdminUserEditForm(forms.ModelForm):
+    """Admin form for editing a user's name, email, role, reading goal, and active status."""
+
+    first_name = forms.CharField(
+        min_length=2,
+        max_length=60,
+        label="First Name",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "minlength": 2,
+                "maxlength": 60,
+                "pattern": PERSON_NAME_PATTERN,
+            }
+        ),
+    )
+    last_name = forms.CharField(
+        max_length=60,
+        required=False,
+        label="Last Name",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "maxlength": 60,
+                "pattern": PERSON_NAME_PATTERN,
+            }
+        ),
+    )
+    email = forms.EmailField(
+        label="Email Address",
+        widget=forms.EmailInput(attrs={"class": "form-control"}),
+    )
+    role = forms.ChoiceField(
+        choices=User.Role.choices,
+        label="Role",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+    annual_reading_goal = forms.IntegerField(
+        min_value=1,
+        max_value=365,
+        label="Annual Goal",
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "min": 1, "max": 365, "inputmode": "numeric"}
+        ),
+    )
+    is_active = forms.BooleanField(required=False, label="Active Account")
+
+    class Meta:
+        model = User
+        fields = [
+            "first_name",
+            "last_name",
+            "email",
+            "role",
+            "annual_reading_goal",
+            "is_active",
+        ]
+
+    def clean_first_name(self) -> str:
+        return validate_person_name(self.cleaned_data["first_name"])
+
+    def clean_last_name(self) -> str:
+        raw = (self.cleaned_data.get("last_name") or "").strip()
+        return validate_person_name(raw) if raw else ""
+
+    def clean_email(self) -> str:
+        email = self.cleaned_data["email"].strip().lower()
+        qs = User.objects.filter(email__iexact=email)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("Another account already uses this email address.")
+        return email
+
+    def clean_annual_reading_goal(self) -> int:
+        return validate_reading_goal(self.cleaned_data["annual_reading_goal"])

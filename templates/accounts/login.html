@@ -45,6 +45,12 @@
             <button type="submit" class="btn btn-primary auth-submit-btn">Sign In</button>
         </form>
 
+        <div class="auth-register-cta">
+            <a href="{% url 'accounts:register' %}" class="btn btn-secondary auth-submit-btn">
+                New here? Create an account / Register
+            </a>
+        </div>
+
         <aside class="demo-credentials-box" aria-label="Demo credentials for viva">
             <h2 class="demo-credentials-title">Demo Credentials</h2>
             <div class="demo-credentials-list">

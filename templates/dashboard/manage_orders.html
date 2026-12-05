@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Order Operations — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Order Operations" page_subtitle="Advance customer orders through fulfillment stages or cancel unshipped orders with stock restoration." %}
+
+    <form method="get" action="{% url 'dashboard:manage_orders' %}" class="panel-subtle manage-filter-bar">
+        <div class="manage-filter-field">
+            <label for="manage-orders-q" class="form-label">Search Order ID or Customer</label>
+            <input
+                id="manage-orders-q"
+                type="search"
+                name="q"
+                value="{{ query }}"
+                placeholder="Order #, username, or email..."
+                class="form-control"
+            >
+        </div>
+
+        <div class="manage-filter-field">
+            <label for="manage-orders-status" class="form-label">Order Status</label>
+            <select id="manage-orders-status" name="status" class="form-control">
+                <option value="ALL"{% if status_filter == 'ALL' %} selected{% endif %}>All Statuses</option>
+                {% for status_key, status_label in status_choices %}
+                    <option value="{{ status_key }}"{% if status_filter == status_key %} selected{% endif %}>{{ status_label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="manage-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Filter Orders</button>
+            <a href="{% url 'dashboard:manage_orders' %}" class="btn btn-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="section panel" data-reveal>
+    {% if orders %}
+        <div class="manage-table-wrap">
+            <table class="manage-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th class="num-col">Total</th>
+                        <th>Status</th>
+                        <th>Fulfillment</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                        {% include "dashboard/_manage_order_row.html" with order=order %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string %}
+    {% else %}
+        {% include "components/_empty_state.html" with title="No orders match this filter" description="Customer orders matching your selected status or search query will appear here." %}
+    {% endif %}
+</section>
+{% endblock %}

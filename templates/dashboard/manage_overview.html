@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Admin Operations Overview — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Operations &amp; Reports" page_subtitle="Monitor revenue, order fulfillment, catalogue health, and download CSV reports." %}
+
+    <div class="kpi-grid">
+        <article class="kpi-card" data-reveal data-reveal-delay="1">
+            <span class="kpi-label">Total Revenue</span>
+            <strong class="kpi-value">&#8377;{{ total_revenue|floatformat:2 }}</strong>
+            <span class="kpi-meta">Non-cancelled orders</span>
+        </article>
+
+        <article class="kpi-card" data-reveal data-reveal-delay="2">
+            <span class="kpi-label">Total Orders</span>
+            <strong class="kpi-value">{{ total_orders }}</strong>
+            <div class="kpi-badges">
+                {% for item in order_status_breakdown %}
+                    <span class="kpi-mini-stat">{{ item.label }}: {{ item.count }}</span>
+                {% endfor %}
+            </div>
+        </article>
+
+        <article class="kpi-card" data-reveal data-reveal-delay="3">
+            <span class="kpi-label">Books in Catalogue</span>
+            <strong class="kpi-value">{{ total_books }}</strong>
+            <div class="kpi-badges">
+                {% include "components/_status_badge.html" with label=low_stock_count|stringformat:"d Low" variant="warning" %}
+                {% include "components/_status_badge.html" with label=out_of_stock_count|stringformat:"d Out" variant="danger" %}
+            </div>
+        </article>
+
+        <article class="kpi-card" data-reveal data-reveal-delay="4">
+            <span class="kpi-label">Registered Readers</span>
+            <strong class="kpi-value">{{ total_users }}</strong>
+            <span class="kpi-meta">{{ customer_count }} Customers &middot; {{ admin_count }} Admins</span>
+        </article>
+    </div>
+</section>
+
+<section id="csv-reports" class="section panel-subtle" data-reveal>
+    <div class="manage-export-bar">
+        <div>
+            <h2>CSV Operational Reports</h2>
+            <p class="section-subtitle">Download structured spreadsheets for sales audits, orders, and stock replenishment.</p>
+        </div>
+        <div class="btn-group">
+            <a href="{% url 'dashboard:manage_report_export' %}?type=orders" class="btn btn-primary btn-sm">Export Orders CSV</a>
+            <a href="{% url 'dashboard:manage_report_export' %}?type=inventory" class="btn btn-secondary btn-sm">Export Inventory CSV</a>
+            <a href="{% url 'dashboard:manage_report_export' %}?type=sales" class="btn btn-secondary btn-sm">Export Book Sales CSV</a>
+        </div>
+    </div>
+</section>
+
+<section class="section manage-reports-grid" data-reveal>
+    <div class="panel">
+        <div class="section-header">
+            <div>
+                <h2>Top-Selling Editions</h2>
+                <p class="section-subtitle">Units sold and gross revenue from active orders.</p>
+            </div>
+        </div>
+        {% if top_selling_books %}
+            <div class="manage-table-wrap">
+                <table class="manage-table">
+                    <thead>
+                        <tr>
+                            <th>Book</th>
+                            <th class="num-col">Units Sold</th>
+                            <th class="num-col">Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for book in top_selling_books %}
+                            <tr class="manage-table-row">
+                                <td data-label="Book">
+                                    <a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link"><strong>{{ book.title }}</strong></a>
+                                    <div class="form-help">{{ book.author.name }}</div>
+                                </td>
+                                <td data-label="Units Sold" class="num-col"><strong>{{ book.units_sold }}</strong></td>
+                                <td data-label="Revenue" class="num-col">&#8377;{{ book.revenue_generated|floatformat:2 }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {% include "components/_empty_state.html" with title="No sales recorded yet" description="Completed and active orders will populate top-selling book rankings here." %}
+        {% endif %}
+    </div>
+
+    <div class="panel">
+        <div class="section-header">
+            <div>
+                <h2>Top-Rated Editions</h2>
+                <p class="section-subtitle">Highest reader ratings across verified reviews.</p>
+            </div>
+        </div>
+        {% if top_rated_books %}
+            <div class="manage-table-wrap">
+                <table class="manage-table">
+                    <thead>
+                        <tr>
+                            <th>Book</th>
+                            <th>Rating</th>
+                            <th class="num-col">Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for book in top_rated_books %}
+                            <tr class="manage-table-row">
+                                <td data-label="Book">
+                                    <a href="{% url 'catalogue:book_detail' book.slug %}" class="book-title-link"><strong>{{ book.title }}</strong></a>
+                                    <div class="form-help">{{ book.author.name }}</div>
+                                </td>
+                                <td data-label="Rating">
+                                    {% include "components/_star_rating.html" with avg_rating=book.avg_rating review_count=book.review_count %}
+                                </td>
+                                <td data-label="Stock" class="num-col">{{ book.stock }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {% include "components/_empty_state.html" with title="No reader reviews yet" description="Book ratings and review counts will appear once readers publish reviews." %}
+        {% endif %}
+    </div>
+</section>
+
+<section class="section panel" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>Low-Stock &amp; Out-of-Stock Watchlist</h2>
+            <p class="section-subtitle">Books with 5 or fewer copies remaining. Restock directly inline.</p>
+        </div>
+        <a href="{% url 'dashboard:manage_books' %}?stock=low" class="btn btn-secondary btn-sm">View in Catalogue</a>
+    </div>
+
+    {% if low_stock_watchlist %}
+        <div class="manage-table-wrap">
+            <table class="manage-table">
+                <thead>
+                    <tr>
+                        <th>Edition</th>
+                        <th>Status</th>
+                        <th class="num-col">Current Stock</th>
+                        <th>Quick Restock</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for book in low_stock_watchlist %}
+                        {% include "dashboard/_watchlist_row.html" with book=book %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {% include "components/_empty_state.html" with title="All editions well stocked" description="Every book in the catalogue currently has more than 5 copies available." %}
+    {% endif %}
+</section>
+{% endblock %}

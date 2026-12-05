@@ -63,6 +63,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.orders.context_processors.cart_badge",
+                "apps.dashboard.context_processors.notification_bell",
             ],
         },
     },

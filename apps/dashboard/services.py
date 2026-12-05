@@ -1,1 +1,428 @@
-"""State-changing business logic for dashboard and admin operations (Thread 1 foundation)."""
+"""State-changing business logic for notifications and the custom Admin Operations Portal."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import transaction
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.text import slugify
+
+from apps.catalogue.covers import build_book_cover_data_uri
+from apps.catalogue.models import Author, Book, Genre
+from apps.core.validators import (
+    validate_non_negative_stock,
+    validate_person_name,
+    validate_reading_goal,
+)
+from apps.orders.models import Order, Payment
+
+from .models import Notification
+
+User = get_user_model()
+
+ALLOWED_ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    Order.Status.PLACED: (
+        Order.Status.PROCESSING,
+        Order.Status.SHIPPED,
+        Order.Status.DELIVERED,
+        Order.Status.CANCELLED,
+    ),
+    Order.Status.PROCESSING: (
+        Order.Status.SHIPPED,
+        Order.Status.DELIVERED,
+        Order.Status.CANCELLED,
+    ),
+    Order.Status.SHIPPED: (Order.Status.DELIVERED,),
+    Order.Status.DELIVERED: (),
+    Order.Status.CANCELLED: (),
+}
+
+
+def notify_user(
+    user: Any,
+    title: str,
+    message: str,
+    link: str = "",
+    category: str = Notification.Category.SYSTEM,
+) -> Notification:
+    """Create an in-app notification for a single active user."""
+    return Notification.objects.create(
+        user=user,
+        title=title[:120],
+        message=message[:280],
+        link=link[:255],
+        category=category,
+    )
+
+
+def notify_admins(
+    title: str,
+    message: str,
+    link: str = "",
+    category: str = Notification.Category.SYSTEM,
+) -> list[Notification]:
+    """Create in-app notifications for all active administrators."""
+    admins = list(
+        User.objects.filter(is_active=True).filter(
+            Q(role=User.Role.ADMIN) | Q(is_staff=True)
+        )
+    )
+    if not admins:
+        return []
+    records = [
+        Notification(
+            user=admin_user,
+            title=title[:120],
+            message=message[:280],
+            link=link[:255],
+            category=category,
+        )
+        for admin_user in admins
+    ]
+    return Notification.objects.bulk_create(records)
+
+
+def notify_book_stock_alert(book: Book) -> list[Notification]:
+    """Notify admins when a book reaches low-stock (<= 5) or out-of-stock (0)."""
+    edit_link = reverse("dashboard:manage_book_edit", kwargs={"book_id": book.pk})
+    if book.stock == 0:
+        return notify_admins(
+            title=f"Out of stock: {book.title}",
+            message=f'"{book.title}" has reached 0 copies and needs restocking.',
+            link=edit_link,
+            category=Notification.Category.STOCK,
+        )
+    if book.stock <= 5:
+        unit = "copy" if book.stock == 1 else "copies"
+        return notify_admins(
+            title=f"Low stock alert: {book.title}",
+            message=f'"{book.title}" has only {book.stock} {unit} left in inventory.',
+            link=edit_link,
+            category=Notification.Category.STOCK,
+        )
+    return []
+
+
+def mark_notification_read(user: Any, notification_id: int) -> bool:
+    """Mark one notification owned by user as read; return True if updated."""
+    updated = Notification.objects.filter(pk=notification_id, user=user, is_read=False).update(
+        is_read=True
+    )
+    return updated > 0
+
+
+def mark_all_notifications_read(user: Any) -> int:
+    """Mark all unread notifications owned by user as read."""
+    return Notification.objects.filter(user=user, is_read=False).update(is_read=True)
+
+
+def _unique_book_slug(title: str, exclude_pk: int | None = None) -> str:
+    """Generate a unique URL slug for a Book from its title."""
+    base = slugify(title)[:240] or "archival-edition"
+    candidate = base
+    counter = 2
+    queryset = Book.objects.all()
+    if exclude_pk is not None:
+        queryset = queryset.exclude(pk=exclude_pk)
+    while queryset.filter(slug=candidate).exists():
+        suffix = f"-{counter}"
+        candidate = f"{base[:240 - len(suffix)]}{suffix}"
+        counter += 1
+    return candidate
+
+
+def _unique_genre_slug(name: str) -> str:
+    """Generate a unique URL slug for a newly created Genre."""
+    base = slugify(name)[:120] or "genre"
+    candidate = base
+    counter = 2
+    while Genre.objects.filter(slug=candidate).exists():
+        suffix = f"-{counter}"
+        candidate = f"{base[:120 - len(suffix)]}{suffix}"
+        counter += 1
+    return candidate
+
+
+def _resolve_author(cleaned_data: dict[str, Any]) -> Author:
+    """Return selected Author or create/reuse one from new_author_name."""
+    new_name = " ".join(str(cleaned_data.get("new_author_name") or "").split())
+    if new_name:
+        existing = Author.objects.filter(name__iexact=new_name).first()
+        if existing is not None:
+            return existing
+        return Author.objects.create(name=new_name)
+    author = cleaned_data.get("author")
+    if author is None:
+        raise ValidationError("Please choose an author or enter a new author name.")
+    return author
+
+
+def _resolve_genre(cleaned_data: dict[str, Any]) -> Genre:
+    """Return selected Genre or create/reuse one from new_genre_name."""
+    new_name = " ".join(str(cleaned_data.get("new_genre_name") or "").split())
+    if new_name:
+        existing = Genre.objects.filter(name__iexact=new_name).first()
+        if existing is not None:
+            return existing
+        return Genre.objects.create(name=new_name, slug=_unique_genre_slug(new_name))
+    genre = cleaned_data.get("genre")
+    if genre is None:
+        raise ValidationError("Please choose a genre or enter a new genre name.")
+    return genre
+
+
+@transaction.atomic
+def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = None) -> Book:
+    """Create or update a catalogue Book record with auto-generated cover fallback."""
+    author = _resolve_author(cleaned_data)
+    genre = _resolve_genre(cleaned_data)
+
+    if book_id is not None:
+        book = Book.objects.select_for_update().get(pk=book_id)
+    else:
+        book = Book()
+        book.slug = _unique_book_slug(cleaned_data["title"])
+
+    book.title = cleaned_data["title"]
+    book.author = author
+    book.genre = genre
+    book.publisher_name = cleaned_data.get("publisher_name", "")
+    book.isbn = cleaned_data["isbn"]
+    book.price = cleaned_data["price"]
+    book.stock = cleaned_data["stock"]
+    book.page_count = cleaned_data["page_count"]
+    book.publication_date = cleaned_data.get("publication_date")
+    book.language = cleaned_data.get("language") or "English"
+    book.description = cleaned_data["description"]
+
+    if cleaned_data.get("cover_image"):
+        book.cover_image = cleaned_data["cover_image"]
+    cover_url = (cleaned_data.get("cover_url") or "").strip()
+    if cover_url:
+        book.cover_url = cover_url
+    elif not book.cover_image and not book.cover_url:
+        book.cover_url = build_book_cover_data_uri(
+            title=book.title,
+            author_name=author.name,
+            genre_slug=genre.slug,
+            genre_name=genre.name,
+            isbn=book.isbn,
+        )
+
+    book.save()
+    notify_book_stock_alert(book)
+    return book
+
+
+@transaction.atomic
+def adjust_book_stock(
+    book_id: int,
+    *,
+    new_stock: int | str | None = None,
+    delta: int | str | None = None,
+) -> Book:
+    """Atomically update book stock by exact count or relative delta."""
+    book = Book.objects.select_for_update().get(pk=book_id)
+    if new_stock is not None and str(new_stock).strip() != "":
+        target_stock = validate_non_negative_stock(new_stock)
+    elif delta is not None and str(delta).strip() != "":
+        try:
+            parsed_delta = int(delta)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Stock adjustment must be a whole number.") from exc
+        target_stock = validate_non_negative_stock(book.stock + parsed_delta)
+    else:
+        raise ValidationError("Provide a stock quantity or adjustment amount.")
+
+    book.stock = target_stock
+    book.save(update_fields=["stock"])
+    notify_book_stock_alert(book)
+    return book
+
+
+@transaction.atomic
+def delete_book_from_admin(book_id: int) -> str:
+    """Delete a catalogue book if no customer orders reference it."""
+    book = Book.objects.select_for_update().get(pk=book_id)
+    if book.order_items.exists():
+        raise ValidationError(
+            f'"{book.title}" cannot be deleted because it appears in existing orders. Set stock to 0 instead.'
+        )
+    title = book.title
+    try:
+        book.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            f'"{title}" cannot be deleted because it is referenced by existing orders.'
+        ) from exc
+    return title
+
+
+@transaction.atomic
+def update_order_status(order_id: int, new_status: str) -> Order:
+    """Advance or cancel an order atomically, restoring stock on cancellation and notifying customer."""
+    from apps.orders.services import restore_order_stock_and_cancel
+
+    order = Order.objects.select_related("user", "payment").select_for_update().get(pk=order_id)
+    normalized = str(new_status or "").strip().upper()
+    if normalized not in Order.Status.values:
+        raise ValidationError("Invalid order status.")
+
+    if normalized == order.status:
+        raise ValidationError(f"Order #{order.pk} is already in {order.get_status_display()} status.")
+
+    allowed = ALLOWED_ORDER_TRANSITIONS.get(order.status, ())
+    if normalized not in allowed:
+        raise ValidationError(
+            f"Cannot transition Order #{order.pk} from {order.get_status_display()} to {Order.Status(normalized).label}."
+        )
+
+    if normalized == Order.Status.CANCELLED:
+        restore_order_stock_and_cancel(order)
+    else:
+        order.status = normalized
+        order.save(update_fields=["status"])
+        if normalized == Order.Status.DELIVERED:
+            payment = getattr(order, "payment", None)
+            if payment is not None and payment.status == Payment.Status.PENDING:
+                payment.status = Payment.Status.COMPLETED
+                payment.paid_at = timezone.now()
+                payment.save(update_fields=["status", "paid_at"])
+
+    order_link = reverse("orders:order_detail", kwargs={"order_id": order.pk})
+    status_label = order.get_status_display()
+    notify_user(
+        order.user,
+        title=f"Order #{order.pk} {status_label}",
+        message=f"Your order #{order.pk} status has been updated to {status_label}.",
+        link=order_link,
+        category=Notification.Category.ORDER,
+    )
+    return order
+
+
+@transaction.atomic
+def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None = None) -> Any:
+    """Switch a user between CUSTOMER and ADMIN roles while preventing self-demotion."""
+    target = User.objects.select_for_update().get(pk=target_user_id)
+    if new_role is None:
+        desired_role = User.Role.CUSTOMER if target.is_admin_role else User.Role.ADMIN
+    else:
+        desired_role = str(new_role).strip().upper()
+
+    if desired_role not in User.Role.values:
+        raise ValidationError("Invalid user role.")
+
+    if target.pk == acting_user.pk and desired_role != User.Role.ADMIN:
+        raise ValidationError("You cannot demote your own administrator account.")
+
+    target.role = desired_role
+    target.is_staff = desired_role == User.Role.ADMIN
+    target.save(update_fields=["role", "is_staff"])
+
+    notify_user(
+        target,
+        title="Account role updated",
+        message=f"Your account role is now {target.get_role_display()}.",
+        link=reverse("accounts:profile"),
+        category=Notification.Category.SYSTEM,
+    )
+    return target
+
+
+@transaction.atomic
+def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[str, Any]) -> Any:
+    """Validate and update a user's profile, role, goal, and active status atomically."""
+    target = User.objects.select_for_update().get(pk=target_user_id)
+
+    first_name = validate_person_name(data.get("first_name", ""))
+    raw_last = str(data.get("last_name") or "").strip()
+    last_name = validate_person_name(raw_last) if raw_last else ""
+
+    email = str(data.get("email") or "").strip().lower()
+    validate_email(email)
+    if User.objects.filter(email__iexact=email).exclude(pk=target.pk).exists():
+        raise ValidationError("Another account already uses this email address.")
+
+    role = str(data.get("role") or target.role).strip().upper()
+    if role not in User.Role.values:
+        raise ValidationError("Invalid user role.")
+
+    goal = validate_reading_goal(data.get("annual_reading_goal", target.annual_reading_goal))
+    is_active = bool(data.get("is_active", True))
+
+    if target.pk == acting_admin.pk:
+        if role != User.Role.ADMIN:
+            raise ValidationError("You cannot remove your own administrator role.")
+        if not is_active:
+            raise ValidationError("You cannot deactivate your own administrator account.")
+
+    if target.is_admin_role and target.is_active and (role != User.Role.ADMIN or not is_active):
+        has_other_admin = (
+            User.objects.filter(is_active=True)
+            .filter(Q(role=User.Role.ADMIN) | Q(is_staff=True))
+            .exclude(pk=target.pk)
+            .exists()
+        )
+        if not has_other_admin:
+            raise ValidationError("Cannot demote or deactivate the last remaining administrator.")
+
+    target.first_name = first_name
+    target.last_name = last_name
+    target.email = email
+    target.role = role
+    target.is_staff = role == User.Role.ADMIN
+    target.annual_reading_goal = goal
+    target.is_active = is_active
+    target.save(
+        update_fields=[
+            "first_name",
+            "last_name",
+            "email",
+            "role",
+            "is_staff",
+            "annual_reading_goal",
+            "is_active",
+        ]
+    )
+    return target
+
+
+@transaction.atomic
+def delete_user_from_admin(acting_admin: Any, target_user_id: int) -> str:
+    """Delete a non-self, non-last-admin user without existing orders."""
+    target = User.objects.select_for_update().get(pk=target_user_id)
+    if target.pk == acting_admin.pk:
+        raise ValidationError("You cannot delete your own administrator account.")
+
+    if target.is_admin_role:
+        has_other_admin = (
+            User.objects.filter(is_active=True)
+            .filter(Q(role=User.Role.ADMIN) | Q(is_staff=True))
+            .exclude(pk=target.pk)
+            .exists()
+        )
+        if not has_other_admin:
+            raise ValidationError("Cannot delete the last remaining administrator account.")
+
+    if target.orders.exists():
+        raise ValidationError(
+            f'"{target.display_name}" has existing orders and cannot be deleted. Deactivate the account instead.'
+        )
+
+    display = target.display_name
+    username = target.username
+    try:
+        target.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            f'"{display}" is referenced by protected records and cannot be deleted.'
+        ) from exc
+    return f'Deleted user "{display}" (@{username}).'

@@ -1,0 +1,76 @@
+{% load core_tags %}
+<tr id="watchlist-book-{{ book.pk }}" class="manage-table-row">
+    <td data-label="Edition">
+        <div class="manage-book-cell">
+            <div class="manage-book-thumb">
+                {% include "components/_book_cover.html" with book=book %}
+            </div>
+            <div class="manage-book-meta">
+                <a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link">
+                    <strong>{{ book.title }}</strong>
+                </a>
+                <span class="form-help">{{ book.author.name }} &middot; {{ book.genre.name }}</span>
+            </div>
+        </div>
+    </td>
+    <td data-label="Status">
+        {% if book.stock == 0 %}
+            {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
+        {% elif book.is_low_stock %}
+            {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
+        {% else %}
+            {% include "components/_status_badge.html" with label="Healthy Stock" variant="success" %}
+        {% endif %}
+    </td>
+    <td data-label="Current Stock" class="num-col">
+        <strong>{{ book.stock }}</strong>
+    </td>
+    <td data-label="Quick Restock">
+        <div class="manage-inline-actions">
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_book_stock' book.pk %}"
+                data-ajax-form
+                data-swap-target="#watchlist-book-{{ book.pk }}"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <input type="hidden" name="partial_mode" value="watchlist">
+                <input type="hidden" name="delta" value="10">
+                <button type="submit" class="btn btn-secondary btn-sm" title="Add 10 copies">+10</button>
+            </form>
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_book_stock' book.pk %}"
+                data-ajax-form
+                data-swap-target="#watchlist-book-{{ book.pk }}"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <input type="hidden" name="partial_mode" value="watchlist">
+                <label class="visually-hidden" for="watchlist-stock-{{ book.pk }}">Set stock for {{ book.title }}</label>
+                <input
+                    id="watchlist-stock-{{ book.pk }}"
+                    type="number"
+                    name="stock"
+                    min="0"
+                    max="100000"
+                    value="{{ book.stock }}"
+                    class="form-control manage-stock-input"
+                >
+                <button
+                    type="submit"
+                    class="btn-icon btn-icon--primary"
+                    aria-label="Save stock for {{ book.title }}"
+                    title="Save stock"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </td>
+</tr>

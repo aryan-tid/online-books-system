@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Catalogue &amp; Inventory — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Catalogue &amp; Inventory" page_subtitle="Add new editions, update metadata, adjust stock counts, or prune unpurchased titles." %}
+
+    <form method="get" action="{% url 'dashboard:manage_books' %}" class="panel-subtle manage-filter-bar">
+        <div class="manage-filter-field">
+            <label for="manage-books-q" class="form-label">Search Title, Author, or ISBN</label>
+            <input
+                id="manage-books-q"
+                type="search"
+                name="q"
+                value="{{ query }}"
+                placeholder="Search catalogue..."
+                class="form-control"
+            >
+        </div>
+
+        <div class="manage-filter-field">
+            <label for="manage-books-genre" class="form-label">Genre</label>
+            <select id="manage-books-genre" name="genre" class="form-control">
+                <option value="">All Genres</option>
+                {% for genre in genres %}
+                    <option value="{{ genre.slug }}"{% if genre_slug == genre.slug %} selected{% endif %}>{{ genre.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="manage-filter-field">
+            <label for="manage-books-stock" class="form-label">Stock Level</label>
+            <select id="manage-books-stock" name="stock" class="form-control">
+                <option value="all"{% if stock_filter == 'all' %} selected{% endif %}>All Levels</option>
+                <option value="in"{% if stock_filter == 'in' %} selected{% endif %}>In Stock (&gt; 0)</option>
+                <option value="low"{% if stock_filter == 'low' %} selected{% endif %}>Low Stock (1–5)</option>
+                <option value="out"{% if stock_filter == 'out' %} selected{% endif %}>Out of Stock (0)</option>
+            </select>
+        </div>
+
+        <div class="manage-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+            <a href="{% url 'dashboard:manage_books' %}" class="btn btn-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="section panel" data-reveal>
+    {% if books %}
+        <div class="manage-table-wrap">
+            <table class="manage-table">
+                <thead>
+                    <tr>
+                        <th>Edition</th>
+                        <th>Genre</th>
+                        <th class="num-col">Price</th>
+                        <th>Stock Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for book in books %}
+                        {% include "dashboard/_manage_book_row.html" with book=book %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string %}
+    {% else %}
+        {% url 'dashboard:manage_book_create' as create_book_url %}
+        {% include "components/_empty_state.html" with title="No matching editions found" description="Try clearing your search filters or add a new book to the catalogue." action_label="Add New Book" action_url=create_book_url %}
+    {% endif %}
+</section>
+{% endblock %}

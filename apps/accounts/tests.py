@@ -245,8 +245,11 @@ class AccountsViewTests(TestCase):
     def test_navbar_reflects_authentication_state(self) -> None:
         anon_home = self.client.get(reverse("catalogue:home"))
         self.assertContains(anon_home, reverse("accounts:login"))
-        self.assertContains(anon_home, reverse("accounts:register"))
+        self.assertContains(anon_home, "nav-signin-pill")
         self.assertNotContains(anon_home, reverse("accounts:logout"))
+
+        login_page = self.client.get(reverse("accounts:login"))
+        self.assertContains(login_page, reverse("accounts:register"))
 
         self.client.login(username="reader", password="Reader@12345")
         auth_home = self.client.get(reverse("catalogue:home"))

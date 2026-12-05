@@ -33,6 +33,7 @@
                     <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
                     <li><a href="{% url 'catalogue:home' %}#genres" class="nav-link">Genres</a></li>
+                    <li><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
                     {% if user.is_authenticated %}
                         <li class="nav-mobile-account">
                             <div class="mobile-user-banner">
@@ -43,11 +44,10 @@
                                 </span>
                             </div>
                         </li>
-                        <li class="nav-mobile-account"><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
                         <li class="nav-mobile-account"><a href="{% url 'orders:order_list' %}" class="nav-link"{% if request.resolver_match.app_name == 'orders' and request.resolver_match.url_name != 'cart' and request.resolver_match.url_name != 'checkout' %} aria-current="page"{% endif %}>My Orders</a></li>
                         <li class="nav-mobile-account"><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile &amp; Addresses</a></li>
                         {% if user.is_admin_role %}
-                            <li class="nav-mobile-account"><a href="/admin/" class="nav-link">Admin</a></li>
+                            <li class="nav-mobile-account"><a href="{% url 'dashboard:manage_overview' %}" class="nav-link"{% if request.resolver_match.app_name == 'dashboard' %} aria-current="page"{% endif %}>Admin Portal</a></li>
                         {% endif %}
                         <li class="nav-mobile-account nav-action-item">
                             <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout-form">
@@ -55,14 +55,15 @@
                                 <button type="submit" class="nav-link nav-logout-btn">Log Out</button>
                             </form>
                         </li>
-                    {% else %}
-                        <li><a href="{% url 'accounts:login' %}" class="nav-link"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>Log In</a></li>
-                        <li class="nav-action-item"><a href="{% url 'accounts:register' %}" class="btn btn-primary btn-sm nav-signup-btn"{% if request.resolver_match.url_name == 'register' %} aria-current="page"{% endif %}>Sign Up</a></li>
                     {% endif %}
                 </ul>
             </nav>
 
-            <div class="navbar-utility">
+            <div class="navbar-utility nav-actions">
+                {% if user.is_authenticated %}
+                    {% include "components/_notification_bell.html" %}
+                {% endif %}
+
                 <a
                     href="{% url 'orders:cart' %}"
                     class="nav-cart-icon-link"
@@ -105,7 +106,7 @@
                             <a href="{% url 'orders:order_list' %}" class="user-dropdown-link" role="menuitem">My Orders</a>
                             <a href="{% url 'accounts:profile' %}" class="user-dropdown-link" role="menuitem">Profile &amp; Addresses</a>
                             {% if user.is_admin_role %}
-                                <a href="/admin/" class="user-dropdown-link" role="menuitem">Admin</a>
+                                <a href="{% url 'dashboard:manage_overview' %}" class="user-dropdown-link" role="menuitem">Admin Portal</a>
                             {% endif %}
                             <form method="post" action="{% url 'accounts:logout' %}" class="user-dropdown-logout">
                                 {% csrf_token %}
@@ -113,6 +114,14 @@
                             </form>
                         </div>
                     </div>
+                {% else %}
+                    <a
+                        href="{% url 'accounts:login' %}"
+                        class="btn btn-primary btn-sm nav-signin-pill"
+                        {% if request.resolver_match.url_name == 'login' %}aria-current="page"{% endif %}
+                    >
+                        Sign In
+                    </a>
                 {% endif %}
 
                 <button

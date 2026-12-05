@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Administrator Access Required — Archival Books{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% url 'catalogue:home' as home_url %}
+    {% include "components/_empty_state.html" with title="Administrator Access Required" description="The Operations Portal (/manage/) is restricted to authorized bookstore administrators." action_label="Return to Storefront" action_url=home_url %}
+</section>
+{% endblock %}

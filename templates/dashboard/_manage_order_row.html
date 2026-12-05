@@ -1,0 +1,92 @@
+{% load core_tags %}
+<tr id="manage-order-{{ order.pk }}" class="manage-table-row">
+    <td data-label="Order">
+        <strong>#{{ order.pk }}</strong>
+        <div class="form-help">{{ order.order_date|date:"M j, Y, g:i a" }}</div>
+        <div class="form-help">
+            {% for item in order.items.all %}
+                {{ item.book.title }} (&times;{{ item.quantity }}){% if not forloop.last %}, {% endif %}
+            {% endfor %}
+        </div>
+    </td>
+    <td data-label="Customer">
+        <strong>{{ order.user.display_name }}</strong>
+        <div class="form-help">{{ order.user.email }}</div>
+    </td>
+    <td data-label="Total &amp; Payment" class="num-col">
+        <strong>&#8377;{{ order.total_amount }}</strong>
+        <div class="form-help">{{ order.get_payment_method_display }}{% if order.payment %} &middot; {{ order.payment.get_status_display }}{% endif %}</div>
+    </td>
+    <td data-label="Status">
+        {% if order.status == "DELIVERED" %}
+            {% include "components/_status_badge.html" with label=order.get_status_display variant="success" %}
+        {% elif order.status == "CANCELLED" %}
+            {% include "components/_status_badge.html" with label=order.get_status_display variant="danger" %}
+        {% elif order.status == "PROCESSING" or order.status == "SHIPPED" %}
+            {% include "components/_status_badge.html" with label=order.get_status_display variant="warning" %}
+        {% else %}
+            {% include "components/_status_badge.html" with label=order.get_status_display variant="neutral" %}
+        {% endif %}
+    </td>
+    <td data-label="Fulfillment">
+        {% if order.allowed_transitions %}
+            <div class="manage-inline-actions manage-order-actions">
+                <form
+                    method="post"
+                    action="{% url 'dashboard:manage_order_status' order.pk %}"
+                    data-ajax-form
+                    data-swap-target="#manage-order-{{ order.pk }}"
+                    class="manage-inline-form manage-order-status-form"
+                >
+                    {% csrf_token %}
+                    {% idempotency_token %}
+                    <label class="visually-hidden" for="order-status-{{ order.pk }}">Next status for Order #{{ order.pk }}</label>
+                    <select id="order-status-{{ order.pk }}" name="status" class="form-control manage-status-select">
+                        {% for opt in order.allowed_transitions %}
+                            {% if opt.value != "CANCELLED" %}
+                                <option value="{{ opt.value }}">{{ opt.label }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    <button
+                        type="submit"
+                        class="btn-icon btn-icon--primary"
+                        aria-label="Update status for Order #{{ order.pk }}"
+                        title="Update order status"
+                    >
+                        <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                    </button>
+                </form>
+
+                {% if order.status == "PLACED" or order.status == "PROCESSING" %}
+                    <form
+                        method="post"
+                        action="{% url 'dashboard:manage_order_status' order.pk %}"
+                        data-ajax-form
+                        data-swap-target="#manage-order-{{ order.pk }}"
+                        data-confirm="Cancel Order #{{ order.pk }} and restore all books to inventory?"
+                        class="manage-inline-form"
+                    >
+                        {% csrf_token %}
+                        {% idempotency_token %}
+                        <input type="hidden" name="status" value="CANCELLED">
+                        <button
+                            type="submit"
+                            class="btn-icon btn-icon--danger"
+                            aria-label="Cancel Order #{{ order.pk }}"
+                            title="Cancel order &amp; restore stock"
+                        >
+                            <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        {% else %}
+            <span class="form-help">Finalized</span>
+        {% endif %}
+    </td>
+</tr>

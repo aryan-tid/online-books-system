@@ -1,0 +1,95 @@
+{% load core_tags %}
+<tr id="manage-book-{{ book.pk }}" class="manage-table-row">
+    <td data-label="Edition">
+        <div class="manage-book-cell">
+            <div class="manage-book-thumb">
+                {% include "components/_book_cover.html" with book=book %}
+            </div>
+            <div class="manage-book-meta">
+                <a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link">
+                    <strong>{{ book.title }}</strong>
+                </a>
+                <span class="form-help">{{ book.author.name }}</span>
+                <span class="mono-code">ISBN {{ book.isbn }}</span>
+            </div>
+        </div>
+    </td>
+    <td data-label="Genre">{{ book.genre.name }}</td>
+    <td data-label="Price" class="num-col">&#8377;{{ book.price }}</td>
+    <td data-label="Stock Status">
+        <div class="manage-stock-cell">
+            {% if book.stock == 0 %}
+                {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
+            {% elif book.is_low_stock %}
+                {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
+            {% else %}
+                {% include "components/_status_badge.html" with label="In Stock" variant="success" %}
+            {% endif %}
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_book_stock' book.pk %}"
+                data-ajax-form
+                data-swap-target="#manage-book-{{ book.pk }}"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <input type="hidden" name="partial_mode" value="books">
+                <label class="visually-hidden" for="book-stock-{{ book.pk }}">Stock for {{ book.title }}</label>
+                <input
+                    id="book-stock-{{ book.pk }}"
+                    type="number"
+                    name="stock"
+                    min="0"
+                    max="100000"
+                    value="{{ book.stock }}"
+                    class="form-control manage-stock-input"
+                >
+                <button
+                    type="submit"
+                    class="btn-icon btn-icon--primary"
+                    aria-label="Update stock for {{ book.title }}"
+                    title="Update stock"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </td>
+    <td data-label="Actions">
+        <div class="manage-inline-actions">
+            <a
+                href="{% url 'dashboard:manage_book_edit' book.pk %}"
+                class="btn-icon btn-icon--secondary"
+                aria-label="Edit {{ book.title }}"
+                title="Edit book"
+            >
+                <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 7.125L16.862 4.487" />
+                </svg>
+            </a>
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_book_delete' book.pk %}"
+                data-confirm="Delete '{{ book.title }}' from the catalogue? Books in past orders cannot be deleted."
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <button
+                    type="submit"
+                    class="btn-icon btn-icon--danger"
+                    aria-label="Delete {{ book.title }}"
+                    title="Delete book"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </td>
+</tr>
