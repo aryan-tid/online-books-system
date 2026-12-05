@@ -85,12 +85,16 @@
 
                 <button
                     type="button"
-                    class="btn btn-secondary"
+                    class="btn btn-secondary btn-wishlist{% if is_wishlisted %} is-saved{% endif %}"
                     data-action="toggle-wishlist"
+                    data-book-id="{{ book.id }}"
+                    data-wishlist-url="{% url 'reading:toggle_wishlist' book.id %}"
+                    data-wishlist-style="detail"
                     data-book-slug="{{ book.slug }}"
                     data-book-title="{{ book.title }}"
+                    aria-pressed="{% if is_wishlisted %}true{% else %}false{% endif %}"
                 >
-                    Save to Wishlist
+                    {% if is_wishlisted %}Saved in Wishlist{% else %}Save to Wishlist{% endif %}
                 </button>
 
                 <div class="reading-status-wrap">
@@ -99,13 +103,15 @@
                         id="reading-list-status"
                         class="form-control reading-status-select"
                         data-action="set-reading-status"
+                        data-book-id="{{ book.id }}"
+                        data-reading-status-url="{% url 'reading:set_reading_status' book.id %}"
                         data-book-slug="{{ book.slug }}"
                         data-book-title="{{ book.title }}"
                     >
-                        <option value="">Reading List...</option>
-                        <option value="WANT_TO_READ">Want to Read</option>
-                        <option value="READING">Currently Reading</option>
-                        <option value="COMPLETED">Completed</option>
+                        <option value="NONE"{% if not book_reading_status %} selected{% endif %}>Reading List...</option>
+                        <option value="WANT_TO_READ"{% if book_reading_status == 'WANT_TO_READ' %} selected{% endif %}>Want to Read</option>
+                        <option value="READING"{% if book_reading_status == 'READING' %} selected{% endif %}>Currently Reading</option>
+                        <option value="COMPLETED"{% if book_reading_status == 'COMPLETED' %} selected{% endif %}>Completed</option>
                     </select>
                 </div>
             </div>

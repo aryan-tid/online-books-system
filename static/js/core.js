@@ -74,8 +74,15 @@
             const errorMessage =
                 (payload && typeof payload === "object" && payload.error) ||
                 "Unable to complete request.";
-            showToast(errorMessage, "danger");
-            throw new Error(errorMessage);
+            const error = new Error(errorMessage);
+            error.status = response.status;
+            if (payload && typeof payload === "object" && payload.login_url) {
+                error.loginUrl = payload.login_url;
+            }
+            if (!(response.status === 401 && error.loginUrl)) {
+                showToast(errorMessage, "danger");
+            }
+            throw error;
         }
 
         return payload;
@@ -152,13 +159,9 @@
             const message =
                 trigger.dataset.message || "Sample archival notification triggered.";
             showToast(message, variant);
-        } else if (action === "add-to-cart" || action === "toggle-wishlist") {
+        } else if (action === "add-to-cart") {
             const title = trigger.dataset.bookTitle || "Book";
-            const label =
-                action === "add-to-cart"
-                    ? `Cart endpoints will be wired in Thread 3 (${title}).`
-                    : `Wishlist endpoints will be wired in Thread 2 (${title}).`;
-            showToast(label, "info");
+            showToast(`Cart endpoints will be wired in Thread 4 (${title}).`, "info");
         }
     });
 

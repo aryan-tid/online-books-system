@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Log In — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/accounts.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="auth-shell" data-reveal>
+    <div class="auth-card">
+        <header class="auth-header">
+            <span class="auth-eyebrow">Welcome Back</span>
+            <h1 class="auth-title">Sign in to your library</h1>
+            <p class="auth-subtitle">
+                Access your wishlist, reading progress, annual goal, and saved shelves.
+            </p>
+        </header>
+
+        <form id="login-form" method="post" action="{% url 'accounts:login' %}" class="form-grid" novalidate>
+            {% csrf_token %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                <div class="form-errors-box" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="form-field">
+                <label for="{{ form.username.id_for_label }}" class="form-label">{{ form.username.label }}</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.password.id_for_label }}" class="form-label">{{ form.password.label }}</label>
+                {{ form.password }}
+                {% if form.password.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary auth-submit-btn">Sign In</button>
+        </form>
+
+        <aside class="demo-credentials-box" aria-label="Demo credentials for viva">
+            <h2 class="demo-credentials-title">Demo Credentials</h2>
+            <div class="demo-credentials-list">
+                <div class="demo-credential-row">
+                    <div class="demo-credential-meta">
+                        <span class="demo-credential-role">Customer Reader</span>
+                        <span class="demo-credential-code">reader@booksystem.local / Reader@12345</span>
+                    </div>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        data-action="fill-demo-credentials"
+                        data-demo-email="reader@booksystem.local"
+                        data-demo-password="Reader@12345"
+                    >
+                        Use Reader
+                    </button>
+                </div>
+
+                <div class="demo-credential-row">
+                    <div class="demo-credential-meta">
+                        <span class="demo-credential-role">Store Administrator</span>
+                        <span class="demo-credential-code">admin@booksystem.local / Admin@12345</span>
+                    </div>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        data-action="fill-demo-credentials"
+                        data-demo-email="admin@booksystem.local"
+                        data-demo-password="Admin@12345"
+                    >
+                        Use Admin
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <footer class="auth-footer">
+            <p>
+                New to Archival Books?
+                <a href="{% url 'accounts:register' %}" class="auth-footer-link">Create an account</a>
+            </p>
+        </footer>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/accounts.js' %}" defer></script>
+{% endblock %}

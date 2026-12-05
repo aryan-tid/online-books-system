@@ -304,6 +304,12 @@
     white-space: nowrap;
 }
 
+.btn-wishlist.is-saved {
+    background-color: var(--bg-subtle);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
 @media (min-width: 481px) {
     .book-card {
         display: flex;

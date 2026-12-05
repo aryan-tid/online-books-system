@@ -28,23 +28,10 @@
         const target = event.target.closest("[data-action]");
         if (!target) return;
 
-        const action = target.dataset.action;
-
-        if (action === "submit-sort") {
+        if (target.dataset.action === "submit-sort") {
             const form = target.closest("form");
             if (form) {
                 form.submit();
-            }
-        } else if (action === "set-reading-status") {
-            const title = target.dataset.bookTitle || "Book";
-            const statusLabel = target.options[target.selectedIndex]
-                ? target.options[target.selectedIndex].text
-                : target.value;
-            if (target.value && window.OBS && typeof window.OBS.showToast === "function") {
-                window.OBS.showToast(
-                    `Reading list (${statusLabel}) will be wired in Thread 4 (${title}).`,
-                    "info"
-                );
             }
         }
     });

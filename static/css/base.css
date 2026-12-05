@@ -303,6 +303,30 @@ code {
     color: var(--text-secondary);
 }
 
+.nav-link[aria-current="page"] {
+    color: var(--accent-primary);
+    font-weight: 600;
+}
+
+.nav-logout-form {
+    margin: 0;
+    display: flex;
+    width: 100%;
+}
+
+.nav-logout-btn {
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    text-align: left;
+}
+
+.nav-signup-btn {
+    width: 100%;
+    min-height: var(--touch-target-min);
+}
+
 @media (min-width: 768px) {
     .brand {
         font-size: var(--text-xl);
@@ -327,13 +351,22 @@ code {
         flex-direction: row;
         align-items: center;
         flex-wrap: wrap;
-        gap: var(--space-5);
+        gap: var(--space-4);
     }
 
     .nav-link {
         width: auto;
         min-height: auto;
         padding: var(--space-1) 0;
+    }
+
+    .nav-logout-form {
+        width: auto;
+    }
+
+    .nav-signup-btn {
+        width: auto;
+        min-height: 2.125rem;
     }
 }
 

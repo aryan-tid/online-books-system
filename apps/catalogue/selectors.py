@@ -10,6 +10,8 @@ from django.db.models import Avg, Count, F, Q, QuerySet
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404
 
+from apps.reading.selectors import get_user_book_states
+
 from .models import Author, Book, Genre
 
 SORT_OPTIONS = [
@@ -152,8 +154,8 @@ def search_and_filter_books(
     return _apply_book_sort(qs, sort_by)
 
 
-def get_book_detail_with_related(slug: str) -> dict[str, Any]:
-    """Return an annotated Book, its ordered reviews, and up to 4 related genre books."""
+def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
+    """Return an annotated Book, its ordered reviews, related books, and user states."""
     book = get_object_or_404(_annotated_books_queryset(), slug=slug)
     reviews = book.reviews.select_related("user").order_by("-created_at")
     related_books = (
@@ -162,14 +164,19 @@ def get_book_detail_with_related(slug: str) -> dict[str, Any]:
         .exclude(pk=book.pk)
         .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")[:4]
     )
+    book_ids = [book.pk, *related_books.values_list("pk", flat=True)]
+    states = get_user_book_states(user, book_ids)
     return {
         "book": book,
         "reviews": reviews,
         "related_books": related_books,
+        "is_wishlisted": book.pk in states["wishlisted_ids"],
+        "book_reading_status": states["reading_statuses"].get(book.pk, ""),
+        **states,
     }
 
 
-def get_genre_shelf(slug: str, sort_by: str = "newest") -> dict[str, Any]:
+def get_genre_shelf(slug: str, sort_by: str = "newest", user: Any = None) -> dict[str, Any]:
     """Return a Genre (with annotated count) and all its sorted annotated books."""
     genre = get_object_or_404(
         Genre.objects.annotate(book_count=Count("books", distinct=True)),
@@ -177,15 +184,17 @@ def get_genre_shelf(slug: str, sort_by: str = "newest") -> dict[str, Any]:
     )
     normalized_sort = _normalize_sort(sort_by)
     books = _apply_book_sort(_annotated_books_queryset().filter(genre=genre), normalized_sort)
+    states = get_user_book_states(user, books.values_list("pk", flat=True))
     return {
         "genre": genre,
         "books": books,
         "sort_by": normalized_sort,
         "sort_options": SORT_OPTIONS,
+        **states,
     }
 
 
-def get_author_profile(author_id: int, sort_by: str = "newest") -> dict[str, Any]:
+def get_author_profile(author_id: int, sort_by: str = "newest", user: Any = None) -> dict[str, Any]:
     """Return an Author (with bio and book count) and all their sorted annotated books."""
     author = get_object_or_404(
         Author.objects.annotate(book_count=Count("books", distinct=True)),
@@ -193,20 +202,29 @@ def get_author_profile(author_id: int, sort_by: str = "newest") -> dict[str, Any
     )
     normalized_sort = _normalize_sort(sort_by)
     books = _apply_book_sort(_annotated_books_queryset().filter(author=author), normalized_sort)
+    states = get_user_book_states(user, books.values_list("pk", flat=True))
     return {
         "author": author,
         "books": books,
         "sort_by": normalized_sort,
         "sort_options": SORT_OPTIONS,
+        **states,
     }
 
 
-def get_storefront_home_context() -> dict[str, Any]:
-    """Build context for the Storefront Home page."""
+def get_storefront_home_context(user: Any = None) -> dict[str, Any]:
+    """Build context for the Storefront Home page with user reading/wishlist state."""
+    featured_books = list(get_featured_books(limit=8))
+    recent_books = list(get_recent_books(limit=8))
+    states = get_user_book_states(
+        user,
+        {book.pk for book in featured_books} | {book.pk for book in recent_books},
+    )
     return {
         "genres": get_genre_highlights(),
-        "featured_books": get_featured_books(limit=8),
-        "recent_books": get_recent_books(limit=8),
+        "featured_books": featured_books,
+        "recent_books": recent_books,
+        **states,
     }
 
 
@@ -219,7 +237,7 @@ def _build_without_param_url(params: QueryDict, param_to_remove: str) -> str:
     return f"?{encoded}" if encoded else "?"
 
 
-def get_book_list_context(params: QueryDict) -> dict[str, Any]:
+def get_book_list_context(params: QueryDict, user: Any = None) -> dict[str, Any]:
     """Build full filter, sort, active-chip, and pagination context for /books/."""
     query = params.get("q", "").strip()
     genre_slug = params.get("genre", "").strip()
@@ -263,6 +281,7 @@ def get_book_list_context(params: QueryDict) -> dict[str, Any]:
 
     pagination_params = params.copy()
     pagination_params.pop("page", None)
+    states = get_user_book_states(user, [book.pk for book in page_obj.object_list])
 
     return {
         "page_obj": page_obj,
@@ -273,6 +292,7 @@ def get_book_list_context(params: QueryDict) -> dict[str, Any]:
         "sort_options": SORT_OPTIONS,
         "active_filters": active_filters,
         "base_query_string": pagination_params.urlencode(),
+        **states,
         "selected": {
             "q": query,
             "genre": genre_slug,

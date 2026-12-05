@@ -1,0 +1,362 @@
+/* ==========================================================================
+   Accounts Module Styles — Auth Cards, Genre Preference Pills & Profile
+   RULE: Zero raw color values allowed. Reference var(--token) only.
+   ========================================================================== */
+
+.auth-shell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-block: var(--space-3) var(--space-6);
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 480px;
+    min-width: 0;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.auth-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: var(--space-4);
+}
+
+.auth-eyebrow {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-secondary);
+}
+
+.auth-title {
+    margin: 0;
+    font-size: var(--text-h2);
+}
+
+.auth-subtitle {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+}
+
+.auth-card .form-control,
+.auth-card .btn,
+.profile-form .form-control,
+.profile-form .btn {
+    min-height: var(--touch-target-min);
+}
+
+.auth-submit-btn {
+    width: 100%;
+}
+
+.auth-footer {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+}
+
+.auth-footer p {
+    margin: 0;
+}
+
+.auth-footer-link {
+    font-weight: 600;
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* Form Errors */
+.form-errors-box {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--status-danger-text);
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger-text);
+    font-size: var(--text-sm);
+}
+
+.form-errors-box p {
+    margin: 0;
+    color: inherit;
+}
+
+.field-error-list {
+    list-style: none;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--status-danger-text);
+}
+
+/* Genre Checkbox Pills (Registration & Profile) */
+.genre-pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.genre-pill-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.genre-pill-checkbox {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
+
+.genre-pill-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--touch-target-min);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-subtle);
+    color: var(--text-primary);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.3;
+    transition:
+        transform var(--duration-fast) var(--ease-editorial),
+        background-color var(--duration-fast) var(--ease-editorial),
+        border-color var(--duration-fast) var(--ease-editorial),
+        color var(--duration-fast) var(--ease-editorial);
+}
+
+.genre-pill-checkbox:checked + .genre-pill-label {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--text-on-accent);
+}
+
+.genre-pill-checkbox:focus-visible + .genre-pill-label {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+/* Demo Credentials Helper Box */
+.demo-credentials-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.demo-credentials-title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-secondary);
+}
+
+.demo-credentials-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.demo-credential-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.demo-credential-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.demo-credential-role {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.demo-credential-code {
+    font-family: monospace;
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* Profile Layout */
+.profile-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+}
+
+.profile-layout > * {
+    min-width: 0;
+}
+
+.profile-summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.profile-avatar {
+    flex-shrink: 0;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--accent-primary);
+    color: var(--text-on-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 700;
+}
+
+.profile-identity-meta {
+    min-width: 0;
+}
+
+.profile-name {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.profile-handle {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.profile-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.profile-stat-box {
+    min-width: 0;
+    padding: var(--space-3) var(--space-2);
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    text-align: center;
+}
+
+.profile-stat-value {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--accent-primary);
+}
+
+.profile-stat-label {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.profile-form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+}
+
+.profile-selected-genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+@media (min-width: 600px) {
+    .auth-card {
+        padding: var(--space-6);
+    }
+
+    .profile-form-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 900px) {
+    .profile-layout {
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: var(--space-6);
+    }
+}
+
+/* Desktop Hover vs Touch Active */
+@media (hover: hover) and (pointer: fine) {
+    .genre-pill-option:hover .genre-pill-label {
+        border-color: var(--accent-primary);
+        background-color: var(--bg-surface);
+    }
+
+    .genre-pill-option:hover .genre-pill-checkbox:checked + .genre-pill-label {
+        background-color: var(--accent-primary-hover);
+        border-color: var(--accent-primary-hover);
+    }
+
+    .auth-footer-link:hover {
+        color: var(--accent-primary-hover);
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .genre-pill-option:active .genre-pill-label {
+        transform: scale(0.97);
+        transition-duration: var(--duration-tap);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .genre-pill-label {
+        transition: none;
+    }
+}

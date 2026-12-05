@@ -77,13 +77,19 @@
                 </button>
                 <button
                     type="button"
-                    class="btn btn-secondary btn-sm"
+                    class="btn btn-secondary btn-sm btn-wishlist{% if book.id and book.id in wishlisted_ids %} is-saved{% endif %}"
                     data-action="toggle-wishlist"
+                    {% if book.id %}
+                        data-book-id="{{ book.id }}"
+                        data-wishlist-url="{% url 'reading:toggle_wishlist' book.id %}"
+                    {% endif %}
                     data-book-slug="{{ book.slug }}"
                     data-book-title="{{ book.title }}"
+                    {% if wishlist_mode %}data-wishlist-style="remove"{% endif %}
+                    aria-pressed="{% if book.id and book.id in wishlisted_ids %}true{% else %}false{% endif %}"
                     aria-label="Save {{ book.title }} to wishlist"
                 >
-                    Save
+                    {% if wishlist_mode %}Remove{% elif book.id and book.id in wishlisted_ids %}Saved{% else %}Save{% endif %}
                 </button>
             </div>
         </div>

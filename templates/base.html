@@ -40,7 +40,22 @@
                     <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
                     <li><a href="{% url 'catalogue:home' %}#genres" class="nav-link">Genres</a></li>
-                    <li><a href="/admin/" class="nav-link">Admin</a></li>
+                    {% if user.is_authenticated %}
+                        <li><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
+                        <li><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile</a></li>
+                        {% if user.is_admin_role %}
+                            <li><a href="/admin/" class="nav-link">Admin</a></li>
+                        {% endif %}
+                        <li class="nav-action-item">
+                            <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout-form">
+                                {% csrf_token %}
+                                <button type="submit" class="nav-link nav-logout-btn">Log Out</button>
+                            </form>
+                        </li>
+                    {% else %}
+                        <li><a href="{% url 'accounts:login' %}" class="nav-link"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>Log In</a></li>
+                        <li class="nav-action-item"><a href="{% url 'accounts:register' %}" class="btn btn-primary btn-sm nav-signup-btn"{% if request.resolver_match.url_name == 'register' %} aria-current="page"{% endif %}>Sign Up</a></li>
+                    {% endif %}
                 </ul>
             </nav>
         </div>
@@ -63,6 +78,7 @@
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
     <script src="{% static 'js/core.js' %}" defer></script>
+    <script src="{% static 'js/reading.js' %}" defer></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

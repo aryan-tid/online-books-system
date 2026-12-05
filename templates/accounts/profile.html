@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Your Profile — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/accounts.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Account &amp; Reading Preferences</h1>
+            <p class="section-subtitle">
+                Manage your reader details, default delivery address, annual goal, and favourite genres.
+            </p>
+        </div>
+        <a href="{% url 'reading:my_library' %}" class="btn btn-secondary">Open My Library &rarr;</a>
+    </div>
+
+    <div class="profile-layout">
+        <aside class="panel profile-summary-card" aria-label="Reader summary">
+            <div class="profile-identity">
+                <div class="profile-avatar" aria-hidden="true">
+                    {{ profile_user.display_name|slice:":1"|upper }}
+                </div>
+                <div class="profile-identity-meta">
+                    <h2 class="profile-name">{{ profile_user.display_name }}</h2>
+                    <p class="profile-handle">@{{ profile_user.username }} &middot; {{ profile_user.get_role_display }}</p>
+                </div>
+            </div>
+
+            <div class="profile-stats-grid">
+                <div class="profile-stat-box">
+                    <span class="profile-stat-value">{{ completed_this_year }}</span>
+                    <span class="profile-stat-label">Read {{ current_year }}</span>
+                </div>
+                <div class="profile-stat-box">
+                    <span class="profile-stat-value">{{ reading_count }}</span>
+                    <span class="profile-stat-label">Reading</span>
+                </div>
+                <div class="profile-stat-box">
+                    <span class="profile-stat-value">{{ wishlist_count }}</span>
+                    <span class="profile-stat-label">Wishlist</span>
+                </div>
+            </div>
+
+            <div>
+                <h3>Preferred Genres</h3>
+                {% if favorite_genres %}
+                    <div class="profile-selected-genres">
+                        {% for genre in favorite_genres %}
+                            {% include "components/_status_badge.html" with label=genre.name variant="neutral" %}
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="form-help">No favorite genres selected yet.</p>
+                {% endif %}
+            </div>
+        </aside>
+
+        <div class="panel">
+            <form method="post" action="{% url 'accounts:profile' %}" class="form-grid profile-form" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="form-errors-box" role="alert">
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="profile-form-row">
+                    <div class="form-field">
+                        <label for="{{ form.first_name.id_for_label }}" class="form-label">{{ form.first_name.label }}</label>
+                        {{ form.first_name }}
+                        {% if form.first_name.errors %}
+                            <ul class="field-error-list">
+                                {% for error in form.first_name.errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-field">
+                        <label for="{{ form.last_name.id_for_label }}" class="form-label">{{ form.last_name.label }}</label>
+                        {{ form.last_name }}
+                        {% if form.last_name.errors %}
+                            <ul class="field-error-list">
+                                {% for error in form.last_name.errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="profile-form-row">
+                    <div class="form-field">
+                        <label for="{{ form.email.id_for_label }}" class="form-label">{{ form.email.label }}</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                            <ul class="field-error-list">
+                                {% for error in form.email.errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-field">
+                        <label for="{{ form.annual_reading_goal.id_for_label }}" class="form-label">{{ form.annual_reading_goal.label }}</label>
+                        {{ form.annual_reading_goal }}
+                        {% if form.annual_reading_goal.errors %}
+                            <ul class="field-error-list">
+                                {% for error in form.annual_reading_goal.errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.address.id_for_label }}" class="form-label">{{ form.address.label }}</label>
+                    {{ form.address }}
+                    {% if form.address.errors %}
+                        <ul class="field-error-list">
+                            {% for error in form.address.errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <span class="form-label">{{ form.favorite_genres.label }}</span>
+                    <div class="genre-pill-group" role="group" aria-label="Favorite genres">
+                        {% for checkbox in form.favorite_genres %}
+                            <label class="genre-pill-option" for="{{ checkbox.id_for_label }}">
+                                <input
+                                    type="checkbox"
+                                    name="{{ form.favorite_genres.name }}"
+                                    value="{{ checkbox.data.value }}"
+                                    id="{{ checkbox.id_for_label }}"
+                                    class="genre-pill-checkbox"
+                                    {% if checkbox.data.selected %}checked{% endif %}
+                                >
+                                <span class="genre-pill-label">{{ checkbox.choice_label }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    {% if form.favorite_genres.errors %}
+                        <ul class="field-error-list">
+                            {% for error in form.favorite_genres.errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary">Save Preferences</button>
+                    <a href="{% url 'catalogue:home' %}" class="btn btn-secondary">Back to Storefront</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

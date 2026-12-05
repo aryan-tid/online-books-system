@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Create Account — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/accounts.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="auth-shell" data-reveal>
+    <div class="auth-card">
+        <header class="auth-header">
+            <span class="auth-eyebrow">Reader Membership</span>
+            <h1 class="auth-title">Create your reading account</h1>
+            <p class="auth-subtitle">
+                Pick your favourite shelves to personalize recommendations from your first visit.
+            </p>
+        </header>
+
+        <form method="post" action="{% url 'accounts:register' %}" class="form-grid" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="form-errors-box" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="form-field">
+                <label for="{{ form.first_name.id_for_label }}" class="form-label">{{ form.first_name.label }}</label>
+                {{ form.first_name }}
+                {% if form.first_name.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.first_name.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.username.id_for_label }}" class="form-label">{{ form.username.label }}</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.email.id_for_label }}" class="form-label">{{ form.email.label }}</label>
+                {{ form.email }}
+                {% if form.email.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.email.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.password.id_for_label }}" class="form-label">{{ form.password.label }}</label>
+                {{ form.password }}
+                <span class="form-help">Use at least 8 characters with letters and numbers.</span>
+                {% if form.password.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <span class="form-label">{{ form.favorite_genres.label }}</span>
+                <span class="form-help">{{ form.favorite_genres.help_text }}</span>
+                <div class="genre-pill-group" role="group" aria-label="Favorite genres">
+                    {% for checkbox in form.favorite_genres %}
+                        <label class="genre-pill-option" for="{{ checkbox.id_for_label }}">
+                            <input
+                                type="checkbox"
+                                name="{{ form.favorite_genres.name }}"
+                                value="{{ checkbox.data.value }}"
+                                id="{{ checkbox.id_for_label }}"
+                                class="genre-pill-checkbox"
+                                {% if checkbox.data.selected %}checked{% endif %}
+                            >
+                            <span class="genre-pill-label">{{ checkbox.choice_label }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+                {% if form.favorite_genres.errors %}
+                    <ul class="field-error-list">
+                        {% for error in form.favorite_genres.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary auth-submit-btn">Create Account</button>
+        </form>
+
+        <footer class="auth-footer">
+            <p>
+                Already have an account?
+                <a href="{% url 'accounts:login' %}" class="auth-footer-link">Sign in here</a>
+            </p>
+        </footer>
+    </div>
+</section>
+{% endblock %}
