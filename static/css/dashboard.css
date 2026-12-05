@@ -80,6 +80,7 @@
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
     scrollbar-width: thin;
     padding-bottom: var(--space-3);
     margin-bottom: var(--space-5);
@@ -90,6 +91,7 @@
     display: inline-flex;
     align-items: center;
     flex-shrink: 0;
+    scroll-snap-align: start;
     white-space: nowrap;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
@@ -413,6 +415,7 @@
     .manage-tabs {
         flex-wrap: wrap;
         overflow-x: visible;
+        scroll-snap-type: none;
     }
 
     .manage-filter-bar {
@@ -509,8 +512,8 @@
 
     .btn-icon--secondary:hover:not(:disabled) {
         background-color: var(--bg-subtle);
-        border-color: var(--accent-primary);
-        color: var(--accent-primary);
+        border-color: var(--accent-link, var(--accent-primary));
+        color: var(--accent-link, var(--accent-primary));
     }
 
     .btn-icon--danger:hover:not(:disabled),

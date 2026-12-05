@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Online Books System{% endblock %}</title>
+    <script src="{% static 'js/theme-init.js' %}"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -21,6 +22,9 @@
     {% endif %}
     {% block body_attrs %}{% endblock %}
 >
+    <div id="route-loading-bar" class="route-loading-bar" aria-hidden="true"></div>
+    <div id="scroll-progress-bar" class="scroll-progress-bar" aria-hidden="true"></div>
+
     <header class="site-header">
         <div class="container navbar">
             <a href="{% url 'catalogue:home' %}" class="brand">
@@ -45,10 +49,27 @@
                             </div>
                         </li>
                         <li class="nav-mobile-account"><a href="{% url 'orders:order_list' %}" class="nav-link"{% if request.resolver_match.app_name == 'orders' and request.resolver_match.url_name != 'cart' and request.resolver_match.url_name != 'checkout' %} aria-current="page"{% endif %}>My Orders</a></li>
-                        <li class="nav-mobile-account"><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile &amp; Addresses</a></li>
+                        <li class="nav-mobile-account"><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile</a></li>
                         {% if user.is_admin_role %}
                             <li class="nav-mobile-account"><a href="{% url 'dashboard:manage_overview' %}" class="nav-link"{% if request.resolver_match.app_name == 'dashboard' %} aria-current="page"{% endif %}>Admin Portal</a></li>
                         {% endif %}
+                        <li class="nav-mobile-account">
+                            <button
+                                type="button"
+                                class="nav-link nav-theme-btn"
+                                data-action="toggle-theme"
+                                aria-label="Switch to Dark Theme"
+                            >
+                                <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                                </svg>
+                                <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="4" />
+                                    <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                                </svg>
+                                <span class="theme-toggle-label">Dark Theme</span>
+                            </button>
+                        </li>
                         <li class="nav-mobile-account nav-action-item">
                             <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout-form">
                                 {% csrf_token %}
@@ -62,6 +83,22 @@
             <div class="navbar-utility nav-actions">
                 {% if user.is_authenticated %}
                     {% include "components/_notification_bell.html" %}
+                {% else %}
+                    <button
+                        type="button"
+                        class="nav-cart-icon-link nav-theme-icon-btn"
+                        data-action="toggle-theme"
+                        aria-label="Switch color theme"
+                        title="Switch to Dark Theme"
+                    >
+                        <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                        </svg>
+                        <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4" />
+                            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                        </svg>
+                    </button>
                 {% endif %}
 
                 <a
@@ -104,10 +141,26 @@
                             </div>
                             <a href="{% url 'reading:my_library' %}" class="user-dropdown-link" role="menuitem">My Library</a>
                             <a href="{% url 'orders:order_list' %}" class="user-dropdown-link" role="menuitem">My Orders</a>
-                            <a href="{% url 'accounts:profile' %}" class="user-dropdown-link" role="menuitem">Profile &amp; Addresses</a>
+                            <a href="{% url 'accounts:profile' %}" class="user-dropdown-link" role="menuitem">Profile</a>
                             {% if user.is_admin_role %}
                                 <a href="{% url 'dashboard:manage_overview' %}" class="user-dropdown-link" role="menuitem">Admin Portal</a>
                             {% endif %}
+                            <button
+                                type="button"
+                                class="user-dropdown-link user-dropdown-theme-btn"
+                                data-action="toggle-theme"
+                                role="menuitem"
+                                aria-label="Switch to Dark Theme"
+                            >
+                                <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                                </svg>
+                                <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="4" />
+                                    <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                                </svg>
+                                <span class="theme-toggle-label">Dark Theme</span>
+                            </button>
                             <form method="post" action="{% url 'accounts:logout' %}" class="user-dropdown-logout">
                                 {% csrf_token %}
                                 <button type="submit" class="user-dropdown-link user-dropdown-logout-btn" role="menuitem">Log Out</button>
@@ -140,7 +193,7 @@
         </div>
     </header>
 
-    <main class="site-main">
+    <main id="main-content" class="site-main">
         <div class="container">
             {% include "components/_messages.html" %}
             {% block content %}{% endblock %}
@@ -157,6 +210,18 @@
             </nav>
         </div>
     </footer>
+
+    <button
+        id="back-to-top-btn"
+        type="button"
+        class="back-to-top-pill"
+        data-action="scroll-to-top"
+        aria-label="Scroll back to top"
+        aria-hidden="true"
+        tabindex="-1"
+    >
+        &uarr; Top
+    </button>
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 

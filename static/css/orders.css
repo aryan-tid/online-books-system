@@ -197,6 +197,7 @@
 }
 
 .payment-option-card {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
@@ -211,6 +212,20 @@
         transform var(--duration-fast) var(--ease-editorial);
 }
 
+.payment-option-card::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 2px solid var(--accent-link, var(--accent-primary));
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.985);
+    transition:
+        opacity var(--duration-fast) var(--ease-editorial),
+        transform var(--duration-fast) var(--ease-editorial);
+}
+
 .payment-option-card input[type="radio"] {
     margin-top: 0.25rem;
     accent-color: var(--accent-primary);
@@ -222,6 +237,11 @@
 .payment-option-card:has(input:checked) {
     border-color: var(--accent-primary);
     background-color: var(--bg-subtle);
+}
+
+.payment-option-card:has(input:checked)::after {
+    opacity: 1;
+    transform: scale(1);
 }
 
 .payment-option-title {
@@ -358,8 +378,8 @@
 
 .order-timeline-step.is-current {
     background-color: var(--bg-subtle);
-    border-color: var(--accent-primary);
-    color: var(--accent-primary);
+    border-color: var(--accent-link, var(--accent-primary));
+    color: var(--accent-link, var(--accent-primary));
 }
 
 .order-timeline-step.is-cancelled {
@@ -545,7 +565,7 @@
 
     .cart-summary-card {
         position: sticky;
-        top: var(--space-5);
+        top: calc(4rem + var(--space-5));
         z-index: var(--z-sticky);
         padding: var(--space-5);
     }
@@ -555,11 +575,11 @@
 @media (hover: hover) and (pointer: fine) {
     .cart-qty-btn:hover:not(:disabled) {
         background-color: var(--bg-surface);
-        color: var(--accent-primary);
+        color: var(--accent-link, var(--accent-primary));
     }
 
     .payment-option-card:hover {
-        border-color: var(--accent-primary);
+        border-color: var(--accent-link, var(--accent-primary));
     }
 
     .btn-danger-outline:hover:not(:disabled) {
@@ -589,7 +609,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .cart-qty-btn,
-    .payment-option-card {
+    .payment-option-card,
+    .payment-option-card::after {
         transition: none;
     }
 }
@@ -1003,7 +1024,7 @@
     gap: var(--space-2);
     font-size: var(--text-xs);
     font-weight: 700;
-    color: var(--accent-primary);
+    color: var(--accent-link, var(--accent-primary));
     cursor: pointer;
     list-style: none;
     padding-block: var(--space-1);
@@ -1064,7 +1085,7 @@
 .promo-drawer-code {
     font-size: var(--text-sm);
     font-weight: 700;
-    color: var(--accent-primary);
+    color: var(--accent-link, var(--accent-primary));
 }
 
 .promo-drawer-desc {

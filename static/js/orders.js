@@ -1,10 +1,23 @@
 /**
  * orders.js — Centralized event delegation for inline & cart-page steppers,
+ * book-cover fly-to-cart WAAPI animation, smooth cart row removal,
  * navbar badge sync, checkout address/payment modal, and invoice printing.
  */
 
 (function () {
     "use strict";
+
+    const EDITORIAL_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    function isReducedMotion() {
+        if (window.OBS && typeof window.OBS.prefersReducedMotion === "function") {
+            return window.OBS.prefersReducedMotion();
+        }
+        return Boolean(
+            window.matchMedia &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+    }
 
     function updateNavCartBadge(cartCount) {
         const badge = document.getElementById("nav-cart-badge");
@@ -16,6 +29,155 @@
         if (link) {
             link.setAttribute("aria-label", `Shopping cart (${count} items)`);
         }
+    }
+
+    function popNavCartBadge() {
+        if (isReducedMotion()) return;
+        const badge = document.getElementById("nav-cart-badge");
+        if (!badge || typeof badge.animate !== "function") return;
+        badge.animate(
+            [
+                { transform: "scale(1)" },
+                { transform: "scale(1.28)", offset: 0.45 },
+                { transform: "scale(1)" },
+            ],
+            { duration: 280, easing: EDITORIAL_EASING }
+        );
+    }
+
+    function animateFlyToCart(trigger) {
+        if (isReducedMotion()) return;
+        if (!trigger) {
+            popNavCartBadge();
+            return;
+        }
+
+        const scope =
+            trigger.closest(".book-card, .book-detail-layout, .cart-item-card, .cart-item-row, .shelf-card") ||
+            document;
+        const cover = scope.querySelector(".book-cover-img") || scope.querySelector(".book-cover-frame");
+        const badge = document.getElementById("nav-cart-badge");
+        const cartLink = document.querySelector(".nav-cart-icon-link");
+        const targetEl = badge && badge.getBoundingClientRect().width > 0 ? badge : cartLink;
+
+        if (!cover || !targetEl || typeof cover.animate !== "function") {
+            popNavCartBadge();
+            return;
+        }
+
+        const rect = cover.getBoundingClientRect();
+        const dstRect = targetEl.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0 || dstRect.width <= 0) {
+            popNavCartBadge();
+            return;
+        }
+
+        const clone = document.createElement("div");
+        clone.className = "fly-to-cart-clone";
+        clone.setAttribute("aria-hidden", "true");
+
+        const imgSource = cover.tagName === "IMG" ? cover : cover.querySelector("img");
+        if (imgSource) {
+            const imgClone = imgSource.cloneNode(false);
+            imgClone.removeAttribute("id");
+            imgClone.setAttribute("alt", "");
+            imgClone.className = "fly-to-cart-clone-img";
+            clone.appendChild(imgClone);
+        } else {
+            const fallbackSource = cover.querySelector(".book-cover-fallback") || cover;
+            const fallbackClone = fallbackSource.cloneNode(true);
+            fallbackClone.removeAttribute("id");
+            if (fallbackClone.querySelectorAll) {
+                fallbackClone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+            }
+            clone.appendChild(fallbackClone);
+        }
+        document.body.appendChild(clone);
+
+        const thumbWidth = 52;
+        const thumbHeight = 78;
+        const startX = rect.left + rect.width / 2 - thumbWidth / 2;
+        const startY = rect.top + rect.height / 2 - thumbHeight / 2;
+        const endX = dstRect.left + dstRect.width / 2 - thumbWidth / 2;
+        const endY = dstRect.top + dstRect.height / 2 - thumbHeight / 2;
+        const midX = startX + (endX - startX) * 0.45;
+        const midY = Math.min(startY, endY) - 32;
+
+        const anim = clone.animate(
+            [
+                {
+                    transform: `translate3d(${startX}px, ${startY}px, 0) scale(1)`,
+                    opacity: 0.96,
+                },
+                {
+                    transform: `translate3d(${midX}px, ${midY}px, 0) scale(0.72) rotate(-4deg)`,
+                    opacity: 0.9,
+                    offset: 0.45,
+                },
+                {
+                    transform: `translate3d(${endX}px, ${endY}px, 0) scale(0.32) rotate(0deg)`,
+                    opacity: 0,
+                },
+            ],
+            {
+                duration: 420,
+                easing: EDITORIAL_EASING,
+                fill: "forwards",
+            }
+        );
+
+        const cleanup = () => {
+            if (clone.isConnected) clone.remove();
+            popNavCartBadge();
+        };
+        anim.addEventListener("finish", cleanup, { once: true });
+        anim.addEventListener("cancel", cleanup, { once: true });
+    }
+
+    function animateQtyPop(el, delta) {
+        if (!el || isReducedMotion() || typeof el.animate !== "function") return;
+        const offsetY = delta >= 0 ? 6 : -6;
+        el.animate(
+            [
+                { opacity: 0.35, transform: `translateY(${offsetY}px) scale(0.92)` },
+                { opacity: 1, transform: "translateY(0) scale(1)" },
+            ],
+            { duration: 180, easing: EDITORIAL_EASING }
+        );
+    }
+
+    function setTextWithPulse(el, nextText) {
+        if (!el) return;
+        const changed = el.textContent !== nextText;
+        el.textContent = nextText;
+        if (changed && !isReducedMotion() && typeof el.animate === "function") {
+            el.animate(
+                [
+                    { opacity: 0.5, transform: "scale(0.97)" },
+                    { opacity: 1, transform: "scale(1.03)", offset: 0.45 },
+                    { opacity: 1, transform: "scale(1)" },
+                ],
+                { duration: 260, easing: EDITORIAL_EASING }
+            );
+        }
+    }
+
+    function animateCartRowRemoval(row) {
+        if (!row) return Promise.resolve();
+        if (isReducedMotion() || typeof row.animate !== "function") {
+            row.remove();
+            return Promise.resolve();
+        }
+        const anim = row.animate(
+            [
+                { opacity: 1, transform: "translateX(0)" },
+                { opacity: 0, transform: "translateX(-16px)" },
+            ],
+            { duration: 220, easing: EDITORIAL_EASING, fill: "forwards" }
+        );
+        return anim.finished.catch(() => {}).then(() => {
+            if (row.isConnected) row.remove();
+        });
     }
 
     function formatCurrency(amount) {
@@ -90,7 +252,7 @@
         }
 
         const qtySpan = document.createElement("span");
-        qtySpan.className = "cart-inline-qty";
+        qtySpan.className = "cart-inline-qty cart-stepper-qty";
         qtySpan.setAttribute("aria-live", "polite");
         qtySpan.textContent = String(qty);
 
@@ -108,7 +270,7 @@
         return group;
     }
 
-    function syncInlineCartSlots(bookId, itemId, qty) {
+    function syncInlineCartSlots(bookId, itemId, qty, delta = 0) {
         const slots = document.querySelectorAll(`.cart-action-slot[data-book-id="${bookId}"]`);
         slots.forEach((slot) => {
             const numericQty = Number(qty) || 0;
@@ -124,6 +286,10 @@
             slot.dataset.updateUrl = buildItemUrl(slot.dataset.updateUrlTemplate, itemId);
             slot.dataset.removeUrl = buildItemUrl(slot.dataset.removeUrlTemplate, itemId);
             slot.replaceChildren(buildInlineStepper(slot, numericQty));
+            if (delta !== 0) {
+                const qtyEl = slot.querySelector(".cart-inline-qty, .cart-stepper-qty");
+                animateQtyPop(qtyEl, delta);
+            }
         });
     }
 
@@ -139,19 +305,23 @@
 
         if (countEl) {
             const count = Number(data.cart_count) || 0;
-            countEl.textContent = `${count} item${count === 1 ? "" : "s"}`;
+            setTextWithPulse(countEl, `${count} item${count === 1 ? "" : "s"}`);
         }
-        if (subtotalEl) subtotalEl.textContent = `\u20B9${formatCurrency(data.subtotal_amount)}`;
+        if (subtotalEl) {
+            setTextWithPulse(subtotalEl, `\u20B9${formatCurrency(data.subtotal_amount)}`);
+        }
         const discountAmt = Number(data.discount_amount) || 0;
         if (discountRowEl && discountEl) {
             discountRowEl.classList.toggle("is-hidden", discountAmt <= 0);
-            discountEl.textContent = `\u2212\u20B9${formatCurrency(discountAmt)}`;
+            setTextWithPulse(discountEl, `\u2212\u20B9${formatCurrency(discountAmt)}`);
         }
         if (deliveryEl) {
             const fee = Number(data.delivery_fee) || 0;
-            deliveryEl.textContent = fee <= 0 ? "Free" : `\u20B9${formatCurrency(fee)}`;
+            setTextWithPulse(deliveryEl, fee <= 0 ? "Free" : `\u20B9${formatCurrency(fee)}`);
         }
-        if (totalEl) totalEl.textContent = `\u20B9${formatCurrency(data.total_amount)}`;
+        if (totalEl) {
+            setTextWithPulse(totalEl, `\u20B9${formatCurrency(data.total_amount)}`);
+        }
         if (progressEl && typeof data.free_delivery_pct === "number") {
             progressEl.value = data.free_delivery_pct;
             const wrap = progressEl.closest(".delivery-nudge");
@@ -180,8 +350,9 @@
                 body: JSON.stringify({ quantity: 1 }),
             });
             updateNavCartBadge(data.cart_count);
+            animateFlyToCart(trigger);
             if (bookId && data.item_id) {
-                syncInlineCartSlots(bookId, data.item_id, data.item_qty);
+                syncInlineCartSlots(bookId, data.item_id, data.item_qty, 1);
             }
             window.OBS.showToast(
                 `Added "${bookTitle}" to your cart (${data.item_qty} in cart).`,
@@ -202,7 +373,7 @@
 
         const bookId = slot.dataset.bookId;
         const itemId = slot.dataset.itemId;
-        const qtyEl = slot.querySelector(".cart-inline-qty");
+        const qtyEl = slot.querySelector(".cart-inline-qty, .cart-stepper-qty");
         const currentQty = Number(qtyEl ? qtyEl.textContent : 1) || 1;
         const nextQty = currentQty + delta;
         const isRemoving = nextQty <= 0;
@@ -217,10 +388,10 @@
             const data = await window.OBS.apiFetch(targetUrl, options);
             updateNavCartBadge(data.cart_count);
             if (data.removed) {
-                syncInlineCartSlots(bookId, "", 0);
+                syncInlineCartSlots(bookId, "", 0, 0);
                 window.OBS.showToast("Removed from your cart.", "info");
             } else {
-                syncInlineCartSlots(bookId, itemId, data.item_qty);
+                syncInlineCartSlots(bookId, itemId, data.item_qty, delta);
             }
         } catch (err) {
             if (err && err.status === 401 && window.OBS.redirectToLogin) {
@@ -229,7 +400,7 @@
         } finally {
             if (slot.isConnected) {
                 const stock = Number(slot.dataset.bookStock || 0);
-                const latestQtyEl = slot.querySelector(".cart-inline-qty");
+                const latestQtyEl = slot.querySelector(".cart-inline-qty, .cart-stepper-qty");
                 const incBtn = slot.querySelector('[data-action="inline-qty-inc"]');
                 const latestQty = Number(latestQtyEl ? latestQtyEl.textContent : 0) || 0;
                 if (incBtn) {
@@ -242,11 +413,11 @@
     }
 
     async function handleUpdateCartQty(trigger, delta) {
-        const row = trigger.closest(".cart-item-card");
+        const row = trigger.closest(".cart-item-card, .cart-item-row");
         if (!row || !window.OBS) return;
 
         const updateUrl = row.dataset.updateUrl;
-        const qtyEl = row.querySelector(".cart-qty-value");
+        const qtyEl = row.querySelector(".cart-qty-value, .cart-stepper-qty");
         const currentQty = Number(qtyEl ? qtyEl.textContent : 1) || 1;
         const nextQty = currentQty + delta;
         if (!updateUrl) return;
@@ -260,16 +431,21 @@
             updateNavCartBadge(data.cart_count);
 
             if (data.removed) {
-                row.remove();
                 updateCartSummaryDOM(data);
                 window.OBS.showToast("Item removed from your cart.", "info");
+                await animateCartRowRemoval(row);
                 if (Number(data.cart_count) === 0) window.location.reload();
                 return;
             }
 
-            if (qtyEl) qtyEl.textContent = String(data.item_qty);
+            if (qtyEl) {
+                qtyEl.textContent = String(data.item_qty);
+                animateQtyPop(qtyEl, delta);
+            }
             const subtotalEl = row.querySelector(".cart-item-subtotal");
-            if (subtotalEl) subtotalEl.textContent = `\u20B9${formatCurrency(data.sub_total)}`;
+            if (subtotalEl) {
+                setTextWithPulse(subtotalEl, `\u20B9${formatCurrency(data.sub_total)}`);
+            }
             updateCartSummaryDOM(data);
         } catch (err) {
             if (err && err.status === 401 && window.OBS.redirectToLogin) {
@@ -281,7 +457,7 @@
     }
 
     async function handleRemoveCartItem(trigger) {
-        const row = trigger.closest(".cart-item-card");
+        const row = trigger.closest(".cart-item-card, .cart-item-row");
         if (!row || !window.OBS) return;
 
         const removeUrl = row.dataset.removeUrl;
@@ -291,9 +467,9 @@
         try {
             const data = await window.OBS.apiFetch(removeUrl, { method: "POST" });
             updateNavCartBadge(data.cart_count);
-            row.remove();
             updateCartSummaryDOM(data);
             window.OBS.showToast("Removed item from cart.", "info");
+            await animateCartRowRemoval(row);
             if (Number(data.cart_count) === 0) window.location.reload();
         } catch (err) {
             if (err && err.status === 401 && window.OBS.redirectToLogin) {
@@ -309,8 +485,19 @@
         const selected = document.querySelector('input[name="address_choice"]:checked');
         if (!panel || !selected) return;
 
+        const wasHidden = panel.classList.contains("is-hidden");
         const isNew = selected.value === "new";
         panel.classList.toggle("is-hidden", !isNew);
+        if (wasHidden && isNew && !isReducedMotion() && typeof panel.animate === "function") {
+            panel.animate(
+                [
+                    { opacity: 0, transform: "translateY(-4px)" },
+                    { opacity: 1, transform: "translateY(0)" },
+                ],
+                { duration: 180, easing: EDITORIAL_EASING }
+            );
+        }
+
         const requiredNames = ["recipient_name", "phone_number", "address_line", "city", "state", "pincode"];
         requiredNames.forEach((fieldName) => {
             const input = panel.querySelector(`[name="${fieldName}"]`);
@@ -582,15 +769,17 @@
         });
     });
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => {
-            syncCheckoutAddressPanel();
-            syncCheckoutButtonLabel();
-            initCheckoutModalGuards();
-        });
-    } else {
+    function initOrdersUI() {
         syncCheckoutAddressPanel();
         syncCheckoutButtonLabel();
         initCheckoutModalGuards();
+    }
+
+    document.addEventListener("obs:dom-swapped", initOrdersUI);
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initOrdersUI);
+    } else {
+        initOrdersUI();
     }
 })();

@@ -116,6 +116,8 @@
     align-items: center;
     gap: var(--space-2);
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
     max-width: 100%;
     padding-bottom: var(--space-2);
     margin-bottom: var(--space-5);
@@ -126,6 +128,7 @@
 
 .library-tab {
     flex: 0 0 auto;
+    scroll-snap-align: start;
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -168,7 +171,7 @@
 
 .library-tab.is-active .library-tab-count {
     background-color: var(--bg-surface);
-    color: var(--accent-primary);
+    color: var(--accent-link, var(--accent-primary));
 }
 
 /* Reading Shelf Entry Cards */
@@ -294,7 +297,7 @@
     font-family: var(--font-serif);
     font-size: var(--text-2xl);
     font-weight: 700;
-    color: var(--accent-primary);
+    color: var(--accent-link, var(--accent-primary));
 }
 
 .library-stat-label {

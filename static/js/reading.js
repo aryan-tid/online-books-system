@@ -1,10 +1,56 @@
 /**
- * reading.js — Live AJAX interactions for Wishlist toggling, Reading List
- * status updates, and My Library goal progress bar initialization.
+ * reading.js — Live AJAX interactions for Wishlist toggling (with bookmark pop),
+ * Reading List status updates, and My Library goal progress bar initialization.
  */
 
 (function () {
     "use strict";
+
+    const EDITORIAL_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    function isReducedMotion() {
+        if (window.OBS && typeof window.OBS.prefersReducedMotion === "function") {
+            return window.OBS.prefersReducedMotion();
+        }
+        return Boolean(
+            window.matchMedia &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+    }
+
+    function animateBookmarkPop(btn) {
+        if (!btn || isReducedMotion()) return;
+        const icon = btn.querySelector(".bookmark-icon");
+        if (!icon || typeof icon.animate !== "function") return;
+        icon.animate(
+            [
+                { transform: "scale(0.82)" },
+                { transform: "scale(1.2)", offset: 0.55 },
+                { transform: "scale(1)" },
+            ],
+            { duration: 280, easing: EDITORIAL_EASING }
+        );
+    }
+
+    function animateCardRemoval(card) {
+        if (!card) return;
+        if (isReducedMotion() || typeof card.animate !== "function") {
+            card.remove();
+            return;
+        }
+        const anim = card.animate(
+            [
+                { opacity: 1, transform: "translateX(0)" },
+                { opacity: 0, transform: "translateX(-12px)" },
+            ],
+            { duration: 220, easing: EDITORIAL_EASING, fill: "forwards" }
+        );
+        const removeFn = () => {
+            if (card.isConnected) card.remove();
+        };
+        anim.addEventListener("finish", removeFn, { once: true });
+        anim.addEventListener("cancel", removeFn, { once: true });
+    }
 
     function applyGoalProgressBar(pct) {
         const fill = document.querySelector(".goal-progress-fill");
@@ -13,7 +59,12 @@
 
         const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
         fill.dataset.progress = String(clamped);
-        fill.style.transform = `scaleX(${clamped / 100})`;
+        if (typeof fill.animate === "function") {
+            fill.animate(
+                [{ transform: `scaleX(${clamped / 100})` }],
+                { duration: isReducedMotion() ? 1 : 550, easing: EDITORIAL_EASING, fill: "forwards" }
+            );
+        }
         if (track) {
             track.setAttribute("aria-valuenow", String(clamped));
         }
@@ -28,7 +79,7 @@
         });
     }
 
-    function syncWishlistButtons(bookId, isAdded) {
+    function syncWishlistButtons(bookId, isAdded, animatePop = false) {
         const buttons = document.querySelectorAll(
             `[data-action="toggle-wishlist"][data-book-id="${bookId}"]`
         );
@@ -42,6 +93,9 @@
                 isAdded ? `Remove ${title} from Wishlist` : `Save ${title} to Wishlist`
             );
             btn.setAttribute("title", tooltip);
+            if (animatePop) {
+                animateBookmarkPop(btn);
+            }
         });
     }
 
@@ -92,7 +146,7 @@
     function updateShelfCardState(card, status, label) {
         if (!card) return;
         if (status === "NONE") {
-            card.remove();
+            animateCardRemoval(card);
             return;
         }
 
@@ -127,11 +181,11 @@
         try {
             const data = await window.OBS.apiFetch(url, { method: "POST" });
             const isAdded = data.status === "added";
-            syncWishlistButtons(bookId, isAdded);
+            syncWishlistButtons(bookId, isAdded, true);
 
             if (!isAdded && trigger.dataset.wishlistStyle === "remove") {
                 const card = trigger.closest(".book-card");
-                if (card) card.remove();
+                animateCardRemoval(card);
             }
 
             if (typeof data.wishlist_count === "number") {
@@ -209,7 +263,7 @@
         document.querySelectorAll('[data-action="toggle-wishlist"][data-book-id]').forEach((btn) => {
             const bookId = btn.dataset.bookId;
             if (bookId) {
-                syncWishlistButtons(bookId, wishlisted.has(String(bookId)));
+                syncWishlistButtons(bookId, wishlisted.has(String(bookId)), false);
             }
         });
     });
