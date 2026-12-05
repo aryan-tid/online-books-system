@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static core_tags %}
 
 {% block title %}{{ book.title }} — Archival Books{% endblock %}
 
@@ -18,17 +18,7 @@
 
 <section class="section book-detail-layout" data-reveal>
     <div class="book-detail-cover-col">
-        <div class="book-cover-frame book-cover-frame--detail">
-            {% if book.display_cover %}
-                <img src="{{ book.display_cover }}" alt="{{ book.title }} cover" class="book-cover-img">
-            {% else %}
-                <div class="book-cover-fallback">
-                    <span class="book-cover-genre">{{ book.genre.name }}</span>
-                    <span class="book-cover-title">{{ book.title }}</span>
-                    <span class="book-cover-author">{{ book.author.name }}</span>
-                </div>
-            {% endif %}
-        </div>
+        {% include "components/_book_cover.html" with book=book frame_class="book-cover-frame--detail" %}
     </div>
 
     <div class="book-detail-info">
@@ -72,30 +62,8 @@
             </div>
 
             <div class="book-detail-actions">
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-action="add-to-cart"
-                    data-book-slug="{{ book.slug }}"
-                    data-book-title="{{ book.title }}"
-                    {% if not book.is_in_stock %}disabled{% endif %}
-                >
-                    {% if book.is_in_stock %}Add to Cart{% else %}Out of Stock{% endif %}
-                </button>
-
-                <button
-                    type="button"
-                    class="btn btn-secondary btn-wishlist{% if is_wishlisted %} is-saved{% endif %}"
-                    data-action="toggle-wishlist"
-                    data-book-id="{{ book.id }}"
-                    data-wishlist-url="{% url 'reading:toggle_wishlist' book.id %}"
-                    data-wishlist-style="detail"
-                    data-book-slug="{{ book.slug }}"
-                    data-book-title="{{ book.title }}"
-                    aria-pressed="{% if is_wishlisted %}true{% else %}false{% endif %}"
-                >
-                    {% if is_wishlisted %}Saved in Wishlist{% else %}Save to Wishlist{% endif %}
-                </button>
+                {% include "components/_cart_action_slot.html" with book=book compact=False %}
+                {% include "components/_wishlist_button.html" with book=book is_saved=is_wishlisted compact=False %}
 
                 <div class="reading-status-wrap">
                     <label for="reading-list-status" class="sr-only">Reading list status</label>
@@ -149,44 +117,7 @@
     </div>
 </section>
 
-<section id="reviews" class="section" data-reveal>
-    <div class="section-header">
-        <div>
-            <h2>Reader Reviews</h2>
-            <p class="section-subtitle">
-                {% if book.review_count %}
-                    {{ book.review_count }} verified review{{ book.review_count|pluralize }}
-                {% else %}
-                    Share the first impression once customer reviews open.
-                {% endif %}
-            </p>
-        </div>
-        {% if book.avg_rating %}
-            {% include "components/_star_rating.html" with rating=book.avg_rating review_count=book.review_count %}
-        {% endif %}
-    </div>
-
-    {% if reviews %}
-        <div class="reviews-list">
-            {% for review in reviews %}
-                <article class="panel review-card" data-reveal data-reveal-delay="{{ forloop.counter }}">
-                    <div class="review-header">
-                        <div>
-                            <strong class="review-author">{{ review.user.display_name }}</strong>
-                            <span class="review-date">{{ review.created_at|date:"M j, Y" }}</span>
-                        </div>
-                        {% include "components/_star_rating.html" with rating=review.rating %}
-                    </div>
-                    {% if review.comment %}
-                        <p class="review-comment">{{ review.comment }}</p>
-                    {% endif %}
-                </article>
-            {% endfor %}
-        </div>
-    {% else %}
-        {% include "components/_empty_state.html" with title="No reviews yet" description="Readers have not left commentary for this edition yet." %}
-    {% endif %}
-</section>
+{% include "catalogue/_reviews_section.html" %}
 
 <section class="section" data-reveal>
     <div class="section-header">

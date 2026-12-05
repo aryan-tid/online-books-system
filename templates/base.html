@@ -14,7 +14,13 @@
     <link rel="stylesheet" href="{% static 'css/motion.css' %}">
     {% block extra_css %}{% endblock %}
 </head>
-<body>
+<body
+    data-state-url="{% url 'core:state' %}"
+    {% if user.is_authenticated or request.resolver_match.app_name == 'orders' or request.resolver_match.app_name == 'reading' or request.resolver_match.app_name == 'accounts' %}
+        data-revalidate-on-restore="true"
+    {% endif %}
+    {% block body_attrs %}{% endblock %}
+>
     <header class="site-header">
         <div class="container navbar">
             <a href="{% url 'catalogue:home' %}" class="brand">
@@ -22,31 +28,28 @@
                 <span>Archival Books</span>
             </a>
 
-            <button
-                type="button"
-                class="nav-toggle"
-                data-action="toggle-mobile-nav"
-                aria-expanded="false"
-                aria-controls="primary-nav"
-                aria-label="Toggle navigation menu"
-            >
-                <svg class="nav-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
-
             <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
                 <ul class="nav-links">
                     <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
                     <li><a href="{% url 'catalogue:home' %}#genres" class="nav-link">Genres</a></li>
                     {% if user.is_authenticated %}
-                        <li><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
-                        <li><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile</a></li>
+                        <li class="nav-mobile-account">
+                            <div class="mobile-user-banner">
+                                <span class="avatar-circle" aria-hidden="true">{{ user.initials }}</span>
+                                <span class="mobile-user-meta">
+                                    <strong>{{ user.display_name }}</strong>
+                                    <span>@{{ user.username }}</span>
+                                </span>
+                            </div>
+                        </li>
+                        <li class="nav-mobile-account"><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
+                        <li class="nav-mobile-account"><a href="{% url 'orders:order_list' %}" class="nav-link"{% if request.resolver_match.app_name == 'orders' and request.resolver_match.url_name != 'cart' and request.resolver_match.url_name != 'checkout' %} aria-current="page"{% endif %}>My Orders</a></li>
+                        <li class="nav-mobile-account"><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile &amp; Addresses</a></li>
                         {% if user.is_admin_role %}
-                            <li><a href="/admin/" class="nav-link">Admin</a></li>
+                            <li class="nav-mobile-account"><a href="/admin/" class="nav-link">Admin</a></li>
                         {% endif %}
-                        <li class="nav-action-item">
+                        <li class="nav-mobile-account nav-action-item">
                             <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout-form">
                                 {% csrf_token %}
                                 <button type="submit" class="nav-link nav-logout-btn">Log Out</button>
@@ -58,6 +61,73 @@
                     {% endif %}
                 </ul>
             </nav>
+
+            <div class="navbar-utility">
+                <a
+                    href="{% url 'orders:cart' %}"
+                    class="nav-cart-icon-link"
+                    aria-label="Shopping cart ({{ cart_item_count|default:0 }} items)"
+                    title="Shopping Cart"
+                >
+                    <svg class="nav-cart-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12l1 13H5L6 7z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 7V5a3 3 0 016 0v2" />
+                    </svg>
+                    <span
+                        id="nav-cart-badge"
+                        class="nav-cart-dot{% if not cart_item_count %} is-hidden{% endif %}"
+                        aria-live="polite"
+                    >{{ cart_item_count|default:0 }}</span>
+                </a>
+
+                {% if user.is_authenticated %}
+                    <div id="user-menu" class="user-menu">
+                        <button
+                            type="button"
+                            class="avatar-trigger"
+                            data-action="toggle-user-menu"
+                            aria-expanded="false"
+                            aria-controls="user-dropdown"
+                            aria-label="Account menu for {{ user.display_name }}"
+                        >
+                            <span class="avatar-circle" aria-hidden="true">{{ user.initials }}</span>
+                            <svg class="avatar-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+
+                        <div id="user-dropdown" class="user-dropdown" role="menu">
+                            <div class="user-dropdown-header">
+                                <strong>{{ user.display_name }}</strong>
+                                <span>@{{ user.username }}</span>
+                            </div>
+                            <a href="{% url 'reading:my_library' %}" class="user-dropdown-link" role="menuitem">My Library</a>
+                            <a href="{% url 'orders:order_list' %}" class="user-dropdown-link" role="menuitem">My Orders</a>
+                            <a href="{% url 'accounts:profile' %}" class="user-dropdown-link" role="menuitem">Profile &amp; Addresses</a>
+                            {% if user.is_admin_role %}
+                                <a href="/admin/" class="user-dropdown-link" role="menuitem">Admin</a>
+                            {% endif %}
+                            <form method="post" action="{% url 'accounts:logout' %}" class="user-dropdown-logout">
+                                {% csrf_token %}
+                                <button type="submit" class="user-dropdown-link user-dropdown-logout-btn" role="menuitem">Log Out</button>
+                            </form>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <button
+                    type="button"
+                    class="nav-toggle"
+                    data-action="toggle-mobile-nav"
+                    aria-expanded="false"
+                    aria-controls="primary-nav"
+                    aria-label="Toggle navigation menu"
+                >
+                    <svg class="nav-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -77,8 +147,20 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+        <div class="confirm-dialog-body">
+            <h2 id="confirm-dialog-title" class="confirm-dialog-title">Confirm Action</h2>
+            <p id="confirm-dialog-message" class="confirm-dialog-message">Are you sure you want to continue?</p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="confirm-cancel">Cancel</button>
+                <button type="button" class="btn btn-danger-solid btn-sm" data-action="confirm-accept">Confirm</button>
+            </div>
+        </div>
+    </dialog>
+
     <script src="{% static 'js/core.js' %}" defer></script>
     <script src="{% static 'js/reading.js' %}" defer></script>
+    <script src="{% static 'js/orders.js' %}" defer></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

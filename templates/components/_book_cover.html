@@ -1,0 +1,17 @@
+<div class="book-cover-frame{% if frame_class %} {{ frame_class }}{% endif %}">
+    {% if link_book and book.id %}
+        <a href="{% url 'catalogue:book_detail' book.slug %}" class="book-cover-link" aria-label="View {{ book.title }}">
+    {% endif %}
+    {% if book.display_cover %}
+        <img src="{{ book.display_cover }}" alt="{{ book.title }} cover" class="book-cover-img">
+    {% else %}
+        <div class="book-cover-fallback">
+            <span class="book-cover-genre">{{ book.genre.name }}</span>
+            <span class="book-cover-title">{{ book.title }}</span>
+            <span class="book-cover-author">{{ book.author.name }}</span>
+        </div>
+    {% endif %}
+    {% if link_book and book.id %}
+        </a>
+    {% endif %}
+</div>

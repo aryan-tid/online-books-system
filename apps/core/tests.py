@@ -1,0 +1,298 @@
+"""Unit tests for shared SSOT validators in apps/core/validators.py."""
+
+from __future__ import annotations
+
+import re
+from io import StringIO
+
+from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.urls import reverse
+
+from apps.accounts.models import UserAddress
+from apps.accounts.services import save_user_address
+from apps.catalogue.models import Book
+from apps.core.idempotency import MAX_TOKENS, SESSION_KEY
+from apps.orders.admin import CartAdmin
+from apps.orders.models import Cart, Order
+from apps.orders.services import add_to_cart
+from apps.core.validators import (
+    validate_address_line,
+    validate_city,
+    validate_gateway_reference,
+    validate_indian_mobile,
+    validate_indian_pincode,
+    validate_person_name,
+    validate_rating,
+    validate_reading_goal,
+    validate_review_comment,
+    validate_state,
+    validate_upi_id,
+    validate_username,
+)
+
+User = get_user_model()
+
+
+class CoreValidatorsTests(SimpleTestCase):
+    """Verify every shared validation helper accepts valid inputs and rejects invalid ones."""
+
+    def test_validate_person_name(self) -> None:
+        self.assertEqual(validate_person_name("  Aarav  Kulkarni  "), "Aarav Kulkarni")
+        self.assertEqual(validate_person_name("R. K. Narayan-II"), "R. K. Narayan-II")
+        for bad in ("", "   ", "A", "1234", "Aarav123", "--"):
+            with self.assertRaises(ValidationError):
+                validate_person_name(bad)
+
+    def test_validate_username(self) -> None:
+        self.assertEqual(validate_username("  Reader_One01 "), "reader_one01")
+        for bad in ("ab", "user-name", "user name", "a" * 31):
+            with self.assertRaises(ValidationError):
+                validate_username(bad)
+
+    def test_validate_indian_mobile(self) -> None:
+        self.assertEqual(validate_indian_mobile("+91 98765 43210"), "9876543210")
+        self.assertEqual(validate_indian_mobile("6000000001"), "6000000001")
+        for bad in ("1234567890", "5123456789", "98765", "+1 9876543210", "abcdefghij"):
+            with self.assertRaises(ValidationError):
+                validate_indian_mobile(bad)
+
+    def test_validate_indian_pincode(self) -> None:
+        self.assertEqual(validate_indian_pincode(" 411001 "), "411001")
+        for bad in ("011001", "4110", "4110012", "41A001"):
+            with self.assertRaises(ValidationError):
+                validate_indian_pincode(bad)
+
+    def test_validate_address_city_and_state(self) -> None:
+        self.assertEqual(validate_address_line("  221B   Baker Street  "), "221B Baker Street")
+        self.assertEqual(validate_city("  New Delhi "), "New Delhi")
+        self.assertEqual(validate_state(" Maharashtra "), "Maharashtra")
+        for bad_addr in ("", "   ", "1234", "-----"):
+            with self.assertRaises(ValidationError):
+                validate_address_line(bad_addr)
+        for bad_loc in ("", "A", "Pune123", "MH-01"):
+            with self.assertRaises(ValidationError):
+                validate_city(bad_loc)
+            with self.assertRaises(ValidationError):
+                validate_state(bad_loc)
+
+    def test_validate_review_comment_rating_and_goal(self) -> None:
+        self.assertEqual(validate_review_comment("  Thoughtful book on systems.  "), "Thoughtful book on systems.")
+        with self.assertRaises(ValidationError):
+            validate_review_comment("Too short")
+        with self.assertRaises(ValidationError):
+            validate_review_comment("a" * 1001)
+
+        self.assertEqual(validate_rating("5"), 5)
+        for bad_rating in (0, 6, "abc"):
+            with self.assertRaises(ValidationError):
+                validate_rating(bad_rating)
+
+        self.assertEqual(validate_reading_goal("24"), 24)
+        for bad_goal in (0, 366, "ten"):
+            with self.assertRaises(ValidationError):
+                validate_reading_goal(bad_goal)
+
+    def test_validate_upi_and_gateway_reference(self) -> None:
+        self.assertEqual(validate_upi_id("reader.1@okicici"), "reader.1@okicici")
+        for bad_upi in ("reader", "@okicici", "a@okicici", "reader@123"):
+            with self.assertRaises(ValidationError):
+                validate_upi_id(bad_upi)
+
+        self.assertEqual(validate_gateway_reference("pay_sim_ABC123"), "pay_sim_ABC123")
+        self.assertEqual(validate_gateway_reference(""), "")
+        with self.assertRaises(ValidationError):
+            validate_gateway_reference("invalid_ref")
+
+
+class CacheControlStateAndIdempotencyTests(TestCase):
+    """Verify no-store headers, /core/state/, idempotency tokens, concurrency, and IDOR."""
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        call_command("seed_books", stdout=StringIO())
+
+    def setUp(self) -> None:
+        self.user = User.objects.get(email="reader@booksystem.local")
+        self.other_user = User.objects.get(email="admin@booksystem.local")
+        self.book = Book.objects.get(slug="fluent-python")
+
+    def test_no_store_headers_on_authenticated_and_sensitive_routes(self) -> None:
+        sensitive_urls = [
+            reverse("orders:cart"),
+            reverse("orders:checkout"),
+            reverse("reading:my_library"),
+            reverse("accounts:profile"),
+        ]
+        # Unauthenticated redirects still carry no-store on sensitive prefixes
+        for url in sensitive_urls:
+            res = self.client.get(url)
+            self.assertIn("no-store", res.headers.get("Cache-Control", ""))
+            self.assertEqual(res.headers.get("Pragma"), "no-cache")
+
+        self.client.login(username="reader", password="Reader@12345")
+        for url in [reverse("orders:cart"), reverse("reading:my_library"), reverse("accounts:profile"), reverse("core:state")]:
+            res = self.client.get(url)
+            self.assertIn("no-store", res.headers.get("Cache-Control", ""))
+            self.assertEqual(res.headers.get("Pragma"), "no-cache")
+
+        # Anonymous storefront stays cacheable without no-store
+        self.client.logout()
+        anon_home = self.client.get(reverse("catalogue:home"))
+        self.assertNotIn("no-store", anon_home.headers.get("Cache-Control", ""))
+
+    def test_state_endpoint_and_fifo_idempotency_token_eviction(self) -> None:
+        self.client.login(username="reader", password="Reader@12345")
+        self.client.post(reverse("orders:add_to_cart", kwargs={"book_id": self.book.pk}))
+        state_res = self.client.get(reverse("core:state"))
+        self.assertEqual(state_res.status_code, 200)
+        payload = state_res.json()
+        self.assertTrue(payload["authenticated"])
+        self.assertEqual(payload["cart_item_count"], 1)
+        self.assertIn(str(self.book.pk), payload["cart_items_by_book"])
+
+        # Issue > MAX_TOKENS tokens via profile GETs and verify bounded FIFO cap
+        for _ in range(MAX_TOKENS + 5):
+            self.client.get(reverse("accounts:profile"))
+        tokens = self.client.session.get(SESSION_KEY, [])
+        self.assertLessEqual(len(tokens), MAX_TOKENS)
+
+    def test_stale_address_edit_conflict_and_cross_user_idor_protection(self) -> None:
+        addr = save_user_address(
+            self.user,
+            {
+                "label": "Home",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "10 Archival Lane",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411001",
+                "is_default": True,
+            },
+        )
+        stale_version = addr.version_token
+
+        # Tab 1 saves an update, bumping updated_at
+        save_user_address(
+            self.user,
+            {
+                "label": "Home Updated",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "20 Newer Lane",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411001",
+                "is_default": True,
+            },
+            address_id=addr.pk,
+        )
+
+        # Tab 2 attempts to save with stale expected_updated_at (and valid submission_token)
+        self.client.login(username="reader", password="Reader@12345")
+        profile_html_0 = self.client.get(reverse("accounts:profile")).content.decode("utf-8")
+        conflict_token = re.search(r'name="submission_token"\s+value="([^"]+)"', profile_html_0).group(1)
+        conflict_res = self.client.post(
+            reverse("accounts:edit_address", kwargs={"address_id": addr.pk}),
+            {
+                "submission_token": conflict_token,
+                "label": "Stale Tab",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "Old Street Value",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411001",
+                "expected_updated_at": stale_version,
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(conflict_res.status_code, 422)
+        self.assertIn("modified in another tab", conflict_res.headers.get("X-Toast-Message", ""))
+        addr.refresh_from_db()
+        self.assertEqual(addr.label, "Home Updated")
+
+        # Duplicate submission_token on save_address is rejected safely
+        profile_html = self.client.get(reverse("accounts:profile")).content.decode("utf-8")
+        match = re.search(r'name="submission_token"\s+value="([^"]+)"', profile_html)
+        self.assertIsNotNone(match)
+        token = match.group(1)
+
+        first = self.client.post(
+            reverse("accounts:save_address"),
+            {
+                "submission_token": token,
+                "label": "Office",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "Suite 12, Business Park",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411057",
+            },
+        )
+        self.assertEqual(first.status_code, 302)
+        second = self.client.post(
+            reverse("accounts:save_address"),
+            {
+                "submission_token": token,
+                "label": "Duplicate Office",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "Suite 12, Business Park",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411057",
+            },
+            follow=True,
+        )
+        self.assertContains(second, "This request was already processed.")
+        self.assertFalse(UserAddress.objects.filter(user=self.user, label="Duplicate Office").exists())
+
+        # IDOR: other user (even with a valid session submission_token) cannot edit/default/delete reader's address
+        self.client.logout()
+        self.client.login(username="admin", password="Admin@12345")
+        admin_html = self.client.get(reverse("accounts:profile")).content.decode("utf-8")
+        admin_tokens = re.findall(r'name="submission_token"\s+value="([^"]+)"', admin_html)
+        self.assertGreaterEqual(len(admin_tokens), 2)
+        self.assertEqual(
+            self.client.post(
+                reverse("accounts:set_default_address", kwargs={"address_id": addr.pk}),
+                {"submission_token": admin_tokens[0]},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("accounts:delete_address", kwargs={"address_id": addr.pk}),
+                {"submission_token": admin_tokens[1]},
+            ).status_code,
+            404,
+        )
+
+    def test_missing_submission_token_rejected_and_cart_admin_annotated(self) -> None:
+        self.client.login(username="reader", password="Reader@12345")
+        add_to_cart(self.user, self.book.pk, quantity=2)
+
+        # Missing submission_token on checkout POST is rejected safely
+        no_token_res = self.client.post(
+            reverse("orders:checkout"),
+            {"shipping_address": "10 Archival Lane, Pune", "payment_method": Order.PaymentMethod.COD},
+            follow=True,
+        )
+        self.assertContains(no_token_res, "This request was already processed.")
+        self.assertEqual(Order.objects.filter(user=self.user).count(), 0)
+
+        # CartAdmin annotated queryset computes totals without N+1
+        cart_admin = CartAdmin(Cart, admin.site)
+        req = RequestFactory().get("/admin/orders/cart/")
+        req.user = self.other_user
+        qs = cart_admin.get_queryset(req)
+        cart_obj = qs.get(user=self.user)
+        self.assertEqual(cart_admin.annotated_total_items(cart_obj), 2)
+        self.assertEqual(cart_admin.annotated_total_amount(cart_obj), self.book.price * 2)
+

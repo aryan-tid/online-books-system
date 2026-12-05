@@ -31,13 +31,7 @@
     padding-bottom: var(--space-4);
 }
 
-.auth-eyebrow {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--accent-secondary);
-}
+/* .auth-eyebrow inherits .eyebrow SSOT in base.css */
 
 .auth-title {
     margin: 0;
@@ -80,29 +74,7 @@
     text-underline-offset: 2px;
 }
 
-/* Form Errors */
-.form-errors-box {
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--status-danger-text);
-    background-color: var(--status-danger-bg);
-    color: var(--status-danger-text);
-    font-size: var(--text-sm);
-}
-
-.form-errors-box p {
-    margin: 0;
-    color: inherit;
-}
-
-.field-error-list {
-    list-style: none;
-    margin: var(--space-1) 0 0;
-    padding: 0;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--status-danger-text);
-}
+/* Form Errors (base.css SSOT) */
 
 /* Genre Checkbox Pills (Registration & Profile) */
 .genre-pill-group {
@@ -358,5 +330,93 @@
 @media (prefers-reduced-motion: reduce) {
     .genre-pill-label {
         transition: none;
+    }
+}
+
+/* Saved Address Book Grid */
+.address-book-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+}
+
+.address-book-layout > * {
+    min-width: 0;
+}
+
+.address-cards-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+}
+
+.address-book-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.address-book-card.is-default {
+    border-color: var(--accent-primary);
+    background-color: var(--bg-subtle);
+}
+
+.address-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.address-card-label {
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.address-card-body p {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+}
+
+.address-card-phone {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.address-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.address-delete-btn {
+    color: var(--status-danger-text);
+}
+
+@media (min-width: 600px) {
+    .address-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 900px) {
+    .address-book-layout {
+        grid-template-columns: minmax(0, 1fr) 420px;
+        gap: var(--space-6);
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .address-delete-btn:hover {
+        background-color: var(--status-danger-bg);
+        color: var(--status-danger-text);
     }
 }

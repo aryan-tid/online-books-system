@@ -28,28 +28,20 @@
         });
     }
 
-    function redirectToLogin(loginUrl) {
-        const base = loginUrl || "/accounts/login/";
-        const nextPath = encodeURIComponent(window.location.pathname + window.location.search);
-        window.location.href = `${base}?next=${nextPath}`;
-    }
-
     function syncWishlistButtons(bookId, isAdded) {
         const buttons = document.querySelectorAll(
             `[data-action="toggle-wishlist"][data-book-id="${bookId}"]`
         );
         buttons.forEach((btn) => {
-            const isDetail = btn.dataset.wishlistStyle === "detail";
-            const isRemoveOnly = btn.dataset.wishlistStyle === "remove";
+            const title = btn.dataset.bookTitle || "Book";
+            const tooltip = isAdded ? "Remove from Wishlist" : "Save to Wishlist";
             btn.classList.toggle("is-saved", isAdded);
             btn.setAttribute("aria-pressed", String(isAdded));
-            if (isRemoveOnly) {
-                btn.textContent = isAdded ? "Remove" : "Save";
-            } else if (isDetail) {
-                btn.textContent = isAdded ? "Saved in Wishlist" : "Save to Wishlist";
-            } else {
-                btn.textContent = isAdded ? "Saved" : "Save";
-            }
+            btn.setAttribute(
+                "aria-label",
+                isAdded ? `Remove ${title} from Wishlist` : `Save ${title} to Wishlist`
+            );
+            btn.setAttribute("title", tooltip);
         });
     }
 
@@ -135,8 +127,8 @@
                 : `Removed "${bookTitle}" from your wishlist.`;
             window.OBS.showToast(toastMsg, isAdded ? "success" : "info");
         } catch (err) {
-            if (err && err.status === 401) {
-                redirectToLogin(err.loginUrl);
+            if (err && err.status === 401 && window.OBS.redirectToLogin) {
+                window.OBS.redirectToLogin(err.loginUrl);
             }
         } finally {
             trigger.disabled = false;
@@ -167,8 +159,8 @@
                     : `Marked "${bookTitle}" as ${data.label}.`;
             window.OBS.showToast(toastMsg, "success");
         } catch (err) {
-            if (err && err.status === 401) {
-                redirectToLogin(err.loginUrl);
+            if (err && err.status === 401 && window.OBS.redirectToLogin) {
+                window.OBS.redirectToLogin(err.loginUrl);
             }
         } finally {
             trigger.disabled = false;
@@ -194,6 +186,19 @@
         if (!target) return;
         handleSetReadingStatus(target, target.value || "NONE");
     });
+
+    document.addEventListener("obs:state-refreshed", (event) => {
+        const state = event.detail || {};
+        const wishlisted = new Set((state.wishlisted_ids || []).map((id) => String(id)));
+        document.querySelectorAll('[data-action="toggle-wishlist"][data-book-id]').forEach((btn) => {
+            const bookId = btn.dataset.bookId;
+            if (bookId) {
+                syncWishlistButtons(bookId, wishlisted.has(String(bookId)));
+            }
+        });
+    });
+
+    document.addEventListener("obs:dom-swapped", initGoalProgressBars);
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", initGoalProgressBars);

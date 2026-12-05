@@ -1,8 +1,10 @@
 """Unit and integration tests for Thread 2 catalogue seeder, selectors, and views."""
 
+import re
 from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.http import Http404
 from django.test import TestCase
@@ -15,8 +17,13 @@ from apps.catalogue.selectors import (
     get_featured_books,
     get_genre_highlights,
     get_genre_shelf,
+    get_personalized_recommendations,
     search_and_filter_books,
 )
+from apps.catalogue.services import submit_book_review
+from apps.orders.models import Order
+from apps.orders.services import add_to_cart, cancel_order, place_order
+from apps.reading.models import ReadingList, Wishlist
 
 User = get_user_model()
 
@@ -170,6 +177,16 @@ class CatalogueViewsTests(TestCase):
         self.assertEqual(empty.status_code, 200)
         self.assertContains(empty, "No matching books found")
 
+        # min_price > max_price auto-swaps and displays notice rather than silently failing
+        swapped = self.client.get(
+            reverse("catalogue:book_list"),
+            {"min_price": "900", "max_price": "400"},
+        )
+        self.assertEqual(swapped.status_code, 200)
+        self.assertContains(swapped, "Adjusted price filter")
+        self.assertContains(swapped, "Min: \u20b9400")
+        self.assertContains(swapped, "Max: \u20b9900")
+
     def test_book_detail_view(self) -> None:
         url = reverse("catalogue:book_detail", kwargs={"slug": "designing-data-intensive-applications"})
         response = self.client.get(url)
@@ -198,3 +215,136 @@ class CatalogueViewsTests(TestCase):
         response = self.client.get(reverse("dashboard:styleguide"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "dashboard/styleguide.html")
+
+
+class VerifiedReviewsAndRecommendationsTests(TestCase):
+    """Verify review creation, verified buyer badges, and explainable recommendations."""
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        call_command("seed_books", stdout=StringIO())
+
+    def setUp(self) -> None:
+        self.user = User.objects.get(email="reader@booksystem.local")
+        self.second_user = User.objects.create_user(
+            username="reader_two",
+            email="readertwo@booksystem.local",
+            password="ReaderTwo@12345",
+        )
+        self.book = Book.objects.get(slug="fluent-python")
+        self.second_book = Book.objects.get(slug="deep-work")
+
+    def test_submit_book_review_creates_updates_and_validates(self) -> None:
+        with self.assertRaises(ValidationError):
+            submit_book_review(self.user, self.book.pk, 6, "Great book with thoughtful ideas")
+        with self.assertRaises(ValidationError):
+            submit_book_review(self.user, self.book.pk, 5, "Too short")
+
+        review = submit_book_review(self.user, self.book.pk, 4, "Thoughtful Python guide.")
+        self.assertEqual(review.rating, 4)
+        self.assertEqual(Review.objects.filter(user=self.user, book=self.book).count(), 1)
+
+        updated = submit_book_review(self.user, self.book.pk, 5, "Updated: indispensable reference.")
+        self.assertEqual(updated.pk, review.pk)
+        self.assertEqual(updated.rating, 5)
+
+    def test_verified_buyer_badge_for_order_or_completed_reading_list(self) -> None:
+        # User 1 buys the book; User 2 has neither order nor COMPLETED entry
+        add_to_cart(self.user, self.book.pk, quantity=1)
+        place_order(self.user, "12 Library Way, Pune", Order.PaymentMethod.UPI)
+        submit_book_review(self.user, self.book.pk, 5, "Bought and thoroughly enjoyed.")
+        submit_book_review(self.second_user, self.book.pk, 4, "Browsed at a friend's place.")
+
+        detail = get_book_detail_with_related(self.book.slug, user=self.user)
+        verified_map = {r.user_id: r.is_verified_buyer for r in detail["reviews"]}
+        self.assertTrue(verified_map[self.user.pk])
+        self.assertFalse(verified_map[self.second_user.pk])
+
+        # Completing via ReadingList also grants Verified Reader status
+        ReadingList.objects.create(
+            user=self.second_user,
+            book=self.book,
+            status=ReadingList.Status.COMPLETED,
+        )
+        detail_after = get_book_detail_with_related(self.book.slug, user=self.user)
+        verified_after = {r.user_id: r.is_verified_buyer for r in detail_after["reviews"]}
+        self.assertTrue(verified_after[self.second_user.pk])
+
+        # Book detail page renders Verified Reader badge and review submission form
+        self.client.login(username="reader", password="Reader@12345")
+        res = self.client.get(reverse("catalogue:book_detail", kwargs={"slug": self.book.slug}))
+        self.assertContains(res, "Verified Reader")
+        self.assertContains(res, "Update Your Review")
+
+        # POST review endpoint updates review
+        detail_url = reverse("catalogue:book_detail", kwargs={"slug": self.book.slug})
+        detail_html = self.client.get(detail_url).content.decode("utf-8")
+        token_match = re.search(r'name="submission_token"\s+value="([^"]+)"', detail_html)
+        self.assertIsNotNone(token_match)
+
+        post_res = self.client.post(
+            reverse("catalogue:submit_review", kwargs={"slug": self.book.slug}),
+            {"submission_token": token_match.group(1), "rating": 5, "comment": "Submitted via detail form."},
+        )
+        self.assertEqual(post_res.status_code, 302)
+        self.assertEqual(
+            Review.objects.get(user=self.user, book=self.book).comment,
+            "Submitted via detail form.",
+        )
+
+        # Invalid review via AJAX preserves rating & returns 422 partial with field error
+        detail_html_2 = self.client.get(detail_url).content.decode("utf-8")
+        token_2 = re.search(r'name="submission_token"\s+value="([^"]+)"', detail_html_2).group(1)
+        bad_review = self.client.post(
+            reverse("catalogue:submit_review", kwargs={"slug": self.book.slug}),
+            {"submission_token": token_2, "rating": 2, "comment": "   "},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(bad_review.status_code, 422)
+        self.assertContains(bad_review, '<option value="2" selected>', status_code=422)
+        self.assertContains(bad_review, "field-error", status_code=422)
+
+    def test_explainable_recommendations_scoring_exclusions_and_views(self) -> None:
+        programming = Genre.objects.get(slug="programming")
+        fiction = Genre.objects.get(slug="fiction")
+        self.user.favorite_genres.set([programming])
+
+        # Own fluent-python via order & complete one fiction book
+        add_to_cart(self.user, self.book.pk, quantity=1)
+        place_order(self.user, "12 Library Way, Pune", Order.PaymentMethod.COD)
+
+        completed_fiction = Book.objects.filter(genre=fiction).first()
+        ReadingList.objects.create(
+            user=self.user,
+            book=completed_fiction,
+            status=ReadingList.Status.COMPLETED,
+        )
+
+        # Cancelled order should NOT exclude the book
+        add_to_cart(self.user, self.second_book.pk, quantity=1)
+        cancelled_order = place_order(self.user, "12 Library Way, Pune", Order.PaymentMethod.UPI)
+        cancel_order(self.user, cancelled_order.pk)
+
+        recs = get_personalized_recommendations(self.user, limit=4)
+        self.assertEqual(len(recs), 4)
+        rec_ids = {b.pk for b in recs}
+        self.assertNotIn(self.book.pk, rec_ids)
+        self.assertNotIn(completed_fiction.pk, rec_ids)
+        self.assertEqual(recs[0].genre_id, programming.pk)
+        self.assertTrue(all(getattr(b, "recommendation_reason", "") for b in recs))
+        self.assertIn("Matches your favorite genre: Programming", recs[0].recommendation_reason)
+
+        # Fallback for anonymous user still returns top-rated picks with reasons
+        anon_recs = get_personalized_recommendations(None, limit=4)
+        self.assertEqual(len(anon_recs), 4)
+        self.assertTrue(all(getattr(b, "recommendation_reason", "") for b in anon_recs))
+
+        # Storefront Home & My Library render Recommended for You when logged in
+        self.client.login(username="reader", password="Reader@12345")
+        home_res = self.client.get(reverse("catalogue:home"))
+        self.assertContains(home_res, "Recommended for You")
+        self.assertContains(home_res, "Matches your favorite genre: Programming")
+
+        lib_res = self.client.get(reverse("reading:my_library"))
+        self.assertContains(lib_res, "Recommended for You")
+        self.assertContains(lib_res, "Matches your favorite genre: Programming")

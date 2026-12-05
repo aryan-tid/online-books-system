@@ -1,0 +1,97 @@
+{% load core_tags %}
+<section id="reviews" class="section">
+    <div class="section-header">
+        <div>
+            <h2>Reader Reviews</h2>
+            <p class="section-subtitle">
+                {% if book.review_count %}
+                    {{ book.review_count }} verified review{{ book.review_count|pluralize }}
+                {% else %}
+                    Share the first impression once customer reviews open.
+                {% endif %}
+            </p>
+        </div>
+        {% if book.avg_rating %}
+            {% include "components/_star_rating.html" with rating=book.avg_rating review_count=book.review_count %}
+        {% endif %}
+    </div>
+
+    {% if user.is_authenticated %}
+        <form
+            method="post"
+            action="{% url 'catalogue:submit_review' book.slug %}"
+            class="panel review-form"
+            data-ajax-form
+            data-swap-target="#reviews"
+            novalidate
+        >
+            {% csrf_token %}
+            {% idempotency_token %}
+            <div class="review-form-header">
+                <h3>{% if user_review %}Update Your Review{% else %}Write a Reader Review{% endif %}</h3>
+                <span class="form-help">Share your thoughts with fellow readers.</span>
+            </div>
+
+            {% include "components/_form_errors.html" with form=review_form %}
+
+            <div class="review-form-grid">
+                <div class="form-field">
+                    <label for="review-rating-select" class="form-label">Rating</label>
+                    <select id="review-rating-select" name="rating" class="form-control" required>
+                        {% for score in rating_choices %}
+                            <option value="{{ score }}"{% if review_form.rating.value|stringformat:"s" == score|stringformat:"s" %} selected{% endif %}>
+                                {{ score }} Star{{ score|pluralize }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    {% if review_form.rating.errors %}
+                        <div class="field-error">{{ review_form.rating.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="review-comment-input" class="form-label">Your Commentary</label>
+                    {{ review_form.comment }}
+                    {% if review_form.comment.errors %}
+                        <div class="field-error">{{ review_form.comment.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="review-form-actions">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    {% if user_review %}Update Review{% else %}Publish Review{% endif %}
+                </button>
+            </div>
+        </form>
+    {% else %}
+        <div class="panel-subtle review-login-prompt">
+            <span>Have you read this edition?</span>
+            <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-secondary btn-sm">Log in to write a review</a>
+        </div>
+    {% endif %}
+
+    {% if reviews %}
+        <div class="reviews-list">
+            {% for review in reviews %}
+                <article class="panel review-card">
+                    <div class="review-header">
+                        <div class="review-author-meta">
+                            <strong class="review-author">{{ review.user.display_name }}</strong>
+                            {% if review.is_verified_buyer %}
+                                {% include "components/_status_badge.html" with label="Verified Reader" variant="success" %}
+                            {% endif %}
+                            <span class="review-date">{{ review.created_at|date:"M j, Y" }}</span>
+                        </div>
+                        {% include "components/_star_rating.html" with rating=review.rating %}
+                    </div>
+                    {% if review.comment %}
+                        <p class="review-comment">{{ review.comment }}</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        {% include "components/_empty_state.html" with title="No reviews yet" description="Readers have not left commentary for this edition yet." %}
+    {% endif %}
+</section>

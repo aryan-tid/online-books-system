@@ -8,60 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="section" data-reveal>
-    <div class="goal-banner">
-        <div class="goal-banner-main">
-            <span class="goal-eyebrow">My Library &amp; Reading Goal</span>
-            <h1 id="goal-banner-headline" class="goal-headline" data-year="{{ current_year }}">
-                {{ completed_this_year }} of {{ annual_reading_goal }} books completed in {{ current_year }}
-            </h1>
-
-            <div class="goal-progress-wrap">
-                <div
-                    class="goal-progress-track"
-                    role="progressbar"
-                    aria-label="Annual reading goal progress"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    aria-valuenow="{{ progress_pct }}"
-                >
-                    <div class="goal-progress-fill" data-progress="{{ progress_pct }}"></div>
-                </div>
-                <div class="goal-progress-meta">
-                    <span id="goal-progress-pct">{{ progress_pct }}% of annual goal</span>
-                    <span id="goal-books-remaining">
-                        {% if books_remaining == 0 %}
-                            Annual reading goal reached!
-                        {% else %}
-                            {{ books_remaining }} book{{ books_remaining|pluralize }} remaining
-                        {% endif %}
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <aside class="goal-update-card" aria-label="Update annual reading goal">
-            <form method="post" action="{% url 'reading:update_goal' %}" class="goal-update-form">
-                {% csrf_token %}
-                <label for="annual-goal-input" class="form-label">Update {{ current_year }} Goal</label>
-                <div class="goal-input-row">
-                    <input
-                        id="annual-goal-input"
-                        type="number"
-                        name="annual_reading_goal"
-                        value="{{ annual_reading_goal }}"
-                        min="1"
-                        max="365"
-                        required
-                        class="form-control goal-number-input"
-                    >
-                    <button type="submit" class="btn btn-primary goal-save-btn">Save Goal</button>
-                </div>
-                <span class="form-help">Target between 1 and 365 books per year.</span>
-            </form>
-        </aside>
-    </div>
-</section>
+{% include "reading/_goal_banner.html" %}
 
 <section class="section" data-reveal>
     <div class="library-summary-strip" aria-label="Shelf summary counts">
@@ -264,4 +211,22 @@
         {% endif %}
     {% endif %}
 </section>
+
+{% if recommended_books %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>Recommended for You</h2>
+            <p class="section-subtitle">Curated next reads shaped by your shelves, wishlist, and favorite genres.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}" class="btn btn-ghost btn-sm">Browse Catalogue &rarr;</a>
+    </div>
+
+    <div class="book-grid">
+        {% for book in recommended_books %}
+            {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% endblock %}

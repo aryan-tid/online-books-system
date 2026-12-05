@@ -1,6 +1,10 @@
 """Admin registrations for cart, order, and payment models."""
 
+from decimal import Decimal
+
 from django.contrib import admin
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models.functions import Coalesce
 
 from .models import Cart, CartItem, Order, OrderItem, Payment
 
@@ -12,8 +16,27 @@ class CartItemInline(admin.TabularInline):
 
 @admin.register(Cart)
 class CartAdmin(admin.ModelAdmin):
-    list_display = ("user", "total_items", "total_amount", "updated_at")
+    list_display = ("user", "annotated_total_items", "annotated_total_amount", "updated_at")
     inlines = [CartItemInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        line_expr = ExpressionWrapper(
+            F("items__quantity") * F("items__book__price"),
+            output_field=DecimalField(max_digits=10, decimal_places=2),
+        )
+        return qs.select_related("user").annotate(
+            _total_items=Coalesce(Sum("items__quantity"), 0),
+            _total_amount=Coalesce(Sum(line_expr), Decimal("0.00")),
+        )
+
+    @admin.display(description="Total items", ordering="_total_items")
+    def annotated_total_items(self, obj: Cart) -> int:
+        return int(getattr(obj, "_total_items", 0))
+
+    @admin.display(description="Total amount", ordering="_total_amount")
+    def annotated_total_amount(self, obj: Cart) -> Decimal:
+        return getattr(obj, "_total_amount", Decimal("0.00"))
 
 
 class OrderItemInline(admin.TabularInline):

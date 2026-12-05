@@ -1,6 +1,7 @@
 """Unit and integration tests for Module 3: My Library, Wishlist, Reading List & Goals."""
 
 import json
+import re
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -137,15 +138,17 @@ class ReadingViewsAndAjaxTests(TestCase):
         self.assertEqual(payload["completed_this_year"], 1)
         self.assertGreater(payload["progress_pct"], 0)
 
-        # Book detail page reflects saved wishlist and completed reading state
+        # Book detail page reflects saved wishlist bookmark icon and completed reading state
         detail_res = self.client.get(reverse("catalogue:book_detail", kwargs={"slug": self.book.slug}))
         self.assertEqual(detail_res.status_code, 200)
-        self.assertContains(detail_res, "Saved in Wishlist")
+        self.assertContains(detail_res, "bookmark-icon")
+        self.assertContains(detail_res, f"Remove {self.book.title} from Wishlist")
         self.assertContains(detail_res, '<option value="COMPLETED" selected>')
 
-        # Book list reflects Saved state on card
+        # Book list reflects saved wishlist state on card
         list_res = self.client.get(reverse("catalogue:book_list"), {"q": "Data-Intensive"})
-        self.assertContains(list_res, "Saved")
+        self.assertContains(list_res, "is-saved")
+        self.assertContains(list_res, "bookmark-icon")
 
     def test_my_library_tabs_and_goal_update_view(self) -> None:
         library_url = reverse("reading:my_library")
@@ -166,12 +169,26 @@ class ReadingViewsAndAjaxTests(TestCase):
         wishlist_tab = self.client.get(library_url, {"tab": "wishlist"})
         self.assertEqual(wishlist_tab.status_code, 200)
         self.assertContains(wishlist_tab, "Add to Cart")
-        self.assertContains(wishlist_tab, "Remove")
+        self.assertContains(wishlist_tab, "Remove from Wishlist")
 
+        lib_html = overview_res.content.decode("utf-8")
+        token = re.search(r'name="submission_token"\s+value="([^"]+)"', lib_html).group(1)
         goal_res = self.client.post(
             reverse("reading:update_goal"),
-            {"annual_reading_goal": 20},
+            {"submission_token": token, "annual_reading_goal": 20},
         )
         self.assertRedirects(goal_res, library_url)
         self.user.refresh_from_db()
         self.assertEqual(self.user.annual_reading_goal, 20)
+
+        # Invalid goal via AJAX preserves typed input and returns 422 partial with field error
+        lib_html_2 = self.client.get(library_url).content.decode("utf-8")
+        token_2 = re.search(r'name="submission_token"\s+value="([^"]+)"', lib_html_2).group(1)
+        bad_goal = self.client.post(
+            reverse("reading:update_goal"),
+            {"submission_token": token_2, "annual_reading_goal": 999},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(bad_goal.status_code, 422)
+        self.assertContains(bad_goal, 'value="999"', status_code=422)
+        self.assertContains(bad_goal, "field-error", status_code=422)

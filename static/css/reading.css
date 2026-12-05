@@ -24,13 +24,7 @@
     gap: var(--space-3);
 }
 
-.goal-eyebrow {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--accent-secondary);
-}
+/* .goal-eyebrow inherits .eyebrow SSOT in base.css */
 
 .goal-headline {
     margin: 0;

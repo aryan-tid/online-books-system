@@ -41,14 +41,7 @@
     gap: var(--space-3);
 }
 
-.hero-eyebrow {
-    display: inline-block;
-    font-size: var(--text-xs);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--accent-secondary);
-}
+/* .hero-eyebrow inherits .eyebrow SSOT in base.css */
 
 .hero-title {
     margin: 0;
@@ -278,21 +271,7 @@
     gap: var(--space-2);
 }
 
-.checkbox-field {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    color: var(--text-primary);
-    cursor: pointer;
-}
-
-.checkbox-field input[type="checkbox"] {
-    width: 1.125rem;
-    height: 1.125rem;
-    accent-color: var(--accent-primary);
-}
+/* .checkbox-field inherits SSOT in base.css */
 
 .filter-actions {
     display: flex;
@@ -658,7 +637,61 @@
 
 .review-author {
     color: var(--text-primary);
-    margin-right: var(--space-2);
+}
+
+.review-author-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.review-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+.review-form-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.review-form-header h3 {
+    margin: 0;
+}
+
+.review-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+}
+
+.review-form-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.review-login-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+}
+
+@media (min-width: 600px) {
+    .review-form-grid {
+        grid-template-columns: 180px minmax(0, 1fr);
+        align-items: start;
+    }
 }
 
 .review-date {

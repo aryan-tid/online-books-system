@@ -1,6 +1,6 @@
 /**
- * core.js — Shared CSRF, Fetch Wrapper, Toast Notifications,
- * Mobile Navigation Drawer, Scroll Reveal & Centralized Event Delegation.
+ * core.js — Shared CSRF, Fetch Wrapper, Toast Notifications, Live Partial Swaps,
+ * Mobile Navigation Drawer, Avatar Menu, Confirmation Dialog & bfcache State Sync.
  */
 
 (function () {
@@ -48,6 +48,12 @@
         }
     }
 
+    function redirectToLogin(loginUrl) {
+        const base = loginUrl || "/accounts/login/";
+        const nextPath = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `${base}?next=${nextPath}`;
+    }
+
     async function apiFetch(url, options = {}) {
         const headers = new Headers(options.headers || {});
         if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
@@ -72,10 +78,13 @@
 
         if (!response.ok) {
             const errorMessage =
-                (payload && typeof payload === "object" && payload.error) ||
-                "Unable to complete request.";
+                response.status === 403
+                    ? "Your session changed or expired \u2014 please refresh the page."
+                    : (payload && typeof payload === "object" && payload.error) ||
+                      "Unable to complete request.";
             const error = new Error(errorMessage);
             error.status = response.status;
+            error.payload = payload;
             if (payload && typeof payload === "object" && payload.login_url) {
                 error.loginUrl = payload.login_url;
             }
@@ -88,6 +97,55 @@
         return payload;
     }
 
+    async function performAjaxSwap(url, options, targetSelector) {
+        const target = targetSelector ? document.querySelector(targetSelector) : null;
+        if (!target) return;
+
+        const headers = new Headers(options.headers || {});
+        const method = (options.method || "GET").toUpperCase();
+        if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+            headers.set("X-CSRFToken", getCsrfToken());
+        }
+        headers.set("X-Requested-With", "XMLHttpRequest");
+
+        const response = await fetch(url, {
+            credentials: "same-origin",
+            ...options,
+            headers,
+        });
+
+        if (response.status === 403) {
+            showToast("Your session changed or expired \u2014 please refresh the page.", "danger");
+            return;
+        }
+        if (response.status === 401) {
+            redirectToLogin();
+            return;
+        }
+
+        const contentType = response.headers.get("Content-Type") || "";
+        if (contentType.includes("application/json")) {
+            const data = await response.json();
+            if (data.redirect_url) {
+                window.location.replace(data.redirect_url);
+            }
+            return;
+        }
+
+        const html = await response.text();
+        target.outerHTML = html;
+        initScrollReveal();
+        document.dispatchEvent(
+            new CustomEvent("obs:dom-swapped", { detail: { targetSelector } })
+        );
+
+        const toastMessage = response.headers.get("X-Toast-Message");
+        if (toastMessage) {
+            const toastVariant = response.headers.get("X-Toast-Variant") || "success";
+            showToast(toastMessage, toastVariant);
+        }
+    }
+
     function setMobileNavOpen(isOpen) {
         const nav = document.getElementById("primary-nav");
         const toggleBtn = document.querySelector('[data-action="toggle-mobile-nav"]');
@@ -97,8 +155,72 @@
         toggleBtn.setAttribute("aria-expanded", String(isOpen));
     }
 
+    function setUserMenuOpen(isOpen) {
+        const menu = document.getElementById("user-menu");
+        const trigger = document.querySelector('[data-action="toggle-user-menu"]');
+        if (!menu || !trigger) return;
+
+        menu.classList.toggle("is-open", isOpen);
+        trigger.setAttribute("aria-expanded", String(isOpen));
+    }
+
+    function initUserMenuHoverIntent() {
+        const menu = document.getElementById("user-menu");
+        if (!menu) return;
+        const finePointer =
+            window.matchMedia &&
+            window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        if (!finePointer) return;
+
+        let closeTimer = null;
+        menu.addEventListener("mouseenter", () => {
+            if (closeTimer) {
+                window.clearTimeout(closeTimer);
+                closeTimer = null;
+            }
+            setUserMenuOpen(true);
+        });
+        menu.addEventListener("mouseleave", () => {
+            closeTimer = window.setTimeout(() => {
+                if (menu.dataset.pinnedOpen !== "true") {
+                    setUserMenuOpen(false);
+                }
+            }, 140);
+        });
+    }
+
+    function resetSubmittingForms() {
+        document.querySelectorAll('form[data-submitting="true"]').forEach((form) => {
+            delete form.dataset.submitting;
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+                btn.disabled = false;
+            });
+        });
+    }
+
+    async function revalidateOnPageShow(event) {
+        resetSubmittingForms();
+
+        if (!event || !event.persisted) return;
+
+        const body = document.body;
+        if (!body) return;
+
+        if (body.dataset.revalidateOnRestore === "true" && body.dataset.stateUrl) {
+            try {
+                const state = await apiFetch(body.dataset.stateUrl, {
+                    method: "GET",
+                    cache: "no-store",
+                });
+                document.dispatchEvent(new CustomEvent("obs:state-refreshed", { detail: state }));
+            } catch (_err) {
+                // Keep page functional on transient errors
+            }
+        }
+    }
+
     function initScrollReveal() {
-        const revealNodes = document.querySelectorAll("[data-reveal]");
+        const revealNodes = document.querySelectorAll("[data-reveal]:not(.is-revealed)");
         if (!revealNodes.length) return;
 
         const prefersReducedMotion =
@@ -128,8 +250,86 @@
         revealNodes.forEach((node) => observer.observe(node));
     }
 
-    // Centralized event delegation via data-action attributes
+    // Universal Confirmation Dialog SSOT (<dialog id="confirm-dialog">)
+    let pendingConfirmCallback = null;
+
+    function openConfirmDialog(message, onConfirm) {
+        const dialog = document.getElementById("confirm-dialog");
+        const msgEl = document.getElementById("confirm-dialog-message");
+        if (!dialog || typeof dialog.showModal !== "function") {
+            if (window.confirm(message)) onConfirm();
+            return;
+        }
+        if (msgEl) msgEl.textContent = message || "Are you sure you want to continue?";
+        pendingConfirmCallback = onConfirm;
+        if (!dialog.open) dialog.showModal();
+    }
+
+    function closeConfirmDialog(execute) {
+        const dialog = document.getElementById("confirm-dialog");
+        const cb = pendingConfirmCallback;
+        pendingConfirmCallback = null;
+        if (dialog && dialog.open) dialog.close();
+        if (execute && typeof cb === "function") cb();
+    }
+
+    document.addEventListener(
+        "click",
+        (event) => {
+            const trigger = event.target.closest("[data-confirm]:not(form)");
+            if (!trigger) return;
+
+            if (trigger.dataset.confirmed === "true") {
+                delete trigger.dataset.confirmed;
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const message = trigger.dataset.confirm || "Are you sure?";
+            openConfirmDialog(message, () => {
+                trigger.dataset.confirmed = "true";
+                trigger.click();
+            });
+        },
+        true
+    );
+
+    document.addEventListener(
+        "submit",
+        (event) => {
+            const form = event.target;
+            if (!form || !form.matches("form[data-confirm]")) return;
+
+            if (form.dataset.confirmed === "true") {
+                delete form.dataset.confirmed;
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const message = form.dataset.confirm || "Are you sure?";
+            openConfirmDialog(message, () => {
+                form.dataset.confirmed = "true";
+                if (typeof form.requestSubmit === "function") {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            });
+        },
+        true
+    );
+
+    // Centralized event delegation via data-action & data-ajax-link
     document.addEventListener("click", (event) => {
+        const ajaxLink = event.target.closest("a[data-ajax-link][data-swap-target]");
+        if (ajaxLink) {
+            event.preventDefault();
+            performAjaxSwap(ajaxLink.href, { method: "GET" }, ajaxLink.dataset.swapTarget);
+            return;
+        }
+
         const trigger = event.target.closest("[data-action]");
 
         if (!trigger) {
@@ -138,6 +338,11 @@
                 if (event.target.closest("#primary-nav a.nav-link") || !event.target.closest(".site-header")) {
                     setMobileNavOpen(false);
                 }
+            }
+            const userMenu = document.getElementById("user-menu");
+            if (userMenu && userMenu.classList.contains("is-open") && !event.target.closest("#user-menu")) {
+                delete userMenu.dataset.pinnedOpen;
+                setUserMenuOpen(false);
             }
             return;
         }
@@ -148,6 +353,17 @@
             const nav = document.getElementById("primary-nav");
             const nextState = !(nav && nav.classList.contains("is-open"));
             setMobileNavOpen(nextState);
+        } else if (action === "toggle-user-menu") {
+            const menu = document.getElementById("user-menu");
+            const nextState = !(menu && menu.classList.contains("is-open"));
+            if (menu) {
+                if (nextState) {
+                    menu.dataset.pinnedOpen = "true";
+                } else {
+                    delete menu.dataset.pinnedOpen;
+                }
+            }
+            setUserMenuOpen(nextState);
         } else if (action === "dismiss-alert") {
             const alertEl = trigger.closest(".alert");
             if (alertEl) alertEl.remove();
@@ -159,27 +375,78 @@
             const message =
                 trigger.dataset.message || "Sample archival notification triggered.";
             showToast(message, variant);
-        } else if (action === "add-to-cart") {
-            const title = trigger.dataset.bookTitle || "Book";
-            showToast(`Cart endpoints will be wired in Thread 4 (${title}).`, "info");
+        } else if (action === "confirm-cancel") {
+            closeConfirmDialog(false);
+        } else if (action === "confirm-accept") {
+            closeConfirmDialog(true);
         }
     });
+
+    // Generic [data-ajax-form] HTML partial swap + Double-submit guard
+    document.addEventListener("submit", async (event) => {
+        const form = event.target;
+        if (!form || event.defaultPrevented || (form.method || "GET").toUpperCase() !== "POST") {
+            return;
+        }
+
+        if (form.dataset.submitting === "true") {
+            event.preventDefault();
+            return;
+        }
+
+        if (form.hasAttribute("data-ajax-form") && form.dataset.swapTarget) {
+            event.preventDefault();
+            form.dataset.submitting = "true";
+            const buttons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+            buttons.forEach((btn) => {
+                btn.disabled = true;
+            });
+            try {
+                await performAjaxSwap(
+                    form.action,
+                    { method: "POST", body: new FormData(form) },
+                    form.dataset.swapTarget
+                );
+            } finally {
+                delete form.dataset.submitting;
+                buttons.forEach((btn) => {
+                    btn.disabled = false;
+                });
+            }
+            return;
+        }
+
+        form.dataset.submitting = "true";
+        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+            btn.disabled = true;
+        });
+    });
+
+    window.addEventListener("pageshow", revalidateOnPageShow);
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
             setMobileNavOpen(false);
+            const userMenu = document.getElementById("user-menu");
+            if (userMenu) delete userMenu.dataset.pinnedOpen;
+            setUserMenuOpen(false);
         }
     });
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initScrollReveal);
+        document.addEventListener("DOMContentLoaded", () => {
+            initScrollReveal();
+            initUserMenuHoverIntent();
+        });
     } else {
         initScrollReveal();
+        initUserMenuHoverIntent();
     }
 
     window.OBS = {
         getCsrfToken,
         apiFetch,
         showToast,
+        redirectToLogin,
     };
 })();

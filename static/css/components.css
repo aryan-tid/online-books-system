@@ -304,10 +304,41 @@
     white-space: nowrap;
 }
 
+.btn-wishlist {
+    min-width: 2.375rem;
+    min-height: 2.125rem;
+    padding-inline: var(--space-2);
+}
+
+.bookmark-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    fill: none;
+    transition:
+        fill var(--duration-fast) var(--ease-editorial),
+        transform var(--duration-fast) var(--ease-editorial);
+}
+
 .btn-wishlist.is-saved {
     background-color: var(--bg-subtle);
     border-color: var(--accent-primary);
     color: var(--accent-primary);
+}
+
+.btn-wishlist.is-saved .bookmark-icon {
+    fill: currentColor;
+}
+
+.book-reason-tag {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border-left: 2px solid var(--accent-secondary);
+    background-color: var(--bg-subtle);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text-secondary);
 }
 
 @media (min-width: 481px) {
@@ -549,3 +580,147 @@
 .swatch-accent-primary { background-color: var(--accent-primary); }
 .swatch-accent-secondary { background-color: var(--accent-secondary); }
 .swatch-rating { background-color: var(--rating-star); }
+
+/* Inline Cart Pill Stepper (_cart_action_slot.html) */
+.cart-action-slot {
+    display: flex;
+    min-width: 0;
+}
+
+.cart-action-slot--compact {
+    width: 100%;
+}
+
+.cart-action-slot--compact .cart-add-btn {
+    width: 100%;
+}
+
+.cart-inline-stepper {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 2.375rem;
+    border: 1px solid var(--accent-primary);
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-subtle);
+    overflow: hidden;
+}
+
+.cart-inline-stepper--compact {
+    min-height: 2.125rem;
+}
+
+.cart-inline-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    height: 100%;
+    min-height: 2.125rem;
+    padding: 0 var(--space-2);
+    border: none;
+    background-color: transparent;
+    color: var(--accent-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color var(--duration-fast) var(--ease-editorial),
+        transform var(--duration-fast) var(--ease-editorial);
+}
+
+.cart-inline-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.cart-inline-trash {
+    width: 1rem;
+    height: 1rem;
+}
+
+.cart-inline-qty {
+    min-width: 1.5rem;
+    text-align: center;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* Global Modal & Confirmation Dialog Base */
+.confirm-dialog,
+.payment-modal {
+    width: min(92vw, 420px);
+    max-width: 100%;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.confirm-dialog::backdrop,
+.payment-modal::backdrop {
+    background-color: var(--book-spine-groove);
+}
+
+.confirm-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+}
+
+.confirm-dialog-title {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.confirm-dialog-message {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+}
+
+.confirm-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+}
+
+.btn-danger-solid {
+    background-color: var(--status-danger-text);
+    border-color: var(--status-danger-text);
+    color: var(--text-on-accent);
+}
+
+@media (pointer: coarse) {
+    .cart-inline-btn {
+        min-width: var(--touch-target-min);
+        min-height: var(--touch-target-min);
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cart-inline-btn:hover:not(:disabled) {
+        background-color: var(--accent-primary);
+        color: var(--text-on-accent);
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .cart-inline-btn:active:not(:disabled) {
+        transform: scale(0.95);
+        transition-duration: var(--duration-tap);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cart-inline-btn {
+        transition: none;
+    }
+}

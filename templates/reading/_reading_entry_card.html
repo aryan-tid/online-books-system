@@ -1,18 +1,6 @@
 <article class="shelf-card" data-reveal{% if reveal_delay %} data-reveal-delay="{{ reveal_delay }}"{% endif %}>
     <div class="shelf-card-cover">
-        <div class="book-cover-frame">
-            <a href="{% url 'catalogue:book_detail' entry.book.slug %}" class="book-cover-link" aria-label="View {{ entry.book.title }}">
-                {% if entry.book.display_cover %}
-                    <img src="{{ entry.book.display_cover }}" alt="{{ entry.book.title }} cover" class="book-cover-img">
-                {% else %}
-                    <div class="book-cover-fallback">
-                        <span class="book-cover-genre">{{ entry.book.genre.name }}</span>
-                        <span class="book-cover-title">{{ entry.book.title }}</span>
-                        <span class="book-cover-author">{{ entry.book.author.name }}</span>
-                    </div>
-                {% endif %}
-            </a>
-        </div>
+        {% include "components/_book_cover.html" with book=entry.book link_book=True %}
     </div>
 
     <div class="shelf-card-body">
@@ -90,6 +78,7 @@
                 data-book-id="{{ entry.book.pk }}"
                 data-book-title="{{ entry.book.title }}"
                 data-reading-status-url="{% url 'reading:set_reading_status' entry.book.pk %}"
+                data-confirm="Remove &quot;{{ entry.book.title }}&quot; from your reading list?"
             >
                 Remove
             </button>

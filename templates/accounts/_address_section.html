@@ -1,0 +1,156 @@
+{% load core_tags %}
+<section id="address-book-section" class="section">
+    <div class="section-header">
+        <div>
+            <h2>Saved Delivery Addresses</h2>
+            <p class="section-subtitle">Keep Home, Hostel, or Office addresses ready for one-tap checkout.</p>
+        </div>
+    </div>
+
+    <div class="address-book-layout">
+        <div class="address-cards-wrap">
+            {% if saved_addresses %}
+                <div class="address-cards-grid">
+                    {% for addr in saved_addresses %}
+                        <article class="panel address-book-card{% if addr.is_default %} is-default{% endif %}">
+                            <div class="address-card-header">
+                                <span class="address-card-label">{{ addr.label }}</span>
+                                {% if addr.is_default %}
+                                    {% include "components/_status_badge.html" with label="Default" variant="success" %}
+                                {% endif %}
+                            </div>
+
+                            <div class="address-card-body">
+                                <strong>{{ addr.recipient_name }}</strong>
+                                <p>{{ addr.address_line }}</p>
+                                <p>{{ addr.city }}, {{ addr.state }} &ndash; {{ addr.pincode }}</p>
+                                <p class="address-card-phone">Phone: {{ addr.phone_number }}</p>
+                            </div>
+
+                            <div class="address-card-actions">
+                                <a
+                                    href="{% url 'accounts:profile' %}?edit_address={{ addr.pk }}"
+                                    class="btn btn-secondary btn-sm"
+                                    data-ajax-link
+                                    data-swap-target="#address-book-section"
+                                >
+                                    Edit
+                                </a>
+                                {% if not addr.is_default %}
+                                    <form
+                                        method="post"
+                                        action="{% url 'accounts:set_default_address' addr.pk %}"
+                                        data-ajax-form
+                                        data-swap-target="#address-book-section"
+                                    >
+                                        {% csrf_token %}
+                                        {% idempotency_token %}
+                                        <button type="submit" class="btn btn-ghost btn-sm">Make Default</button>
+                                    </form>
+                                {% endif %}
+                                <form
+                                    method="post"
+                                    action="{% url 'accounts:delete_address' addr.pk %}"
+                                    data-confirm="Delete saved address &quot;{{ addr.label }}&quot;?"
+                                    data-ajax-form
+                                    data-swap-target="#address-book-section"
+                                >
+                                    {% csrf_token %}
+                                    {% idempotency_token %}
+                                    <button type="submit" class="btn btn-ghost btn-sm address-delete-btn">Delete</button>
+                                </form>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                {% include "components/_empty_state.html" with title="No saved addresses yet" description="Add a Home, Hostel, or Office delivery address using the form to speed up checkout." %}
+            {% endif %}
+        </div>
+
+        <div class="panel">
+            <h3>{% if editing_address %}Edit "{{ editing_address.label }}"{% else %}Add New Address{% endif %}</h3>
+            <form
+                method="post"
+                action="{% if editing_address %}{% url 'accounts:edit_address' editing_address.pk %}{% else %}{% url 'accounts:save_address' %}{% endif %}"
+                class="form-grid"
+                data-ajax-form
+                data-swap-target="#address-book-section"
+                novalidate
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                {% if editing_address %}
+                    <input type="hidden" name="expected_updated_at" value="{{ editing_address.version_token }}">
+                {% endif %}
+                {% include "components/_form_errors.html" with form=address_form %}
+
+                <div class="profile-form-row">
+                    <div class="form-field">
+                        <label for="{{ address_form.label.id_for_label }}" class="form-label">{{ address_form.label.label }}</label>
+                        {{ address_form.label }}
+                        {% if address_form.label.errors %}<div class="field-error">{{ address_form.label.errors }}</div>{% endif %}
+                    </div>
+                    <div class="form-field">
+                        <label for="{{ address_form.recipient_name.id_for_label }}" class="form-label">{{ address_form.recipient_name.label }}</label>
+                        {{ address_form.recipient_name }}
+                        {% if address_form.recipient_name.errors %}<div class="field-error">{{ address_form.recipient_name.errors }}</div>{% endif %}
+                    </div>
+                </div>
+
+                <div class="profile-form-row">
+                    <div class="form-field">
+                        <label for="{{ address_form.phone_number.id_for_label }}" class="form-label">{{ address_form.phone_number.label }}</label>
+                        {{ address_form.phone_number }}
+                        {% if address_form.phone_number.errors %}<div class="field-error">{{ address_form.phone_number.errors }}</div>{% endif %}
+                    </div>
+                    <div class="form-field">
+                        <label for="{{ address_form.pincode.id_for_label }}" class="form-label">{{ address_form.pincode.label }}</label>
+                        {{ address_form.pincode }}
+                        {% if address_form.pincode.errors %}<div class="field-error">{{ address_form.pincode.errors }}</div>{% endif %}
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ address_form.address_line.id_for_label }}" class="form-label">{{ address_form.address_line.label }}</label>
+                    {{ address_form.address_line }}
+                    {% if address_form.address_line.errors %}<div class="field-error">{{ address_form.address_line.errors }}</div>{% endif %}
+                </div>
+
+                <div class="profile-form-row">
+                    <div class="form-field">
+                        <label for="{{ address_form.city.id_for_label }}" class="form-label">{{ address_form.city.label }}</label>
+                        {{ address_form.city }}
+                        {% if address_form.city.errors %}<div class="field-error">{{ address_form.city.errors }}</div>{% endif %}
+                    </div>
+                    <div class="form-field">
+                        <label for="{{ address_form.state.id_for_label }}" class="form-label">{{ address_form.state.label }}</label>
+                        {{ address_form.state }}
+                        {% if address_form.state.errors %}<div class="field-error">{{ address_form.state.errors }}</div>{% endif %}
+                    </div>
+                </div>
+
+                <label class="checkbox-field" for="{{ address_form.is_default.id_for_label }}">
+                    {{ address_form.is_default }}
+                    <span>{{ address_form.is_default.label }}</span>
+                </label>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        {% if editing_address %}Update Address{% else %}Save Address{% endif %}
+                    </button>
+                    {% if editing_address %}
+                        <a
+                            href="{% url 'accounts:profile' %}"
+                            class="btn btn-secondary btn-sm"
+                            data-ajax-link
+                            data-swap-target="#address-book-section"
+                        >
+                            Cancel Edit
+                        </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+</section>

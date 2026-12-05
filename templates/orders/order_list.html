@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Order History — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/orders.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Your Orders</h1>
+            <p class="section-subtitle">Track order status, inspect receipts, or cancel placed orders.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}" class="btn btn-secondary btn-sm">Browse Catalogue</a>
+    </div>
+
+    {% if orders %}
+        <div class="orders-list">
+            {% for order in orders %}
+                <article class="order-card" data-reveal data-reveal-delay="{{ forloop.counter }}">
+                    <div class="order-card-header">
+                        <div>
+                            <h2 class="order-card-id">
+                                <a href="{% url 'orders:order_detail' order.pk %}">Order #{{ order.pk }}</a>
+                            </h2>
+                            <div class="order-card-meta">
+                                <span>Placed {{ order.order_date|date:"M j, Y, g:i a" }}</span>
+                                <span>{{ order.get_payment_method_display }}</span>
+                                {% if order.payment %}
+                                    <span>Payment: {{ order.payment.get_status_display }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if order.status == "DELIVERED" %}
+                            {% include "components/_status_badge.html" with label=order.get_status_display variant="success" %}
+                        {% elif order.status == "CANCELLED" %}
+                            {% include "components/_status_badge.html" with label=order.get_status_display variant="danger" %}
+                        {% elif order.status == "PROCESSING" or order.status == "SHIPPED" %}
+                            {% include "components/_status_badge.html" with label=order.get_status_display variant="warning" %}
+                        {% else %}
+                            {% include "components/_status_badge.html" with label=order.get_status_display variant="neutral" %}
+                        {% endif %}
+                    </div>
+
+                    <div class="order-card-items-preview">
+                        {% for item in order.items.all %}
+                            <span>{{ item.book.title }} (&times;{{ item.quantity }}){% if not forloop.last %},{% endif %}</span>
+                        {% endfor %}
+                    </div>
+
+                    <div class="order-card-footer">
+                        <span class="order-total-amount">&#8377;{{ order.total_amount }}</span>
+                        <div class="btn-group">
+                            <a href="{% url 'orders:order_detail' order.pk %}" class="btn btn-primary btn-sm">View Details</a>
+                            <a href="{% url 'orders:order_invoice' order.pk %}" class="btn btn-secondary btn-sm">Receipt</a>
+                        </div>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        {% url 'catalogue:book_list' as browse_url %}
+        {% include "components/_empty_state.html" with title="No orders placed yet" description="Once you complete checkout, your order tracking and printable receipts will appear here." action_label="Explore Books" action_url=browse_url %}
+    {% endif %}
+</section>
+{% endblock %}

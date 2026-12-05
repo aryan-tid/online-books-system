@@ -1,5 +1,6 @@
 """Unit and integration tests for Module 2: authentication, profile, and genre preferences."""
 
+import re
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -8,7 +9,14 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.services import register_customer, update_user_profile
+from apps.accounts.models import UserAddress
+from apps.accounts.services import (
+    delete_user_address,
+    register_customer,
+    save_user_address,
+    set_default_address,
+    update_user_profile,
+)
 from apps.catalogue.models import Genre
 from apps.orders.models import Cart
 
@@ -64,6 +72,62 @@ class AccountsServiceTests(TestCase):
 
         with self.assertRaises(ValidationError):
             update_user_profile(user, {"annual_reading_goal": 400})
+
+    def test_saved_addresses_lifecycle_and_single_default_invariant(self) -> None:
+        user = User.objects.get(email="reader@booksystem.local")
+
+        home = save_user_address(
+            user,
+            {
+                "label": "Home",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "12 Heritage Lane",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411001",
+                "is_default": False,
+            },
+        )
+        # First address is automatically marked default
+        self.assertTrue(home.is_default)
+
+        # Second address with same phone number and is_default=True switches default cleanly
+        hostel = save_user_address(
+            user,
+            {
+                "label": "Hostel",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9876543210",
+                "address_line": "Room 204, Sahyadri Hostel",
+                "city": "Latur",
+                "state": "Maharashtra",
+                "pincode": "413512",
+                "is_default": True,
+            },
+        )
+        home.refresh_from_db()
+        self.assertFalse(home.is_default)
+        self.assertTrue(hostel.is_default)
+
+        # Switching default back to Home
+        set_default_address(user, home.pk)
+        home.refresh_from_db()
+        hostel.refresh_from_db()
+        self.assertTrue(home.is_default)
+        self.assertFalse(hostel.is_default)
+
+        # Deleting default promotes remaining address and keeps User.address in sync
+        delete_user_address(user, home.pk)
+        hostel.refresh_from_db()
+        user.refresh_from_db()
+        self.assertTrue(hostel.is_default)
+        self.assertEqual(UserAddress.objects.filter(user=user).count(), 1)
+        self.assertIn("Room 204, Sahyadri Hostel", user.address)
+
+        delete_user_address(user, hostel.pk)
+        user.refresh_from_db()
+        self.assertEqual(user.address, "")
 
 
 class AccountsViewTests(TestCase):
@@ -124,6 +188,12 @@ class AccountsViewTests(TestCase):
         self.assertRedirects(post_res, reverse("catalogue:home"))
         self.assertNotIn("_auth_user_id", self.client.session)
 
+    def _get_form_token(self, url: str) -> str:
+        res = self.client.get(url)
+        match = re.search(r'name="submission_token"\s+value="([^"]+)"', res.content.decode("utf-8"))
+        self.assertIsNotNone(match)
+        return match.group(1)
+
     def test_profile_view_requires_login_and_updates_preferences(self) -> None:
         profile_url = reverse("accounts:profile")
         anon_res = self.client.get(profile_url)
@@ -131,13 +201,14 @@ class AccountsViewTests(TestCase):
 
         self.client.login(username="reader", password="Reader@12345")
         self_help = Genre.objects.get(slug="self-help")
+        token = self._get_form_token(profile_url)
         update_res = self.client.post(
             profile_url,
             {
+                "submission_token": token,
                 "first_name": "Aarav",
                 "last_name": "Kulkarni",
                 "email": "reader@booksystem.local",
-                "address": "14 Reading Room Road",
                 "annual_reading_goal": 25,
                 "favorite_genres": [self_help.pk],
             },
@@ -145,9 +216,31 @@ class AccountsViewTests(TestCase):
         self.assertRedirects(update_res, profile_url)
 
         user = User.objects.get(email="reader@booksystem.local")
-        self.assertEqual(user.address, "14 Reading Room Road")
         self.assertEqual(user.annual_reading_goal, 25)
         self.assertEqual(list(user.favorite_genres.values_list("slug", flat=True)), ["self-help"])
+
+        # Free-text address field is removed from profile form (UserAddress is SSOT)
+        profile_get = self.client.get(profile_url)
+        self.assertNotContains(profile_get, 'name="address"')
+        self.assertNotContains(profile_get, 'data-reload-on-restore')
+
+        # AJAX profile update returns partial HTML with X-Toast-Message
+        ajax_token = self._get_form_token(profile_url)
+        ajax_res = self.client.post(
+            profile_url,
+            {
+                "submission_token": ajax_token,
+                "first_name": "Aarav",
+                "last_name": "Deshmukh",
+                "email": "reader@booksystem.local",
+                "annual_reading_goal": 28,
+                "favorite_genres": [self_help.pk],
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(ajax_res.status_code, 200)
+        self.assertIn("X-Toast-Message", ajax_res.headers)
+        self.assertContains(ajax_res, 'id="profile-form-section"')
 
     def test_navbar_reflects_authentication_state(self) -> None:
         anon_home = self.client.get(reverse("catalogue:home"))
@@ -158,5 +251,96 @@ class AccountsViewTests(TestCase):
         self.client.login(username="reader", password="Reader@12345")
         auth_home = self.client.get(reverse("catalogue:home"))
         self.assertContains(auth_home, reverse("reading:my_library"))
+        self.assertContains(auth_home, reverse("orders:order_list"))
         self.assertContains(auth_home, reverse("accounts:profile"))
         self.assertContains(auth_home, reverse("accounts:logout"))
+        self.assertContains(auth_home, "avatar-circle")
+        self.assertContains(auth_home, "nav-cart-dot")
+
+    def test_profile_address_book_views_create_edit_default_and_delete(self) -> None:
+        self.client.login(username="reader", password="Reader@12345")
+        profile_url = reverse("accounts:profile")
+
+        create_res = self.client.post(
+            reverse("accounts:save_address"),
+            {
+                "submission_token": self._get_form_token(profile_url),
+                "label": "Office",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9123456789",
+                "address_line": "Floor 3, Tech Park",
+                "city": "Pune",
+                "state": "Maharashtra",
+                "pincode": "411057",
+                "is_default": "on",
+            },
+        )
+        self.assertEqual(create_res.status_code, 302)
+        office = UserAddress.objects.get(label="Office")
+        self.assertTrue(office.is_default)
+
+        self.client.post(
+            reverse("accounts:save_address"),
+            {
+                "submission_token": self._get_form_token(profile_url),
+                "label": "Home",
+                "recipient_name": "Aarav Kulkarni",
+                "phone_number": "9123456789",
+                "address_line": "21 Book Street",
+                "city": "Latur",
+                "state": "Maharashtra",
+                "pincode": "413512",
+            },
+        )
+        home = UserAddress.objects.get(label="Home")
+        self.assertFalse(home.is_default)
+
+        # AJAX edit GET returns _address_section.html cleanly without full page
+        edit_ajax = self.client.get(
+            f"{profile_url}?edit_address={home.pk}",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(edit_ajax.status_code, 200)
+        self.assertContains(edit_ajax, 'id="address-book-section"')
+        self.assertContains(edit_ajax, 'name="expected_updated_at"')
+
+        self.client.post(
+            reverse("accounts:set_default_address", kwargs={"address_id": home.pk}),
+            {"submission_token": self._get_form_token(profile_url)},
+        )
+        home.refresh_from_db()
+        office.refresh_from_db()
+        self.assertTrue(home.is_default)
+        self.assertFalse(office.is_default)
+
+        profile_res = self.client.get(profile_url)
+        self.assertContains(profile_res, "Saved Delivery Addresses")
+        self.assertContains(profile_res, 'data-confirm=')
+
+        self.client.post(
+            reverse("accounts:delete_address", kwargs={"address_id": home.pk}),
+            {"submission_token": self._get_form_token(profile_url)},
+        )
+        self.assertFalse(UserAddress.objects.filter(pk=home.pk).exists())
+
+        # Invalid address submission preserves typed fields and shows field errors (422 on AJAX)
+        invalid_res = self.client.post(
+            reverse("accounts:save_address"),
+            {
+                "submission_token": self._get_form_token(profile_url),
+                "label": "Campus Hostel",
+                "recipient_name": "Aarav Student",
+                "phone_number": "12",
+                "address_line": "Block B",
+                "city": "Latur",
+                "state": "Maharashtra",
+                "pincode": "000001",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(invalid_res.status_code, 422)
+        self.assertContains(invalid_res, "Campus Hostel", status_code=422)
+        self.assertContains(invalid_res, "Aarav Student", status_code=422)
+        self.assertContains(invalid_res, "field-error", status_code=422)
+        self.assertContains(invalid_res, "Enter a valid 10-digit Indian mobile number starting with 6-9.", status_code=422)
+        self.assertContains(invalid_res, "Enter a valid 6-digit Indian PIN code.", status_code=422)

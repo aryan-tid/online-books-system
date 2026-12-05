@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import User
+from .models import User, UserAddress
 
 
 @admin.register(User)
@@ -20,3 +20,12 @@ class UserAdmin(BaseUserAdmin):
             {"fields": ("role", "address", "annual_reading_goal", "favorite_genres")},
         ),
     )
+
+
+@admin.register(UserAddress)
+class UserAddressAdmin(admin.ModelAdmin):
+    """Admin interface for saved customer delivery addresses."""
+
+    list_display = ("user", "label", "recipient_name", "phone_number", "city", "pincode", "is_default")
+    list_filter = ("is_default", "state")
+    search_fields = ("user__username", "recipient_name", "phone_number", "city", "pincode")

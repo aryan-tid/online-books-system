@@ -59,6 +59,8 @@ def _annotate_books_map(book_ids: list[int]) -> dict[int, Book]:
 
 def get_my_library_context(user: User, active_tab: str = "overview") -> dict[str, Any]:
     """Return optimized reading dashboard metrics, shelf lists, and wishlist items."""
+    from apps.catalogue.selectors import get_personalized_recommendations
+
     normalized_tab = active_tab if active_tab in VALID_LIBRARY_TABS else "overview"
 
     reading_entries = list(
@@ -100,6 +102,7 @@ def get_my_library_context(user: User, active_tab: str = "overview") -> dict[str
         else 0
     )
     books_remaining = max(0, annual_reading_goal - completed_this_year)
+    recommended_books = get_personalized_recommendations(user, limit=4)
 
     return {
         "active_tab": normalized_tab,
@@ -112,6 +115,7 @@ def get_my_library_context(user: User, active_tab: str = "overview") -> dict[str
         "want_to_read": want_to_read,
         "completed_books": completed_books,
         "wishlist_items": wishlist_entries,
+        "recommended_books": recommended_books,
         "wishlisted_ids": {w.book_id for w in wishlist_entries},
         "reading_statuses": {e.book_id: e.status for e in reading_entries},
         "reading_status_choices": ReadingList.Status.choices,

@@ -103,6 +103,24 @@
     {% endif %}
 </section>
 
+{% if user.is_authenticated and recommended_books %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>Recommended for You</h2>
+            <p class="section-subtitle">Explainable suggestions tailored from your favorite genres, ratings, and shelves.</p>
+        </div>
+        <a href="{% url 'reading:my_library' %}" class="section-action-link">My Library &rarr;</a>
+    </div>
+
+    <div class="book-grid">
+        {% for book in recommended_books %}
+            {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
 <section class="section" data-reveal>
     <div class="section-header">
         <div>

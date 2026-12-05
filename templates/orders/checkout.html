@@ -1,0 +1,375 @@
+{% extends "base.html" %}
+{% load static core_tags %}
+
+{% block title %}Checkout — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/orders.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Checkout</h1>
+            <p class="section-subtitle">Choose your delivery address and complete payment securely.</p>
+        </div>
+        <a href="{% url 'orders:cart' %}" class="btn btn-secondary btn-sm">&larr; Back to Cart</a>
+    </div>
+
+    <div class="checkout-layout">
+        <div class="panel">
+            <form
+                id="checkout-form"
+                method="post"
+                action="{% url 'orders:checkout' %}"
+                class="form-grid"
+                data-payable-amount="{{ total_amount }}"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <input type="hidden" name="expected_total" value="{{ total_amount }}">
+
+                {% include "components/_form_errors.html" with form=form %}
+
+                <div class="form-field">
+                    <div class="checkout-section-head">
+                        <span class="form-label">Delivery Address</span>
+                        <a href="{% url 'accounts:profile' %}#address-book" class="checkout-manage-link">Manage Address Book</a>
+                    </div>
+
+                    <div class="checkout-address-grid" role="radiogroup" aria-label="Select delivery address">
+                        {% for addr in saved_addresses %}
+                            <label class="payment-option-card checkout-address-card" for="addr-choice-{{ addr.pk }}">
+                                <input
+                                    id="addr-choice-{{ addr.pk }}"
+                                    type="radio"
+                                    name="address_choice"
+                                    value="{{ addr.pk }}"
+                                    {% if form.address_choice.value|stringformat:"s" == addr.pk|stringformat:"s" %}checked{% endif %}
+                                >
+                                <span class="checkout-address-content">
+                                    <span class="checkout-address-top">
+                                        <span class="payment-option-title">{{ addr.label }}</span>
+                                        {% if addr.is_default %}
+                                            {% include "components/_status_badge.html" with label="Default" variant="success" %}
+                                        {% endif %}
+                                    </span>
+                                    <span class="payment-option-desc">
+                                        <strong>{{ addr.recipient_name }}</strong> &middot; {{ addr.phone_number }}
+                                    </span>
+                                    <span class="payment-option-desc">
+                                        {{ addr.address_line }}, {{ addr.city }}, {{ addr.state }} &ndash; {{ addr.pincode }}
+                                    </span>
+                                </span>
+                            </label>
+                        {% endfor %}
+
+                        {% if not saved_addresses and user.address %}
+                            <label class="payment-option-card checkout-address-card" for="addr-choice-profile">
+                                <input
+                                    id="addr-choice-profile"
+                                    type="radio"
+                                    name="address_choice"
+                                    value="profile"
+                                    {% if form.address_choice.value == "profile" %}checked{% endif %}
+                                >
+                                <span class="checkout-address-content">
+                                    <span class="payment-option-title">Profile Address</span>
+                                    <span class="payment-option-desc">{{ user.address }}</span>
+                                </span>
+                            </label>
+                        {% endif %}
+
+                        <label class="payment-option-card checkout-address-card" for="addr-choice-new">
+                            <input
+                                id="addr-choice-new"
+                                type="radio"
+                                name="address_choice"
+                                value="new"
+                                {% if form.address_choice.value == "new" %}checked{% endif %}
+                            >
+                            <span class="checkout-address-content">
+                                <span class="payment-option-title">+ Deliver to a New Address</span>
+                                <span class="payment-option-desc">Enter recipient details and optionally save to your address book.</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div
+                        id="checkout-new-address-panel"
+                        class="panel-subtle checkout-new-address-panel{% if form.address_choice.value != 'new' %} is-hidden{% endif %}"
+                    >
+                        <div class="checkout-form-row">
+                            <div class="form-field">
+                                <label for="{{ form.label.id_for_label }}" class="form-label">{{ form.label.label }}</label>
+                                {{ form.label }}
+                                {% if form.label.errors %}<div class="field-error">{{ form.label.errors }}</div>{% endif %}
+                            </div>
+                            <div class="form-field">
+                                <label for="{{ form.recipient_name.id_for_label }}" class="form-label">{{ form.recipient_name.label }}</label>
+                                {{ form.recipient_name }}
+                                {% if form.recipient_name.errors %}<div class="field-error">{{ form.recipient_name.errors }}</div>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="checkout-form-row">
+                            <div class="form-field">
+                                <label for="{{ form.phone_number.id_for_label }}" class="form-label">{{ form.phone_number.label }}</label>
+                                {{ form.phone_number }}
+                                {% if form.phone_number.errors %}<div class="field-error">{{ form.phone_number.errors }}</div>{% endif %}
+                            </div>
+                            <div class="form-field">
+                                <label for="{{ form.pincode.id_for_label }}" class="form-label">{{ form.pincode.label }}</label>
+                                {{ form.pincode }}
+                                {% if form.pincode.errors %}<div class="field-error">{{ form.pincode.errors }}</div>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="{{ form.address_line.id_for_label }}" class="form-label">{{ form.address_line.label }}</label>
+                            {{ form.address_line }}
+                            {% if form.address_line.errors %}<div class="field-error">{{ form.address_line.errors }}</div>{% endif %}
+                        </div>
+
+                        <div class="checkout-form-row">
+                            <div class="form-field">
+                                <label for="{{ form.city.id_for_label }}" class="form-label">{{ form.city.label }}</label>
+                                {{ form.city }}
+                                {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
+                            </div>
+                            <div class="form-field">
+                                <label for="{{ form.state.id_for_label }}" class="form-label">{{ form.state.label }}</label>
+                                {{ form.state }}
+                                {% if form.state.errors %}<div class="field-error">{{ form.state.errors }}</div>{% endif %}
+                            </div>
+                        </div>
+
+                        <label class="checkbox-field" for="{{ form.save_address.id_for_label }}">
+                            {{ form.save_address }}
+                            <span>{{ form.save_address.label }}</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <span class="form-label">{{ form.payment_method.label }}</span>
+                    <div class="payment-methods-grid" role="radiogroup" aria-label="Payment method">
+                        {% for choice in form.payment_method %}
+                            <label class="payment-option-card" for="{{ choice.id_for_label }}">
+                                {{ choice.tag }}
+                                <span>
+                                    <span class="payment-option-title">{{ choice.choice_label }}</span>
+                                    <span class="payment-option-desc">
+                                        {% if choice.data.value == "UPI" %}
+                                            Instant QR or UPI ID verification
+                                        {% elif choice.data.value == "CARD" %}
+                                            Credit or debit card gateway
+                                        {% else %}
+                                            Pay upon archival parcel arrival
+                                        {% endif %}
+                                    </span>
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    {% if form.payment_method.errors %}
+                        <div class="field-error">{{ form.payment_method.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <button id="checkout-submit-btn" type="submit" class="btn btn-primary summary-cta-full">
+                    {% if form.payment_method.value == "COD" %}
+                        Place Order &mdash; &#8377;{{ total_amount }}
+                    {% else %}
+                        Proceed to Pay &mdash; &#8377;{{ total_amount }}
+                    {% endif %}
+                </button>
+            </form>
+        </div>
+
+        <aside class="cart-summary-card" aria-label="Itemized order summary">
+            <h2>Order Summary</h2>
+            <ul class="checkout-item-list">
+                {% for item in items %}
+                    <li class="checkout-item-row">
+                        <span class="checkout-item-name">
+                            {{ item.book.title }} &times; {{ item.quantity }}
+                        </span>
+                        <span class="checkout-item-amount">&#8377;{{ item.sub_total }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            <div class="summary-rows">
+                <div class="summary-row">
+                    <span>Items</span>
+                    <span>{{ cart_count }} item{{ cart_count|pluralize }}</span>
+                </div>
+                <div class="summary-row">
+                    <span>Delivery</span>
+                    <span>Free</span>
+                </div>
+                <div class="summary-row summary-row--total">
+                    <span>Total Payable</span>
+                    <span>&#8377;{{ total_amount }}</span>
+                </div>
+            </div>
+        </aside>
+    </div>
+</section>
+
+<dialog id="payment-gateway-modal" class="payment-modal" aria-labelledby="payment-modal-title">
+    <div class="payment-modal-shell">
+        <header class="payment-modal-header">
+            <div>
+                <span class="invoice-eyebrow">Simulated Secure Gateway</span>
+                <h2 id="payment-modal-title" class="payment-modal-title">Archival Books Checkout</h2>
+                <div class="payment-modal-pill">
+                    <span>{{ cart_count }} item{{ cart_count|pluralize }}</span>
+                    <span>&middot;</span>
+                    <strong>&#8377;{{ total_amount }}</strong>
+                </div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="close-payment-modal" aria-label="Close payment gateway">
+                &times;
+            </button>
+        </header>
+
+        <div class="payment-modal-tabs" role="tablist" aria-label="Payment gateway mode">
+            <button type="button" class="payment-modal-tab is-active" data-action="switch-gateway-tab" data-mode="UPI" role="tab" aria-selected="true">
+                UPI / QR
+            </button>
+            <button type="button" class="payment-modal-tab" data-action="switch-gateway-tab" data-mode="CARD" role="tab" aria-selected="false">
+                Credit / Debit Card
+            </button>
+        </div>
+
+        <div id="gateway-panel-upi" class="payment-modal-panel is-active">
+            <div class="gateway-qr-row">
+                <div class="gateway-qr-box" aria-hidden="true">
+                    <svg viewBox="0 0 64 64" class="gateway-qr-svg" fill="currentColor">
+                        <rect x="4" y="4" width="20" height="20" rx="2"/>
+                        <rect x="8" y="8" width="12" height="12" class="qr-cutout"/>
+                        <rect x="11" y="11" width="6" height="6"/>
+                        <rect x="40" y="4" width="20" height="20" rx="2"/>
+                        <rect x="44" y="8" width="12" height="12" class="qr-cutout"/>
+                        <rect x="47" y="11" width="6" height="6"/>
+                        <rect x="4" y="40" width="20" height="20" rx="2"/>
+                        <rect x="8" y="44" width="12" height="12" class="qr-cutout"/>
+                        <rect x="11" y="47" width="6" height="6"/>
+                        <rect x="28" y="8" width="6" height="6"/>
+                        <rect x="28" y="20" width="6" height="6"/>
+                        <rect x="28" y="28" width="8" height="8"/>
+                        <rect x="40" y="28" width="6" height="6"/>
+                        <rect x="52" y="28" width="8" height="8"/>
+                        <rect x="28" y="42" width="6" height="6"/>
+                        <rect x="40" y="40" width="10" height="6"/>
+                        <rect x="48" y="50" width="12" height="10"/>
+                        <rect x="34" y="52" width="8" height="8"/>
+                    </svg>
+                </div>
+                <div class="gateway-qr-copy">
+                    <strong>Scan QR with any UPI App</strong>
+                    <span class="form-help">Or choose a quick app &amp; enter your UPI ID below.</span>
+                    <div class="gateway-upi-apps">
+                        <button type="button" class="gateway-upi-pill" data-action="select-upi-app" data-upi-suffix="@okicici">GPay</button>
+                        <button type="button" class="gateway-upi-pill" data-action="select-upi-app" data-upi-suffix="@ybl">PhonePe</button>
+                        <button type="button" class="gateway-upi-pill" data-action="select-upi-app" data-upi-suffix="@paytm">Paytm</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <label for="gateway-upi-id" class="form-label">UPI ID</label>
+                <input
+                    id="gateway-upi-id"
+                    type="text"
+                    class="form-control"
+                    value="reader@okicici"
+                    placeholder="username@bank"
+                    pattern="[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}"
+                    maxlength="64"
+                    required
+                >
+            </div>
+
+            <button type="button" class="btn btn-primary summary-cta-full" data-action="authorize-gateway-payment" data-mode="UPI">
+                Verify &amp; Pay &#8377;{{ total_amount }}
+            </button>
+        </div>
+
+        <div id="gateway-panel-card" class="payment-modal-panel">
+            <div class="form-field">
+                <label for="gateway-card-number" class="form-label">Card Number</label>
+                <input
+                    id="gateway-card-number"
+                    type="text"
+                    class="form-control"
+                    value="4111 2222 3333 1111"
+                    placeholder="4111 2222 3333 1111"
+                    inputmode="numeric"
+                    minlength="16"
+                    maxlength="19"
+                    required
+                >
+            </div>
+            <div class="checkout-form-row">
+                <div class="form-field">
+                    <label for="gateway-card-expiry" class="form-label">Expiry (MM/YY)</label>
+                    <input
+                        id="gateway-card-expiry"
+                        type="text"
+                        class="form-control"
+                        value="12/28"
+                        placeholder="12/28"
+                        inputmode="numeric"
+                        pattern="(0[1-9]|1[0-2])\/\d{2}"
+                        minlength="5"
+                        maxlength="5"
+                        required
+                    >
+                </div>
+                <div class="form-field">
+                    <label for="gateway-card-cvv" class="form-label">CVV</label>
+                    <input
+                        id="gateway-card-cvv"
+                        type="password"
+                        class="form-control"
+                        value="123"
+                        placeholder="123"
+                        inputmode="numeric"
+                        pattern="\d{3}"
+                        minlength="3"
+                        maxlength="3"
+                        required
+                    >
+                </div>
+            </div>
+            <div class="form-field">
+                <label for="gateway-card-name" class="form-label">Cardholder Name</label>
+                <input
+                    id="gateway-card-name"
+                    type="text"
+                    class="form-control"
+                    value="{{ user.display_name }}"
+                    placeholder="Name on card"
+                    minlength="2"
+                    maxlength="60"
+                    required
+                >
+            </div>
+
+            <button type="button" class="btn btn-primary summary-cta-full" data-action="authorize-gateway-payment" data-mode="CARD">
+                Pay &#8377;{{ total_amount }} Securely
+            </button>
+        </div>
+
+        <div id="gateway-processing-state" class="gateway-processing is-hidden" role="status" aria-live="polite">
+            <span class="gateway-spinner" aria-hidden="true"></span>
+            <strong>Authorizing payment with bank...</strong>
+            <span class="form-help">Please do not refresh or close this window.</span>
+        </div>
+    </div>
+</dialog>
+{% endblock %}

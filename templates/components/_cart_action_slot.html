@@ -1,0 +1,77 @@
+{% load order_extras %}
+{% if book.id %}
+    {% with cart_entry=cart_items_by_book|get_item:book.id %}
+        <div
+            class="cart-action-slot{% if compact %} cart-action-slot--compact{% endif %}"
+            data-book-id="{{ book.id }}"
+            data-book-stock="{{ book.stock }}"
+            data-book-title="{{ book.title }}"
+            data-book-slug="{{ book.slug }}"
+            data-in-stock="{% if book.is_in_stock %}true{% else %}false{% endif %}"
+            data-compact="{% if compact %}true{% else %}false{% endif %}"
+            data-cart-add-url="{% url 'orders:add_to_cart' book.id %}"
+            data-item-id="{{ cart_entry.item_id|default:'' }}"
+            data-update-url="{% if cart_entry %}{% url 'orders:update_cart_item' cart_entry.item_id %}{% endif %}"
+            data-remove-url="{% if cart_entry %}{% url 'orders:remove_cart_item' cart_entry.item_id %}{% endif %}"
+            data-update-url-template="{% url 'orders:update_cart_item' 0 %}"
+            data-remove-url-template="{% url 'orders:remove_cart_item' 0 %}"
+        >
+            {% if cart_entry %}
+                <div
+                    class="cart-inline-stepper{% if compact %} cart-inline-stepper--compact{% endif %}"
+                    role="group"
+                    aria-label="Cart quantity for {{ book.title }}"
+                >
+                    <button
+                        type="button"
+                        class="cart-inline-btn"
+                        data-action="inline-qty-dec"
+                        aria-label="Decrease or remove {{ book.title }} from cart"
+                    >
+                        {% if cart_entry.quantity <= 1 %}
+                            <svg class="cart-inline-trash" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 5.5h13m-9.5 0V4a1 1 0 011-1h4a1 1 0 011 1v1.5m-7 0l.75 10a1 1 0 001 .93h5.5a1 1 0 001-.93l.75-10" />
+                            </svg>
+                        {% else %}
+                            <span class="cart-inline-minus" aria-hidden="true">&minus;</span>
+                        {% endif %}
+                    </button>
+                    <span class="cart-inline-qty" aria-live="polite">{{ cart_entry.quantity }}</span>
+                    <button
+                        type="button"
+                        class="cart-inline-btn"
+                        data-action="inline-qty-inc"
+                        aria-label="Increase quantity of {{ book.title }}"
+                        {% if cart_entry.quantity >= book.stock %}disabled{% endif %}
+                    >
+                        +
+                    </button>
+                </div>
+            {% else %}
+                <button
+                    type="button"
+                    class="btn btn-primary{% if compact %} btn-sm{% endif %} cart-add-btn"
+                    data-action="add-to-cart"
+                    data-book-id="{{ book.id }}"
+                    data-cart-add-url="{% url 'orders:add_to_cart' book.id %}"
+                    data-book-slug="{{ book.slug }}"
+                    data-book-title="{{ book.title }}"
+                    {% if not book.is_in_stock %}disabled{% endif %}
+                >
+                    {% if book.is_in_stock %}Add to Cart{% elif compact %}Unavailable{% else %}Out of Stock{% endif %}
+                </button>
+            {% endif %}
+        </div>
+    {% endwith %}
+{% else %}
+    <button
+        type="button"
+        class="btn btn-primary{% if compact %} btn-sm{% endif %}"
+        data-action="add-to-cart"
+        data-book-slug="{{ book.slug }}"
+        data-book-title="{{ book.title }}"
+        {% if not book.is_in_stock %}disabled{% endif %}
+    >
+        {% if book.is_in_stock %}Add to Cart{% else %}Unavailable{% endif %}
+    </button>
+{% endif %}

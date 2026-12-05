@@ -1,8 +1,11 @@
 """Database models for catalogue genres, authors, books, and reviews (DFD D2, D3, D4, D11)."""
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+
+from apps.core.validators import validate_review_comment
 
 
 class Genre(models.Model):
@@ -102,8 +105,10 @@ class Review(models.Model):
         on_delete=models.CASCADE,
         related_name="reviews",
     )
-    rating = models.PositiveSmallIntegerField()
-    comment = models.TextField(blank=True)
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    comment = models.TextField(blank=True, validators=[validate_review_comment])
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

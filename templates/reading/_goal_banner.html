@@ -1,0 +1,58 @@
+{% load core_tags %}
+<section id="goal-banner-section" class="section">
+    <div class="goal-banner">
+        <div class="goal-banner-main">
+            <span class="goal-eyebrow">My Library &amp; Reading Goal</span>
+            <h1 id="goal-banner-headline" class="goal-headline" data-year="{{ current_year }}">
+                {{ completed_this_year }} of {{ annual_reading_goal }} books completed in {{ current_year }}
+            </h1>
+
+            <div class="goal-progress-wrap">
+                <div
+                    class="goal-progress-track"
+                    role="progressbar"
+                    aria-label="Annual reading goal progress"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="{{ progress_pct }}"
+                >
+                    <div class="goal-progress-fill" data-progress="{{ progress_pct }}"></div>
+                </div>
+                <div class="goal-progress-meta">
+                    <span id="goal-progress-pct">{{ progress_pct }}% of annual goal</span>
+                    <span id="goal-books-remaining">
+                        {% if books_remaining == 0 %}
+                            Annual reading goal reached!
+                        {% else %}
+                            {{ books_remaining }} book{{ books_remaining|pluralize }} remaining
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <aside class="goal-update-card" aria-label="Update annual reading goal">
+            <form
+                method="post"
+                action="{% url 'reading:update_goal' %}"
+                class="goal-update-form"
+                data-ajax-form
+                data-swap-target="#goal-banner-section"
+                novalidate
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                {% include "components/_form_errors.html" with form=goal_form %}
+                <label for="annual-goal-input" class="form-label">Update {{ current_year }} Goal</label>
+                <div class="goal-input-row">
+                    {{ goal_form.annual_reading_goal }}
+                    <button type="submit" class="btn btn-primary goal-save-btn">Save Goal</button>
+                </div>
+                {% if goal_form.annual_reading_goal.errors %}
+                    <div class="field-error">{{ goal_form.annual_reading_goal.errors }}</div>
+                {% endif %}
+                <span class="form-help">Target between 1 and 365 books per year.</span>
+            </form>
+        </aside>
+    </div>
+</section>

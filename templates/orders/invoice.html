@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Invoice #{{ order.pk }} — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/orders.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="invoice-toolbar">
+        <a href="{% url 'orders:order_detail' order.pk %}" class="btn btn-secondary btn-sm">&larr; Back to Order #{{ order.pk }}</a>
+        <button type="button" class="btn btn-primary btn-sm" data-action="print-invoice">Print / Save PDF</button>
+    </div>
+
+    <article class="invoice-sheet" aria-label="Order receipt">
+        <header class="invoice-header">
+            <div>
+                <span class="invoice-eyebrow">Official Archival Receipt</span>
+                <h1>Archival Books</h1>
+                <p class="section-subtitle">Online Books System &middot; Curated Editions</p>
+            </div>
+            <div>
+                <strong>Invoice #OBS-{{ order.pk|stringformat:"05d" }}</strong>
+                <div class="form-help">Order Date: {{ order.order_date|date:"F j, Y" }}</div>
+                <div class="form-help">Status: {{ order.get_status_display }}</div>
+            </div>
+        </header>
+
+        <div class="invoice-meta-grid">
+            <div>
+                <h3>Billed &amp; Shipped To</h3>
+                <p>
+                    <strong>{{ order.user.display_name }}</strong><br>
+                    {{ order.user.email }}<br>
+                    {{ order.shipping_address|linebreaksbr }}
+                </p>
+            </div>
+            <div>
+                <h3>Payment Details</h3>
+                <p>
+                    Method: {{ order.get_payment_method_display }}<br>
+                    {% if order.payment %}
+                        Status: {{ order.payment.get_status_display }}<br>
+                        {% if order.payment.transaction_id %}
+                            Reference: <span class="mono-code">{{ order.payment.transaction_id }}</span>
+                        {% else %}
+                            Reference: Pay on Delivery
+                        {% endif %}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="invoice-table-wrap">
+            <table class="invoice-table">
+                <thead>
+                    <tr>
+                        <th>Book Title</th>
+                        <th>ISBN-13</th>
+                        <th class="num-col">Unit Price</th>
+                        <th class="num-col">Qty</th>
+                        <th class="num-col">Line Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in order.items.all %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.book.title }}</strong><br>
+                                <span class="form-help">{{ item.book.author.name }}</span>
+                            </td>
+                            <td class="mono-code">{{ item.book.isbn }}</td>
+                            <td class="num-col">&#8377;{{ item.unit_price }}</td>
+                            <td class="num-col">{{ item.quantity }}</td>
+                            <td class="num-col">&#8377;{{ item.sub_total }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="invoice-total-block">
+            <div class="invoice-total-inner">
+                <span>Grand Total</span>
+                <span>&#8377;{{ order.total_amount }}</span>
+            </div>
+        </div>
+    </article>
+</section>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Shopping Cart — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/orders.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Shopping Cart</h1>
+            <p class="section-subtitle">Review your selected editions before placing your order.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}" class="btn btn-secondary btn-sm">Continue Browsing</a>
+    </div>
+
+    {% if items %}
+        <div class="cart-layout">
+            <div class="cart-items-list">
+                {% for item in items %}
+                    <article
+                        class="cart-item-card"
+                        data-item-id="{{ item.pk }}"
+                        data-update-url="{% url 'orders:update_cart_item' item.pk %}"
+                        data-remove-url="{% url 'orders:remove_cart_item' item.pk %}"
+                        data-reveal
+                        data-reveal-delay="{{ forloop.counter }}"
+                    >
+                        <div class="cart-item-cover">
+                            {% include "components/_book_cover.html" with book=item.book link_book=True %}
+                        </div>
+
+                        <div class="cart-item-body">
+                            <div class="cart-item-top">
+                                <div>
+                                    <h2 class="cart-item-title">
+                                        <a href="{% url 'catalogue:book_detail' item.book.slug %}" class="book-title-link">{{ item.book.title }}</a>
+                                    </h2>
+                                    <p class="cart-item-author">
+                                        by <a href="{% url 'catalogue:author_detail' item.book.author.pk %}" class="book-author-link">{{ item.book.author.name }}</a>
+                                    </p>
+                                    <span class="cart-item-unit-price">&#8377;{{ item.book.price }} per copy</span>
+                                </div>
+
+                                {% if item.quantity > item.book.stock %}
+                                    {% include "components/_status_badge.html" with label="Exceeds Stock" variant="danger" %}
+                                {% elif item.book.is_low_stock %}
+                                    {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
+                                {% else %}
+                                    {% include "components/_status_badge.html" with label="In Stock" variant="success" %}
+                                {% endif %}
+                            </div>
+
+                            <div class="cart-item-controls">
+                                <div class="cart-qty-stepper" role="group" aria-label="Quantity for {{ item.book.title }}">
+                                    <button
+                                        type="button"
+                                        class="cart-qty-btn"
+                                        data-action="cart-qty-dec"
+                                        aria-label="Decrease quantity of {{ item.book.title }}"
+                                    >
+                                        &minus;
+                                    </button>
+                                    <span class="cart-qty-value" aria-live="polite">{{ item.quantity }}</span>
+                                    <button
+                                        type="button"
+                                        class="cart-qty-btn"
+                                        data-action="cart-qty-inc"
+                                        aria-label="Increase quantity of {{ item.book.title }}"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+
+                                <div class="cart-item-price-actions">
+                                    <span class="cart-item-subtotal">&#8377;{{ item.sub_total }}</span>
+                                    <button
+                                        type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        data-action="cart-remove-item"
+                                        data-confirm="Remove &quot;{{ item.book.title }}&quot; from your shopping cart?"
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            <aside class="cart-summary-card" aria-label="Order summary">
+                <h2>Order Summary</h2>
+                <div class="summary-rows">
+                    <div class="summary-row">
+                        <span>Items</span>
+                        <span id="cart-summary-count">{{ cart_count }} item{{ cart_count|pluralize }}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Subtotal</span>
+                        <span id="cart-summary-subtotal">&#8377;{{ total_amount }}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Archival Delivery</span>
+                        <span>Free</span>
+                    </div>
+                    <div class="summary-row summary-row--total">
+                        <span>Total</span>
+                        <span id="cart-summary-total">&#8377;{{ total_amount }}</span>
+                    </div>
+                </div>
+
+                {% if has_stock_issue %}
+                    {% include "components/_status_badge.html" with label="Adjust quantities to match available stock" variant="danger" %}
+                {% endif %}
+
+                <a
+                    href="{% url 'orders:checkout' %}"
+                    class="btn btn-primary summary-cta-full"
+                    {% if has_stock_issue %}aria-disabled="true"{% endif %}
+                >
+                    Proceed to Checkout &rarr;
+                </a>
+            </aside>
+        </div>
+    {% else %}
+        {% url 'catalogue:book_list' as browse_url %}
+        {% include "components/_empty_state.html" with title="Your shopping cart is empty" description="Explore our curated bookshop shelves to add editions to your cart." action_label="Browse Catalogue" action_url=browse_url %}
+    {% endif %}
+</section>
+{% endblock %}

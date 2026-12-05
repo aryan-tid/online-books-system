@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalogue.models import Book
+from apps.core.validators import validate_reading_goal
 
 from .models import ReadingList, Wishlist
 
@@ -95,14 +96,7 @@ def set_reading_status(user: User, book_id: int, status: str | None) -> dict[str
 @transaction.atomic
 def update_reading_goal(user: User, new_goal: int | str) -> int:
     """Validate (1..365) and persist the user's annual reading goal."""
-    try:
-        parsed_goal = int(new_goal)
-    except (TypeError, ValueError) as exc:
-        raise ValidationError("Annual reading goal must be a whole number.") from exc
-
-    if parsed_goal < 1 or parsed_goal > 365:
-        raise ValidationError("Annual reading goal must be between 1 and 365 books.")
-
+    parsed_goal = validate_reading_goal(new_goal)
     user.annual_reading_goal = parsed_goal
     user.save(update_fields=["annual_reading_goal"])
     return parsed_goal

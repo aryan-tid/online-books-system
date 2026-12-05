@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load static core_tags %}
+
+{% block title %}Order #{{ order.pk }} — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/orders.css' %}">
+{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'orders:order_list' %}">Orders</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Order #{{ order.pk }}</span>
+</nav>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Order #{{ order.pk }}</h1>
+            <p class="section-subtitle">Placed on {{ order.order_date|date:"F j, Y, g:i a" }}</p>
+        </div>
+
+        <div class="btn-group">
+            {% if order.status == "DELIVERED" %}
+                {% include "components/_status_badge.html" with label=order.get_status_display variant="success" %}
+            {% elif order.status == "CANCELLED" %}
+                {% include "components/_status_badge.html" with label=order.get_status_display variant="danger" %}
+            {% elif order.status == "PROCESSING" or order.status == "SHIPPED" %}
+                {% include "components/_status_badge.html" with label=order.get_status_display variant="warning" %}
+            {% else %}
+                {% include "components/_status_badge.html" with label=order.get_status_display variant="neutral" %}
+            {% endif %}
+            <a href="{% url 'orders:order_invoice' order.pk %}" class="btn btn-secondary btn-sm">Printable Receipt</a>
+        </div>
+    </div>
+
+    <div class="section">
+        <ol class="order-timeline" aria-label="Order progress timeline">
+            {% for step in timeline_steps %}
+                <li class="order-timeline-step is-{{ step.state }}">
+                    <span class="order-timeline-label">{{ step.label }}</span>
+                    <span class="form-help">
+                        {% if step.state == "completed" %}Completed{% elif step.state == "current" %}Current Stage{% elif step.state == "cancelled" %}Order Cancelled{% else %}Pending{% endif %}
+                    </span>
+                </li>
+            {% endfor %}
+        </ol>
+    </div>
+
+    <div class="order-detail-layout">
+        <div class="panel">
+            <h2>Ordered Editions</h2>
+            <div class="order-line-items">
+                {% for item in order.items.all %}
+                    <div class="order-line-item">
+                        <div>
+                            <strong>
+                                <a href="{% url 'catalogue:book_detail' item.book.slug %}" class="book-title-link">{{ item.book.title }}</a>
+                            </strong>
+                            <div class="form-help">
+                                by {{ item.book.author.name }} &middot; &#8377;{{ item.unit_price }} &times; {{ item.quantity }}
+                            </div>
+                        </div>
+                        <span class="order-total-amount">&#8377;{{ item.sub_total }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <aside class="cart-summary-card" aria-label="Delivery and payment details">
+            <h2>Delivery &amp; Payment</h2>
+            <dl class="order-info-list">
+                <div>
+                    <dt>Delivery Address</dt>
+                    <dd>{{ order.shipping_address }}</dd>
+                </div>
+                <div>
+                    <dt>Payment Method</dt>
+                    <dd>{{ order.get_payment_method_display }}</dd>
+                </div>
+                {% if order.payment %}
+                    <div>
+                        <dt>Payment Status</dt>
+                        <dd>
+                            {{ order.payment.get_status_display }}
+                            {% if order.status == "CANCELLED" and order.payment.status == "FAILED" %}
+                                &mdash; Refunded / Cancelled
+                            {% endif %}
+                        </dd>
+                    </div>
+                    {% if order.payment.transaction_id %}
+                        <div>
+                            <dt>Transaction Reference</dt>
+                            <dd class="mono-code">{{ order.payment.transaction_id }}</dd>
+                        </div>
+                    {% endif %}
+                {% endif %}
+            </dl>
+
+            <div class="summary-row summary-row--total">
+                <span>Order Total</span>
+                <span>&#8377;{{ order.total_amount }}</span>
+            </div>
+
+            {% if order.status == "PLACED" %}
+                <form method="post" action="{% url 'orders:cancel_order' order.pk %}" data-confirm="Cancel this order and restore books to inventory?">
+                    {% csrf_token %}
+                    {% idempotency_token %}
+                    <button type="submit" class="btn btn-danger-outline summary-cta-full">
+                        Cancel Order
+                    </button>
+                </form>
+            {% endif %}
+        </aside>
+    </div>
+</section>
+{% endblock %}

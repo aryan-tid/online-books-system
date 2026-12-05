@@ -141,6 +141,12 @@
                 </form>
             </div>
 
+            {% if price_swapped_notice %}
+                <div class="alert alert--info" role="status">
+                    <span>{{ price_swapped_notice }}</span>
+                </div>
+            {% endif %}
+
             {% if active_filters %}
                 <div class="active-filters" aria-label="Active filters">
                     {% for item in active_filters %}
