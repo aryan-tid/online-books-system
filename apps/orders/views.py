@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import Book
-from apps.core.http import is_ajax_request
+from apps.core.http import get_validation_error_message, is_ajax_request
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
 
 from .forms import CheckoutForm
@@ -72,7 +72,7 @@ def add_to_cart_view(request: HttpRequest, book_id: int) -> JsonResponse:
     except Book.DoesNotExist:
         return JsonResponse({"error": "Book not found."}, status=404)
     except ValidationError as exc:
-        return JsonResponse({"error": exc.message}, status=400)
+        return JsonResponse({"error": get_validation_error_message(exc)}, status=400)
 
 
 @require_POST
@@ -86,7 +86,7 @@ def update_cart_item_view(request: HttpRequest, item_id: int) -> JsonResponse:
     except CartItem.DoesNotExist:
         return JsonResponse({"error": "Cart item not found."}, status=404)
     except ValidationError as exc:
-        return JsonResponse({"error": exc.message}, status=400)
+        return JsonResponse({"error": get_validation_error_message(exc)}, status=400)
 
 
 @require_POST
@@ -125,15 +125,16 @@ def _handle_checkout_post(request: HttpRequest, checkout_ctx: dict[str, Any], fo
     ajax = is_ajax_request(request)
     if form.is_valid():
         try:
-            consume_submission_token(request)
             order = checkout_with_address(request.user, form.cleaned_data)
+            consume_submission_token(request)
             messages.success(request, f"Order #{order.pk} placed successfully.")
             detail_url = reverse("orders:order_detail", kwargs={"order_id": order.pk})
             return JsonResponse({"redirect_url": detail_url, "order_id": order.pk}) if ajax else redirect(detail_url)
         except ValidationError as exc:
+            err_msg = get_validation_error_message(exc)
             if ajax:
-                return JsonResponse({"error": exc.message, "refresh": True}, status=422)
-            messages.error(request, exc.message)
+                return JsonResponse({"error": err_msg, "refresh": True}, status=422)
+            messages.error(request, err_msg)
     elif ajax:
         first_err = next((errs[0] for errs in form.errors.values() if errs), "Please check your delivery details.")
         return JsonResponse({"error": first_err, "field_errors": form.errors}, status=422)
@@ -191,7 +192,7 @@ def cancel_order_view(request: HttpRequest, order_id: int) -> HttpResponse:
     except Order.DoesNotExist as exc:
         raise Http404("Order not found.") from exc
     except ValidationError as exc:
-        messages.error(request, exc.message)
+        messages.error(request, get_validation_error_message(exc))
     return redirect("orders:order_detail", order_id=order_id)
 
 

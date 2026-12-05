@@ -4,8 +4,19 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
+
+
+def get_validation_error_message(
+    exc: ValidationError,
+    default: str = "Please check the submitted details.",
+) -> str:
+    """Safely extract the first message from any Django ValidationError."""
+    if getattr(exc, "messages", None):
+        return str(exc.messages[0])
+    return str(getattr(exc, "message", "") or default)
 
 
 def is_ajax_request(request: HttpRequest) -> bool:

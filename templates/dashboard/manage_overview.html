@@ -121,7 +121,7 @@
                                     <div class="form-help">{{ book.author.name }}</div>
                                 </td>
                                 <td data-label="Rating">
-                                    {% include "components/_star_rating.html" with avg_rating=book.avg_rating review_count=book.review_count %}
+                                    {% include "components/_star_rating.html" with rating=book.avg_rating review_count=book.review_count %}
                                 </td>
                                 <td data-label="Stock" class="num-col">{{ book.stock }}</td>
                             </tr>

@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.http import Http404
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.catalogue.models import Author, Book, Genre, Review
@@ -23,7 +23,7 @@ from apps.catalogue.selectors import (
 from apps.catalogue.services import submit_book_review
 from apps.orders.models import Order
 from apps.orders.services import add_to_cart, cancel_order, place_order
-from apps.reading.models import ReadingList, Wishlist
+from apps.reading.models import ReadingList
 
 User = get_user_model()
 
@@ -211,10 +211,37 @@ class CatalogueViewsTests(TestCase):
         self.assertTemplateUsed(response, "catalogue/author_detail.html")
         self.assertContains(response, "Malgudi Days")
 
-    def test_styleguide_route_remains_accessible(self) -> None:
-        response = self.client.get(reverse("dashboard:styleguide"))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "dashboard/styleguide.html")
+    def test_styleguide_route_restricted_in_production_and_accessible_in_debug(self) -> None:
+        styleguide_url = reverse("dashboard:styleguide")
+        with override_settings(DEBUG=True):
+            debug_res = self.client.get(styleguide_url)
+            self.assertEqual(debug_res.status_code, 200)
+            self.assertTemplateUsed(debug_res, "dashboard/styleguide.html")
+
+        with override_settings(DEBUG=False):
+            anon_res = self.client.get(styleguide_url)
+            self.assertEqual(anon_res.status_code, 302)
+            self.assertIn(reverse("accounts:login"), anon_res["Location"])
+
+            self.client.login(username="reader", password="Reader@12345")
+            customer_res = self.client.get(styleguide_url)
+            self.assertEqual(customer_res.status_code, 403)
+
+            self.client.login(username="admin", password="Admin@12345")
+            admin_res = self.client.get(styleguide_url)
+            self.assertEqual(admin_res.status_code, 200)
+
+    def test_svg_cover_strips_xml_control_characters(self) -> None:
+        import base64
+        from apps.catalogue.covers import build_book_cover_data_uri
+
+        uri = build_book_cover_data_uri("Bad\x00Title\x0b&<Test>", "Author\x1fName", "programming", "Programming", "9780132350884")
+        self.assertTrue(uri.startswith("data:image/svg+xml;base64,"))
+        svg_xml = base64.b64decode(uri.split(",", 1)[1]).decode("utf-8")
+        self.assertNotIn("\x00", svg_xml)
+        self.assertNotIn("\x0b", svg_xml)
+        self.assertNotIn("\x1f", svg_xml)
+        self.assertIn("&amp;&lt;Test&gt;", svg_xml)
 
 
 class VerifiedReviewsAndRecommendationsTests(TestCase):

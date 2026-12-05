@@ -42,6 +42,8 @@ def _parse_quantity(quantity: Any, *, allow_zero_or_negative: bool = False) -> i
 
     if not allow_zero_or_negative and parsed < 1:
         raise ValidationError("Quantity must be at least 1.")
+    if parsed > 100000:
+        raise ValidationError("Quantity cannot exceed 100,000.")
     return parsed
 
 
@@ -61,13 +63,25 @@ def _compute_cart_summary(cart: Cart) -> tuple[int, Decimal]:
     return cart_count, total_amount
 
 
+def _get_or_create_locked_cart(user: User) -> Cart:
+    """Lock the user's Cart row, creating it safely under User lock if absent."""
+    cart = Cart.objects.select_for_update().filter(user=user).first()
+    if cart is not None:
+        return cart
+    User.objects.select_for_update().get(pk=user.pk)
+    cart = Cart.objects.select_for_update().filter(user=user).first()
+    if cart is not None:
+        return cart
+    return Cart.objects.create(user=user)
+
+
 @transaction.atomic
 def add_to_cart(user: User, book_id: int, quantity: int = 1) -> dict[str, Any]:
-    """Add copies of a book to the user's cart with atomic stock validation."""
+    """Add copies of a book to the user's cart with canonical Cart -> CartItem -> Book locking."""
     parsed_qty = _parse_quantity(quantity, allow_zero_or_negative=False)
+    cart = _get_or_create_locked_cart(user)
+    existing = CartItem.objects.select_for_update().filter(cart=cart, book_id=book_id).first()
     book = Book.objects.select_for_update().get(pk=book_id)
-    cart, _ = Cart.objects.get_or_create(user=user)
-    existing = CartItem.objects.select_for_update().filter(cart=cart, book=book).first()
 
     new_qty = (existing.quantity if existing is not None else 0) + parsed_qty
     if book.stock < new_qty:
@@ -93,13 +107,12 @@ def add_to_cart(user: User, book_id: int, quantity: int = 1) -> dict[str, Any]:
 
 @transaction.atomic
 def update_cart_item(user: User, item_id: int, quantity: int) -> dict[str, Any]:
-    """Update a cart item's quantity (or delete when <= 0) with stock validation."""
+    """Update a cart item's quantity (or delete when <= 0) with canonical lock order."""
     parsed_qty = _parse_quantity(quantity, allow_zero_or_negative=True)
-    item = CartItem.objects.select_related("cart", "book").select_for_update().get(
-        pk=item_id,
-        cart__user=user,
-    )
-    cart = item.cart
+    cart = Cart.objects.select_for_update().filter(user=user).first()
+    if cart is None:
+        raise CartItem.DoesNotExist("Cart item not found.")
+    item = CartItem.objects.select_for_update().get(pk=item_id, cart=cart)
 
     if parsed_qty <= 0:
         item.delete()
@@ -119,7 +132,7 @@ def update_cart_item(user: User, item_id: int, quantity: int) -> dict[str, Any]:
 
     item.quantity = parsed_qty
     item.save(update_fields=["quantity"])
-    sub_total = item.sub_total
+    sub_total = book.price * parsed_qty
     cart_count, total_amount = _compute_cart_summary(cart)
     return {
         "cart_count": cart_count,
@@ -133,9 +146,11 @@ def update_cart_item(user: User, item_id: int, quantity: int) -> dict[str, Any]:
 
 @transaction.atomic
 def remove_cart_item(user: User, item_id: int) -> dict[str, Any]:
-    """Remove an item from the user's cart and return updated totals."""
-    item = CartItem.objects.select_related("cart").get(pk=item_id, cart__user=user)
-    cart = item.cart
+    """Remove an item from the user's cart with canonical Cart -> CartItem lock order."""
+    cart = Cart.objects.select_for_update().filter(user=user).first()
+    if cart is None:
+        raise CartItem.DoesNotExist("Cart item not found.")
+    item = CartItem.objects.select_for_update().get(pk=item_id, cart=cart)
     item.delete()
     cart_count, total_amount = _compute_cart_summary(cart)
     return {
@@ -162,11 +177,13 @@ def place_order(
     if normalized_method not in Order.PaymentMethod.values:
         raise ValidationError("Please select a valid payment method.")
 
-    cart = Cart.objects.filter(user=user).first()
+    cart = Cart.objects.select_for_update().filter(user=user).first()
     if cart is None:
         raise EmptyCartError("Your shopping cart is empty.")
 
-    cart_items = list(cart.items.select_related("book").order_by("book_id"))
+    cart_items = list(
+        CartItem.objects.select_for_update().filter(cart=cart).order_by("book_id")
+    )
     if not cart_items:
         raise EmptyCartError("Your shopping cart is empty.")
 
@@ -242,7 +259,7 @@ def place_order(
         if book_id not in existing_shelf_ids
     ]
     if new_entries:
-        ReadingList.objects.bulk_create(new_entries)
+        ReadingList.objects.bulk_create(new_entries, ignore_conflicts=True)
 
     _emit_order_placed_notifications(user, order, list(locked_books.values()))
     return order
@@ -324,17 +341,3 @@ def cancel_order(user: User, order_id: int) -> Order:
         raise OrderCancellationError("Only orders currently in Placed status can be cancelled.")
 
     return restore_order_stock_and_cancel(order)
-
-
-@transaction.atomic
-def checkout_with_address(user: User, cleaned_data: dict[str, Any]) -> Order:
-    """Persist optional new UserAddress and atomically place the checkout order."""
-    if cleaned_data.get("save_address") and cleaned_data.get("new_address_data"):
-        save_user_address(user, cleaned_data["new_address_data"])
-
-    return place_order(
-        user,
-        cleaned_data["shipping_address"],
-        cleaned_data["payment_method"],
-        expected_total=cleaned_data.get("expected_total"),
-    )

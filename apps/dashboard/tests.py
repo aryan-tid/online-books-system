@@ -490,3 +490,93 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         self.assertEqual(del_res.content.decode("utf-8"), "")
         self.assertIn("Deleted user", del_res.headers.get("X-Toast-Message", ""))
         self.assertFalse(User.objects.filter(pk=extra_user.pk).exists())
+
+    def test_admin_book_form_cover_url_and_image_security_validation(self) -> None:
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.dashboard.forms import AdminBookForm
+        from apps.dashboard.services import save_book_from_admin
+
+        base_data = {
+            "title": "Secure Systems Design",
+            "author": self.book.author.pk,
+            "genre": self.book.genre.pk,
+            "publisher_name": "Archival Press",
+            "isbn": "9780134093413",
+            "price": "599.00",
+            "stock": "10",
+            "page_count": "250",
+            "language": "English",
+            "description": "Detailed guide to secure application engineering and validation.",
+        }
+
+        for bad_url in (
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+            "ftp://example.com/cover.png",
+        ):
+            form = AdminBookForm(data={**base_data, "cover_url": bad_url})
+            self.assertFalse(form.is_valid(), f"Expected cover_url {bad_url!r} to be rejected")
+            self.assertIn("cover_url", form.errors)
+
+        gif_buf = BytesIO()
+        Image.new("RGB", (10, 10)).save(gif_buf, format="GIF")
+        gif_file = SimpleUploadedFile("cover.gif", gif_buf.getvalue(), content_type="image/gif")
+        bad_fmt_form = AdminBookForm(data=base_data, files={"cover_image": gif_file})
+        self.assertFalse(bad_fmt_form.is_valid())
+        self.assertIn("cover_image", bad_fmt_form.errors)
+
+        png_buf = BytesIO()
+        Image.new("RGB", (10, 10)).save(png_buf, format="PNG")
+        oversized = SimpleUploadedFile(
+            "big.png",
+            png_buf.getvalue() + b"0" * (2 * 1024 * 1024 + 10),
+            content_type="image/png",
+        )
+        big_form = AdminBookForm(data=base_data, files={"cover_image": oversized})
+        self.assertFalse(big_form.is_valid())
+        self.assertIn("cover_image", big_form.errors)
+
+        valid_form = AdminBookForm(data={**base_data, "cover_url": "https://example.com/cover.jpg"})
+        self.assertTrue(valid_form.is_valid(), valid_form.errors)
+        created = save_book_from_admin(valid_form.cleaned_data)
+        self.assertEqual(created.cover_url, "https://example.com/cover.jpg")
+
+        cleared_form = AdminBookForm(data={**base_data, "cover_url": ""}, instance=created)
+        self.assertTrue(cleared_form.is_valid(), cleared_form.errors)
+        updated = save_book_from_admin(cleared_form.cleaned_data, book_id=created.pk)
+        self.assertTrue(updated.cover_url.startswith("data:image/svg+xml;base64,"))
+
+    def test_security_regressions_last_admin_open_redirect_csv_and_overview_stars(self) -> None:
+        from apps.dashboard.selectors import _safe_csv_cell
+
+        with self.assertRaises(ValidationError):
+            toggle_user_role(self.customer, self.admin.pk, User.Role.CUSTOMER)
+
+        self.client.login(username="admin", password="Admin@12345")
+        users_html = self.client.get(reverse("dashboard:manage_users")).content.decode("utf-8")
+        token = _extract_tokens(users_html)[0]
+        missing_res = self.client.post(
+            reverse("dashboard:manage_user_role", kwargs={"user_id": 999999}),
+            {"submission_token": token, "role": User.Role.CUSTOMER},
+        )
+        self.assertEqual(missing_res.status_code, 404)
+
+        Notification.objects.create(user=self.admin, title="Test", message="Body")
+        home_html = self.client.get(reverse("catalogue:home")).content.decode("utf-8")
+        bell_token = _extract_tokens(home_html)[0]
+        notif_res = self.client.post(
+            reverse("dashboard:notifications_mark_read"),
+            {"submission_token": bell_token},
+            HTTP_REFERER="https://evil.example.com/steal",
+        )
+        self.assertRedirects(notif_res, reverse("catalogue:home"), fetch_redirect_response=False)
+
+        for dangerous in ("=1+1", "+cmd", "-2+3", "@SUM(1,2)", "\t=1", "\r=1", "  -1+1"):
+            self.assertTrue(_safe_csv_cell(dangerous).startswith("'"))
+
+        overview_res = self.client.get(reverse("dashboard:manage_overview"))
+        self.assertEqual(overview_res.status_code, 200)
+        self.assertContains(overview_res, "star-icon--filled")

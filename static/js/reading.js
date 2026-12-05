@@ -45,11 +45,28 @@
         });
     }
 
+    function updateLibraryCountsLive(counts) {
+        if (!counts || typeof counts !== "object") return;
+        const map = {
+            reading: "summary-reading-count",
+            want_to_read: "summary-want-to-read-count",
+            completed: "summary-completed-count",
+            wishlist: "summary-wishlist-count",
+        };
+        Object.entries(map).forEach(([key, summaryId]) => {
+            if (typeof counts[key] !== "number") return;
+            const summaryEl = document.getElementById(summaryId);
+            if (summaryEl) summaryEl.textContent = String(counts[key]);
+            document.querySelectorAll(`[data-tab-count="${key}"]`).forEach((badge) => {
+                badge.textContent = String(counts[key]);
+            });
+        });
+    }
+
     function updateGoalBannerLive(data) {
         const headline = document.getElementById("goal-banner-headline");
         const pctLabel = document.getElementById("goal-progress-pct");
         const remainingLabel = document.getElementById("goal-books-remaining");
-        const completedCountEl = document.getElementById("summary-completed-count");
 
         if (headline && typeof data.completed_this_year === "number") {
             const year = headline.dataset.year || new Date().getFullYear();
@@ -64,8 +81,8 @@
                     ? "Annual reading goal reached!"
                     : `${data.books_remaining} book${data.books_remaining === 1 ? "" : "s"} remaining`;
         }
-        if (completedCountEl && typeof data.completed_this_year === "number") {
-            completedCountEl.textContent = String(data.completed_this_year);
+        if (data.counts) {
+            updateLibraryCountsLive(data.counts);
         }
         if (typeof data.progress_pct === "number") {
             applyGoalProgressBar(data.progress_pct);
@@ -117,9 +134,8 @@
                 if (card) card.remove();
             }
 
-            const wishlistCountEl = document.getElementById("summary-wishlist-count");
-            if (wishlistCountEl && typeof data.wishlist_count === "number") {
-                wishlistCountEl.textContent = String(data.wishlist_count);
+            if (typeof data.wishlist_count === "number") {
+                updateLibraryCountsLive({ wishlist: data.wishlist_count });
             }
 
             const toastMsg = isAdded

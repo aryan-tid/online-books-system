@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from apps.core.http import is_ajax_request, render_partial_response
+from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
 
 from .forms import (
@@ -35,12 +35,17 @@ from .services import (
 )
 
 
-def _get_safe_redirect_url(request: HttpRequest) -> str:
-    """Return validated next redirect path or default storefront home."""
-    next_url = request.POST.get("next") or request.GET.get("next", "")
-    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+def _get_safe_redirect_url(request: HttpRequest, default: str | None = None) -> str:
+    """Return validated next redirect path or fallback target."""
+    fallback = settings.LOGIN_REDIRECT_URL if default is None else default
+    next_url = (request.POST.get("next") or request.GET.get("next") or "").strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
         return next_url
-    return settings.LOGIN_REDIRECT_URL
+    return fallback
 
 
 def _address_section_ctx(
@@ -70,7 +75,11 @@ def register_view(request: HttpRequest) -> HttpResponse:
             return redirect(_get_safe_redirect_url(request))
         messages.error(request, "Please correct the highlighted registration errors.")
 
-    return render(request, "accounts/register.html", {"form": form})
+    return render(
+        request,
+        "accounts/register.html",
+        {"form": form, "next": _get_safe_redirect_url(request, default="")},
+    )
 
 
 def login_view(request: HttpRequest) -> HttpResponse:
@@ -90,7 +99,7 @@ def login_view(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "accounts/login.html",
-        {"form": form, "next": request.GET.get("next", "")},
+        {"form": form, "next": _get_safe_redirect_url(request, default="")},
     )
 
 
@@ -112,7 +121,12 @@ def profile_view(request: HttpRequest) -> HttpResponse:
     form = ProfileUpdateForm(request.POST or None, instance=request.user)
     if request.method == "POST":
         return _handle_profile_post(request, form)
-    context = {**get_user_profile_context(request.user), "form": form, **_address_section_ctx(request.user, editing_addr)}
+    context = {
+        **get_user_profile_context(request.user),
+        "form": form,
+        "editing_address": editing_addr,
+        "address_form": UserAddressForm(instance=editing_addr),
+    }
     return render(request, "accounts/profile.html", context)
 
 
@@ -151,7 +165,7 @@ def save_address_view(request: HttpRequest, address_id: int | None = None) -> Ht
             saved = save_user_address(request.user, address_form.cleaned_data, address_id=address_id, expected_updated_at=request.POST.get("expected_updated_at", "").strip())
             return _address_response(request, f'Saved address "{saved.label}".')
         except ValidationError as exc:
-            return _address_response(request, exc.message, variant="danger", status=422)
+            return _address_response(request, get_validation_error_message(exc), variant="danger", status=422)
     return _address_response(request, "Please correct the highlighted address fields.", variant="danger", status=422, editing=existing, form=address_form)
 
 

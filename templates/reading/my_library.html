@@ -13,11 +13,11 @@
 <section class="section" data-reveal>
     <div class="library-summary-strip" aria-label="Shelf summary counts">
         <div class="library-stat-card">
-            <span class="library-stat-value">{{ counts.reading }}</span>
+            <span id="summary-reading-count" class="library-stat-value">{{ counts.reading }}</span>
             <span class="library-stat-label">Currently Reading</span>
         </div>
         <div class="library-stat-card">
-            <span class="library-stat-value">{{ counts.want_to_read }}</span>
+            <span id="summary-want-to-read-count" class="library-stat-value">{{ counts.want_to_read }}</span>
             <span class="library-stat-label">Want to Read</span>
         </div>
         <div class="library-stat-card">
@@ -46,7 +46,7 @@
             aria-selected="{% if active_tab == 'reading' %}true{% else %}false{% endif %}"
         >
             <span>Currently Reading</span>
-            <span class="library-tab-count">{{ counts.reading }}</span>
+            <span class="library-tab-count" data-tab-count="reading">{{ counts.reading }}</span>
         </a>
         <a
             href="{% url 'reading:my_library' %}?tab=want_to_read"
@@ -55,7 +55,7 @@
             aria-selected="{% if active_tab == 'want_to_read' %}true{% else %}false{% endif %}"
         >
             <span>Want to Read</span>
-            <span class="library-tab-count">{{ counts.want_to_read }}</span>
+            <span class="library-tab-count" data-tab-count="want_to_read">{{ counts.want_to_read }}</span>
         </a>
         <a
             href="{% url 'reading:my_library' %}?tab=completed"
@@ -64,7 +64,7 @@
             aria-selected="{% if active_tab == 'completed' %}true{% else %}false{% endif %}"
         >
             <span>Completed</span>
-            <span class="library-tab-count">{{ counts.completed }}</span>
+            <span class="library-tab-count" data-tab-count="completed">{{ counts.completed }}</span>
         </a>
         <a
             href="{% url 'reading:my_library' %}?tab=wishlist"
@@ -73,7 +73,7 @@
             aria-selected="{% if active_tab == 'wishlist' %}true{% else %}false{% endif %}"
         >
             <span>Wishlist</span>
-            <span class="library-tab-count">{{ counts.wishlist }}</span>
+            <span class="library-tab-count" data-tab-count="wishlist">{{ counts.wishlist }}</span>
         </a>
     </nav>
 

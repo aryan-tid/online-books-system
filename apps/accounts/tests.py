@@ -347,3 +347,36 @@ class AccountsViewTests(TestCase):
         self.assertContains(invalid_res, "field-error", status_code=422)
         self.assertContains(invalid_res, "Enter a valid 10-digit Indian mobile number starting with 6-9.", status_code=422)
         self.assertContains(invalid_res, "Enter a valid 6-digit Indian PIN code.", status_code=422)
+
+    def test_login_preserves_safe_next_across_failed_attempt_and_blocks_open_redirect(self) -> None:
+        login_url = reverse("accounts:login")
+        target_next = reverse("orders:checkout")
+
+        # Initial GET embeds safe next
+        get_res = self.client.get(f"{login_url}?next={target_next}")
+        self.assertContains(get_res, f'name="next" value="{target_next}"')
+
+        # Failed login POST preserves safe next in re-rendered form
+        failed_res = self.client.post(
+            login_url,
+            {"username": "reader", "password": "WrongPassword!", "next": target_next},
+        )
+        self.assertEqual(failed_res.status_code, 200)
+        self.assertContains(failed_res, f'name="next" value="{target_next}"')
+
+        # Subsequent valid login redirects to preserved safe next
+        ok_res = self.client.post(
+            login_url,
+            {"username": "reader", "password": "Reader@12345", "next": target_next},
+        )
+        self.assertRedirects(ok_res, target_next, fetch_redirect_response=False)
+
+        # Open-redirect external URL is stripped/rejected
+        self.client.logout()
+        evil_get = self.client.get(f"{login_url}?next=https://evil.example.com/phish")
+        self.assertNotContains(evil_get, "evil.example.com")
+        evil_post = self.client.post(
+            login_url,
+            {"username": "reader", "password": "Reader@12345", "next": "https://evil.example.com/phish"},
+        )
+        self.assertRedirects(evil_post, reverse("catalogue:home"), fetch_redirect_response=False)

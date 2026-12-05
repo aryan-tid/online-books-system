@@ -7,7 +7,7 @@ import secrets
 from django.http import HttpRequest
 
 SESSION_KEY = "_obs_idempotency_tokens"
-MAX_TOKENS = 64
+MAX_TOKENS = 128
 
 
 def _extract_token(request: HttpRequest) -> str:

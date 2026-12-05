@@ -202,18 +202,27 @@ def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = Non
     book.language = cleaned_data.get("language") or "English"
     book.description = cleaned_data["description"]
 
-    if cleaned_data.get("cover_image"):
-        book.cover_image = cleaned_data["cover_image"]
+    cover_image_val = cleaned_data.get("cover_image")
+    if cover_image_val is False:
+        book.cover_image = None
+    elif cover_image_val:
+        book.cover_image = cover_image_val
+
+    has_cover_url = "cover_url" in cleaned_data
     cover_url = (cleaned_data.get("cover_url") or "").strip()
     if cover_url:
         book.cover_url = cover_url
-    elif not book.cover_image and not book.cover_url:
-        book.cover_url = build_book_cover_data_uri(
-            title=book.title,
-            author_name=author.name,
-            genre_slug=genre.slug,
-            genre_name=genre.name,
-            isbn=book.isbn,
+    elif has_cover_url or (not book.cover_image and not book.cover_url):
+        book.cover_url = (
+            ""
+            if book.cover_image
+            else build_book_cover_data_uri(
+                title=book.title,
+                author_name=author.name,
+                genre_slug=genre.slug,
+                genre_name=genre.name,
+                isbn=book.isbn,
+            )
         )
 
     book.save()
@@ -270,7 +279,7 @@ def update_order_status(order_id: int, new_status: str) -> Order:
     """Advance or cancel an order atomically, restoring stock on cancellation and notifying customer."""
     from apps.orders.services import restore_order_stock_and_cancel
 
-    order = Order.objects.select_related("user", "payment").select_for_update().get(pk=order_id)
+    order = Order.objects.select_for_update().get(pk=order_id)
     normalized = str(new_status or "").strip().upper()
     if normalized not in Order.Status.values:
         raise ValidationError("Invalid order status.")
@@ -290,7 +299,7 @@ def update_order_status(order_id: int, new_status: str) -> Order:
         order.status = normalized
         order.save(update_fields=["status"])
         if normalized == Order.Status.DELIVERED:
-            payment = getattr(order, "payment", None)
+            payment = Payment.objects.select_for_update().filter(order=order).first()
             if payment is not None and payment.status == Payment.Status.PENDING:
                 payment.status = Payment.Status.COMPLETED
                 payment.paid_at = timezone.now()
@@ -308,10 +317,24 @@ def update_order_status(order_id: int, new_status: str) -> Order:
     return order
 
 
+def _lock_target_and_active_admins(target_user_id: int) -> tuple[Any, list[Any]]:
+    """Lock target user and all active admins in deterministic pk order."""
+    locked_rows = list(
+        User.objects.select_for_update()
+        .filter(Q(pk=target_user_id) | (Q(is_active=True) & (Q(role=User.Role.ADMIN) | Q(is_staff=True))))
+        .order_by("pk")
+    )
+    target = next((u for u in locked_rows if u.pk == target_user_id), None)
+    if target is None:
+        raise User.DoesNotExist("User not found.")
+    other_admins = [u for u in locked_rows if u.pk != target.pk and u.is_active and u.is_admin_role]
+    return target, other_admins
+
+
 @transaction.atomic
 def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None = None) -> Any:
-    """Switch a user between CUSTOMER and ADMIN roles while preventing self-demotion."""
-    target = User.objects.select_for_update().get(pk=target_user_id)
+    """Switch a user between CUSTOMER and ADMIN roles while preventing self/last-admin demotion."""
+    target, other_admins = _lock_target_and_active_admins(target_user_id)
     if new_role is None:
         desired_role = User.Role.CUSTOMER if target.is_admin_role else User.Role.ADMIN
     else:
@@ -323,9 +346,14 @@ def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None
     if target.pk == acting_user.pk and desired_role != User.Role.ADMIN:
         raise ValidationError("You cannot demote your own administrator account.")
 
+    if target.is_admin_role and target.is_active and desired_role != User.Role.ADMIN and not other_admins:
+        raise ValidationError("Cannot demote the last remaining administrator.")
+
     target.role = desired_role
     target.is_staff = desired_role == User.Role.ADMIN
-    target.save(update_fields=["role", "is_staff"])
+    if desired_role != User.Role.ADMIN and target.is_superuser:
+        target.is_superuser = False
+    target.save(update_fields=["role", "is_staff", "is_superuser"])
 
     notify_user(
         target,
@@ -340,7 +368,7 @@ def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None
 @transaction.atomic
 def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[str, Any]) -> Any:
     """Validate and update a user's profile, role, goal, and active status atomically."""
-    target = User.objects.select_for_update().get(pk=target_user_id)
+    target, other_admins = _lock_target_and_active_admins(target_user_id)
 
     first_name = validate_person_name(data.get("first_name", ""))
     raw_last = str(data.get("last_name") or "").strip()
@@ -365,13 +393,7 @@ def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[st
             raise ValidationError("You cannot deactivate your own administrator account.")
 
     if target.is_admin_role and target.is_active and (role != User.Role.ADMIN or not is_active):
-        has_other_admin = (
-            User.objects.filter(is_active=True)
-            .filter(Q(role=User.Role.ADMIN) | Q(is_staff=True))
-            .exclude(pk=target.pk)
-            .exists()
-        )
-        if not has_other_admin:
+        if not other_admins:
             raise ValidationError("Cannot demote or deactivate the last remaining administrator.")
 
     target.first_name = first_name
@@ -379,6 +401,8 @@ def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[st
     target.email = email
     target.role = role
     target.is_staff = role == User.Role.ADMIN
+    if role != User.Role.ADMIN and target.is_superuser:
+        target.is_superuser = False
     target.annual_reading_goal = goal
     target.is_active = is_active
     target.save(
@@ -388,6 +412,7 @@ def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[st
             "email",
             "role",
             "is_staff",
+            "is_superuser",
             "annual_reading_goal",
             "is_active",
         ]
@@ -398,19 +423,12 @@ def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[st
 @transaction.atomic
 def delete_user_from_admin(acting_admin: Any, target_user_id: int) -> str:
     """Delete a non-self, non-last-admin user without existing orders."""
-    target = User.objects.select_for_update().get(pk=target_user_id)
+    target, other_admins = _lock_target_and_active_admins(target_user_id)
     if target.pk == acting_admin.pk:
         raise ValidationError("You cannot delete your own administrator account.")
 
-    if target.is_admin_role:
-        has_other_admin = (
-            User.objects.filter(is_active=True)
-            .filter(Q(role=User.Role.ADMIN) | Q(is_staff=True))
-            .exclude(pk=target.pk)
-            .exists()
-        )
-        if not has_other_admin:
-            raise ValidationError("Cannot delete the last remaining administrator account.")
+    if target.is_admin_role and not other_admins:
+        raise ValidationError("Cannot delete the last remaining administrator account.")
 
     if target.orders.exists():
         raise ValidationError(

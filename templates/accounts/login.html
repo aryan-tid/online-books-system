@@ -46,7 +46,7 @@
         </form>
 
         <div class="auth-register-cta">
-            <a href="{% url 'accounts:register' %}" class="btn btn-secondary auth-submit-btn">
+            <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="btn btn-secondary auth-submit-btn">
                 New here? Create an account / Register
             </a>
         </div>
@@ -91,7 +91,7 @@
         <footer class="auth-footer">
             <p>
                 New to Archival Books?
-                <a href="{% url 'accounts:register' %}" class="auth-footer-link">Create an account</a>
+                <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="auth-footer-link">Create an account</a>
             </p>
         </footer>
     </div>

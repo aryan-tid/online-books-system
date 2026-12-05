@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.catalogue.covers import GENRE_PALETTES, build_book_cover_data_uri
+from apps.catalogue.covers import build_book_cover_data_uri
 from apps.catalogue.models import Author, Book, Genre, Review
 
 User = get_user_model()

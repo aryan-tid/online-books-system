@@ -201,9 +201,14 @@
         } finally {
             if (slot.isConnected) {
                 const stock = Number(slot.dataset.bookStock || 0);
-                const latestQty = Number(qtyEl ? qtyEl.textContent : 0) || 0;
-                const isInc = trigger.dataset.action === "inline-qty-inc";
-                trigger.disabled = isInc && stock > 0 && latestQty >= stock;
+                const latestQtyEl = slot.querySelector(".cart-inline-qty");
+                const incBtn = slot.querySelector('[data-action="inline-qty-inc"]');
+                const latestQty = Number(latestQtyEl ? latestQtyEl.textContent : 0) || 0;
+                if (incBtn) {
+                    incBtn.disabled = stock > 0 && latestQty >= stock;
+                } else if (trigger.isConnected) {
+                    trigger.disabled = false;
+                }
             }
         }
     }
@@ -331,11 +336,23 @@
         }
     }
 
+    function setCheckoutSubmitEnabled(enabled) {
+        const form = document.getElementById("checkout-form");
+        const submitBtn = document.getElementById("checkout-submit-btn");
+        if (form && enabled) {
+            delete form.dataset.submitting;
+        }
+        if (submitBtn) {
+            submitBtn.disabled = !enabled;
+        }
+    }
+
     async function submitCheckoutAjax(form) {
         if (!form || !window.OBS || form.dataset.submitting === "true") return;
         form.dataset.submitting = "true";
         const submitBtn = document.getElementById("checkout-submit-btn");
         if (submitBtn) submitBtn.disabled = true;
+        let navigating = false;
 
         try {
             const data = await window.OBS.apiFetch(form.action, {
@@ -343,6 +360,7 @@
                 body: new FormData(form),
             });
             if (data && data.redirect_url) {
+                navigating = true;
                 window.location.replace(data.redirect_url);
             }
         } catch (err) {
@@ -351,13 +369,15 @@
                 modal.close();
             }
             if (err && err.payload && err.payload.refresh) {
+                navigating = true;
                 window.setTimeout(() => {
                     window.location.replace(window.location.href);
                 }, 1200);
             }
         } finally {
-            delete form.dataset.submitting;
-            if (submitBtn) submitBtn.disabled = false;
+            if (!navigating) {
+                setCheckoutSubmitEnabled(true);
+            }
         }
     }
 
@@ -457,6 +477,12 @@
         } else if (action === "close-payment-modal") {
             const modal = document.getElementById("payment-gateway-modal");
             if (modal && modal.open) modal.close();
+            setCheckoutSubmitEnabled(true);
+        } else if (action === "checkout-blocked-link") {
+            event.preventDefault();
+            if (window.OBS) {
+                window.OBS.showToast("Please adjust item quantities to match available stock.", "warning");
+            }
         } else if (action === "select-upi-app") {
             const upiInput = document.getElementById("gateway-upi-id");
             const suffix = trigger.dataset.upiSuffix || "@okicici";
@@ -486,6 +512,7 @@
 
         event.preventDefault();
         if (!form.reportValidity()) {
+            setCheckoutSubmitEnabled(true);
             return;
         }
 
@@ -497,6 +524,18 @@
 
         openPaymentGatewayModal(methodInput.value);
     });
+
+    function initCheckoutModalGuards() {
+        const modal = document.getElementById("payment-gateway-modal");
+        if (!modal || modal.dataset.bound === "true") return;
+        modal.dataset.bound = "true";
+        modal.addEventListener("close", () => {
+            const form = document.getElementById("checkout-form");
+            if (form && form.dataset.submitting !== "true") {
+                setCheckoutSubmitEnabled(true);
+            }
+        });
+    }
 
     document.addEventListener("obs:state-refreshed", (event) => {
         const state = event.detail || {};
@@ -519,9 +558,11 @@
         document.addEventListener("DOMContentLoaded", () => {
             syncCheckoutAddressPanel();
             syncCheckoutButtonLabel();
+            initCheckoutModalGuards();
         });
     } else {
         syncCheckoutAddressPanel();
         syncCheckoutButtonLabel();
+        initCheckoutModalGuards();
     }
 })();

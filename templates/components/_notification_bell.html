@@ -39,9 +39,11 @@
             {% endif %}
         </div>
 
-        <div class="notification-single-token" hidden>
-            {% idempotency_token %}
-        </div>
+        {% if unread_notification_count %}
+            <div class="notification-single-token" hidden>
+                {% idempotency_token %}
+            </div>
+        {% endif %}
 
         {% if recent_notifications %}
             <ul class="notification-list">

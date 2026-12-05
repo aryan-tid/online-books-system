@@ -7,7 +7,6 @@ import re
 from io import StringIO
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -15,7 +14,7 @@ from django.urls import reverse
 from apps.accounts.models import UserAddress
 from apps.accounts.services import save_user_address
 from apps.catalogue.models import Book
-from apps.orders.models import Cart, CartItem, Order, OrderItem, Payment
+from apps.orders.models import Cart, CartItem, Order, Payment
 from apps.orders.services import (
     EmptyCartError,
     InsufficientStockError,
@@ -473,3 +472,17 @@ class OrderViewsAndAjaxTests(TestCase):
         )
         self.assertContains(replay_res, "This request was already processed.")
         self.assertEqual(Order.objects.filter(user=self.user).count(), 1)
+
+    def test_checkout_form_marks_custom_submit_and_caps_excessive_quantity(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        self.client.login(username="reader", password="Reader@12345")
+        plenty_book = Book.objects.get(slug="fluent-python")
+        add_to_cart(self.user, plenty_book.pk, quantity=1)
+        checkout_res = self.client.get(reverse("orders:checkout"))
+        self.assertEqual(checkout_res.status_code, 200)
+        self.assertContains(checkout_res, 'id="checkout-form"')
+        self.assertContains(checkout_res, "data-custom-submit")
+
+        with self.assertRaises(ValidationError):
+            add_to_cart(self.user, plenty_book.pk, quantity=100001)

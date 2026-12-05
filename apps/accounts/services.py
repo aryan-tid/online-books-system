@@ -102,13 +102,14 @@ def save_user_address(
     address_id: int | None = None,
     expected_updated_at: str | None = None,
 ) -> UserAddress:
-    """Create or update a saved UserAddress with optimistic concurrency & default sync."""
+    """Create or update a saved UserAddress with canonical User lock & default sync."""
+    locked_user = User.objects.select_for_update().get(pk=user.pk)
     cleaned = _validate_address_payload(data)
-    other_exists = UserAddress.objects.filter(user=user).exclude(pk=address_id).exists()
+    other_exists = UserAddress.objects.filter(user=locked_user).exclude(pk=address_id).exists()
     make_default = bool(data.get("is_default")) or not other_exists
 
     if address_id is not None:
-        address = UserAddress.objects.select_for_update().get(pk=address_id, user=user)
+        address = UserAddress.objects.select_for_update().get(pk=address_id, user=locked_user)
         if expected_updated_at and address.version_token != expected_updated_at:
             raise ValidationError(
                 "This address was modified in another tab. Please review the latest details before saving."
@@ -119,41 +120,46 @@ def save_user_address(
         address.save()
     else:
         address = UserAddress.objects.create(
-            user=user,
+            user=locked_user,
             is_default=make_default,
             **cleaned,
         )
 
     if make_default:
-        UserAddress.objects.filter(user=user).exclude(pk=address.pk).update(is_default=False)
+        UserAddress.objects.filter(user=locked_user).exclude(pk=address.pk).update(is_default=False)
 
-    _sync_user_default_address(user)
+    _sync_user_default_address(locked_user)
+    user.address = locked_user.address
     return address
 
 
 @transaction.atomic
 def set_default_address(user: User, address_id: int) -> UserAddress:
     """Mark one saved address as the user's default and clear others."""
-    address = UserAddress.objects.select_for_update().get(pk=address_id, user=user)
-    UserAddress.objects.filter(user=user).exclude(pk=address.pk).update(is_default=False)
+    locked_user = User.objects.select_for_update().get(pk=user.pk)
+    address = UserAddress.objects.select_for_update().get(pk=address_id, user=locked_user)
+    UserAddress.objects.filter(user=locked_user).exclude(pk=address.pk).update(is_default=False)
     if not address.is_default:
         address.is_default = True
         address.save(update_fields=["is_default"])
-    _sync_user_default_address(user)
+    _sync_user_default_address(locked_user)
+    user.address = locked_user.address
     return address
 
 
 @transaction.atomic
 def delete_user_address(user: User, address_id: int) -> None:
     """Delete a saved address and promote another address if it was default."""
-    address = UserAddress.objects.select_for_update().get(pk=address_id, user=user)
+    locked_user = User.objects.select_for_update().get(pk=user.pk)
+    address = UserAddress.objects.select_for_update().get(pk=address_id, user=locked_user)
     was_default = address.is_default
     address.delete()
 
     if was_default:
-        fallback = UserAddress.objects.filter(user=user).first()
+        fallback = UserAddress.objects.filter(user=locked_user).first()
         if fallback is not None:
             fallback.is_default = True
             fallback.save(update_fields=["is_default"])
 
-    _sync_user_default_address(user)
+    _sync_user_default_address(locked_user)
+    user.address = locked_user.address

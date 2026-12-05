@@ -6,7 +6,8 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.catalogue.models import Book
@@ -17,14 +18,18 @@ from .models import ReadingList, Wishlist
 User = get_user_model()
 
 
-def _calculate_goal_metrics(user: User) -> dict[str, int]:
-    """Compute annual reading goal progress metrics for the current calendar year."""
+def _calculate_goal_metrics(user: User) -> dict[str, Any]:
+    """Compute annual reading goal progress and shelf counts for the current calendar year."""
     current_year = timezone.localdate().year
     completed_this_year = ReadingList.objects.filter(
         user=user,
         status=ReadingList.Status.COMPLETED,
         completed_at__year=current_year,
     ).count()
+    raw_counts = {
+        row["status"]: row["count"]
+        for row in ReadingList.objects.filter(user=user).values("status").annotate(count=Count("id"))
+    }
     goal = user.annual_reading_goal
     progress_pct = min(100, round((completed_this_year / goal) * 100)) if goal > 0 else 0
     books_remaining = max(0, goal - completed_this_year)
@@ -33,6 +38,11 @@ def _calculate_goal_metrics(user: User) -> dict[str, int]:
         "goal": goal,
         "progress_pct": progress_pct,
         "books_remaining": books_remaining,
+        "counts": {
+            "reading": raw_counts.get(ReadingList.Status.READING, 0),
+            "want_to_read": raw_counts.get(ReadingList.Status.WANT_TO_READ, 0),
+            "completed": raw_counts.get(ReadingList.Status.COMPLETED, 0),
+        },
     }
 
 
@@ -40,14 +50,18 @@ def _calculate_goal_metrics(user: User) -> dict[str, int]:
 def toggle_wishlist(user: User, book_id: int) -> dict[str, Any]:
     """Add or remove a book from the user's wishlist and return updated state."""
     book = Book.objects.get(pk=book_id)
-    existing = Wishlist.objects.filter(user=user, book=book).first()
+    existing = Wishlist.objects.select_for_update().filter(user=user, book=book).first()
 
     if existing is not None:
         existing.delete()
         status = "removed"
     else:
-        Wishlist.objects.create(user=user, book=book)
-        status = "added"
+        try:
+            with transaction.atomic():
+                Wishlist.objects.create(user=user, book=book)
+            status = "added"
+        except IntegrityError:
+            status = "added"
 
     wishlist_count = Wishlist.objects.filter(user=user).count()
     return {
@@ -73,14 +87,21 @@ def set_reading_status(user: User, book_id: int, status: str | None) -> dict[str
         label = "Not on shelf"
     else:
         completed_at = timezone.now() if normalized == ReadingList.Status.COMPLETED else None
-        entry, _ = ReadingList.objects.update_or_create(
-            user=user,
-            book=book,
-            defaults={
-                "status": normalized,
-                "completed_at": completed_at,
-            },
-        )
+        try:
+            with transaction.atomic():
+                entry, _ = ReadingList.objects.select_for_update().update_or_create(
+                    user=user,
+                    book=book,
+                    defaults={
+                        "status": normalized,
+                        "completed_at": completed_at,
+                    },
+                )
+        except IntegrityError:
+            entry = ReadingList.objects.select_for_update().get(user=user, book=book)
+            entry.status = normalized
+            entry.completed_at = completed_at
+            entry.save(update_fields=["status", "completed_at", "updated_at"])
         label = entry.get_status_display()
 
     metrics = _calculate_goal_metrics(user)

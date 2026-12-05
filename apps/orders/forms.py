@@ -9,6 +9,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from apps.accounts.models import UserAddress
+from apps.core.http import get_validation_error_message
 from apps.core.validators import (
     CITY_STATE_PATTERN,
     INDIAN_MOBILE_PATTERN,
@@ -178,7 +179,7 @@ class CheckoutForm(forms.Form):
             try:
                 validated[field_name] = validator(cleaned.get(field_name, ""))
             except ValidationError as exc:
-                self.add_error(field_name, exc.message)
+                self.add_error(field_name, get_validation_error_message(exc))
 
         return None if self.errors else validated
 

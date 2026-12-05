@@ -25,6 +25,7 @@
                 action="{% url 'orders:checkout' %}"
                 class="form-grid"
                 data-payable-amount="{{ total_amount }}"
+                data-custom-submit
             >
                 {% csrf_token %}
                 {% idempotency_token %}

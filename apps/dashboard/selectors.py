@@ -308,8 +308,10 @@ def get_admin_users_context(
 
 def _safe_csv_cell(value: Any) -> Any:
     """Neutralize spreadsheet formula injection while preserving numbers and plain text."""
-    if isinstance(value, str) and value[:1] in {"=", "+", "@"}:
-        return f"'{value}"
+    if isinstance(value, str) and value:
+        stripped = value.lstrip(" ")
+        if value[0] in {"=", "+", "-", "@", "\t", "\r"} or (stripped and stripped[0] in {"=", "+", "-", "@", "\t", "\r"}):
+            return f"'{value}"
     return value
 
 

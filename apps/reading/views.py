@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import Book
-from apps.core.http import is_ajax_request, render_partial_response
+from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
 
 from .forms import ReadingGoalForm
@@ -108,4 +108,4 @@ def set_reading_status_view(request: HttpRequest, book_id: int) -> JsonResponse:
     except Book.DoesNotExist:
         return JsonResponse({"error": "Book not found."}, status=404)
     except ValidationError as exc:
-        return JsonResponse({"error": exc.message}, status=400)
+        return JsonResponse({"error": get_validation_error_message(exc)}, status=400)

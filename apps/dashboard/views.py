@@ -5,17 +5,18 @@ from __future__ import annotations
 import csv
 from typing import Any
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import Book
-from apps.core.http import is_ajax_request, render_partial_response
+from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
 from apps.orders.models import Order
 
@@ -53,7 +54,10 @@ def _bell_response(request: HttpRequest, toast: str, *, variant: str = "success"
         ctx = {**notification_bell(request), "bell_open": False}
         return render_partial_response(request, "components/_notification_bell.html", ctx, toast=toast, variant=variant)
     (messages.info if variant == "info" else messages.success)(request, toast)
-    return redirect(request.META.get("HTTP_REFERER") or reverse("catalogue:home"))
+    referer = (request.META.get("HTTP_REFERER") or "").strip()
+    if referer and url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(referer)
+    return redirect("catalogue:home")
 
 
 def _save_book_post(request: HttpRequest, form: AdminBookForm, book: Book | None) -> HttpResponse:
@@ -110,8 +114,9 @@ def _user_edit_post(request: HttpRequest, managed_user: Any, form: AdminUserEdit
             updated = update_user_from_admin(request.user, managed_user.pk, form.cleaned_data)
             return _user_row_response(request, updated.pk, f"Updated account for {updated.display_name}.")
         except ValidationError as exc:
-            form.add_error(None, exc.message)
-            toast = exc.message
+            err_msg = get_validation_error_message(exc)
+            form.add_error(None, err_msg)
+            toast = err_msg
     else:
         toast = "Please correct the highlighted user fields."
     if is_ajax_request(request):
@@ -121,8 +126,12 @@ def _user_edit_post(request: HttpRequest, managed_user: Any, form: AdminUserEdit
 
 
 def styleguide_home(request: HttpRequest) -> HttpResponse:
-    """Render the Thread 1 UI Styleguide & Component Preview page."""
-    return render(request, "dashboard/styleguide.html", get_styleguide_preview_context())
+    """Render the UI Styleguide when DEBUG=True or for authenticated admins."""
+    if settings.DEBUG:
+        return render(request, "dashboard/styleguide.html", get_styleguide_preview_context())
+    return admin_role_required(
+        lambda req: render(req, "dashboard/styleguide.html", get_styleguide_preview_context())
+    )(request)
 
 
 @login_required
@@ -151,7 +160,7 @@ def manage_report_export_view(request: HttpRequest) -> HttpResponse:
     try:
         filename, headers, rows = build_csv_report(request.GET.get("type", "orders"))
     except ValidationError as exc:
-        return HttpResponse(exc.message, status=400, content_type="text/plain")
+        return HttpResponse(get_validation_error_message(exc), status=400, content_type="text/plain")
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     writer = csv.writer(response)
@@ -202,7 +211,7 @@ def manage_book_stock_view(request: HttpRequest, book_id: int) -> HttpResponse:
         updated = adjust_book_stock(book_id, new_stock=request.POST.get("stock"), delta=request.POST.get("delta"))
         return _stock_swap_response(request, updated, f'Updated stock for "{updated.title}" to {updated.stock}.')
     except ValidationError as exc:
-        return _stock_swap_response(request, book, exc.message, variant="danger", status=422)
+        return _stock_swap_response(request, book, get_validation_error_message(exc), variant="danger", status=422)
 
 
 @admin_role_required
@@ -218,7 +227,7 @@ def manage_book_delete_view(request: HttpRequest, book_id: int) -> HttpResponse:
     except Book.DoesNotExist:
         messages.error(request, "Book not found.")
     except ValidationError as exc:
-        messages.error(request, exc.message)
+        messages.error(request, get_validation_error_message(exc))
     return redirect("dashboard:manage_books")
 
 
@@ -245,7 +254,7 @@ def manage_order_status_view(request: HttpRequest, order_id: int) -> HttpRespons
     except Order.DoesNotExist:
         return HttpResponse("Order not found.", status=404)
     except ValidationError as exc:
-        return _order_row_response(request, order_id, exc.message, variant="danger", status=422)
+        return _order_row_response(request, order_id, get_validation_error_message(exc), variant="danger", status=422)
 
 
 @admin_role_required
@@ -268,8 +277,10 @@ def manage_user_role_view(request: HttpRequest, user_id: int) -> HttpResponse:
     try:
         updated = toggle_user_role(request.user, user_id, new_role=request.POST.get("role"))
         return _user_row_response(request, updated.pk, f"{updated.display_name} is now {updated.get_role_display()}.")
+    except User.DoesNotExist:
+        return HttpResponse("User not found.", status=404)
     except ValidationError as exc:
-        return _user_row_response(request, user_id, exc.message, variant="danger", status=422)
+        return _user_row_response(request, user_id, get_validation_error_message(exc), variant="danger", status=422)
 
 
 @admin_role_required
@@ -296,7 +307,7 @@ def manage_user_delete_view(request: HttpRequest, user_id: int) -> HttpResponse:
     except User.DoesNotExist:
         return HttpResponse("User not found.", status=404)
     except ValidationError as exc:
-        return _user_row_response(request, user_id, exc.message, variant="danger", status=422)
+        return _user_row_response(request, user_id, get_validation_error_message(exc), variant="danger", status=422)
     if is_ajax_request(request):
         res = HttpResponse("")
         res["X-Toast-Message"] = msg

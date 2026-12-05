@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import base64
 import html
+import re
 import textwrap
+
+_XML_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _clean_svg_text(value: str) -> str:
+    """Strip invalid XML 1.0 control characters before XML/HTML escaping."""
+    return _XML_CONTROL_CHARS_RE.sub("", str(value or ""))
 
 GENRE_PALETTES = {
     "programming": {
@@ -54,19 +62,20 @@ def build_book_cover_data_uri(
 ) -> str:
     """Build a crisp 200x300 (2:3) editorial SVG cover encoded as a data URI."""
     palette = GENRE_PALETTES.get(genre_slug, GENRE_PALETTES["programming"])
-    wrapped_lines = textwrap.wrap(title, width=15)[:4]
-    if len(wrapped_lines) == 4 and len(" ".join(wrapped_lines)) < len(title):
+    clean_title = _clean_svg_text(title)
+    wrapped_lines = textwrap.wrap(clean_title, width=15)[:4]
+    if len(wrapped_lines) == 4 and len(" ".join(wrapped_lines)) < len(clean_title):
         wrapped_lines[3] = wrapped_lines[3][:12].rstrip() + "..."
 
     title_tspans = "".join(
         f'<tspan x="24" dy="{"0" if idx == 0 else "20"}">{html.escape(line)}</tspan>'
         for idx, line in enumerate(wrapped_lines)
     )
-    safe_genre = html.escape(genre_name.upper())
-    safe_author = html.escape(author_name)
-    safe_isbn = html.escape(f"ISBN {isbn[-4:]}")
+    safe_genre = html.escape(_clean_svg_text(genre_name).upper())
+    safe_author = html.escape(_clean_svg_text(author_name))
+    safe_isbn = html.escape(f"ISBN {_clean_svg_text(isbn)[-4:]}")
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300" role="img" aria-label="{html.escape(title)}">
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300" role="img" aria-label="{html.escape(clean_title)}">
   <rect width="200" height="300" fill="{palette['bg']}"/>
   <rect x="0" y="0" width="14" height="300" fill="{palette['band']}"/>
   <rect x="20" y="16" width="164" height="268" fill="none" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1.1"/>

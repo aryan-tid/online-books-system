@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import re
 from decimal import Decimal
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
+from django.core.validators import URLValidator
 
 from apps.catalogue.models import Author, Book, Genre
 from apps.core.validators import (
@@ -155,7 +160,9 @@ class AdminBookForm(forms.ModelForm):
     cover_image = forms.ImageField(
         required=False,
         label="Upload Cover Image",
-        widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
+        widget=forms.ClearableFileInput(
+            attrs={"class": "form-control", "accept": "image/jpeg,image/png,image/webp"}
+        ),
     )
     cover_url = forms.CharField(
         required=False,
@@ -224,6 +231,55 @@ class AdminBookForm(forms.ModelForm):
 
     def clean_description(self) -> str:
         return validate_book_description(self.cleaned_data["description"])
+
+    def clean_new_author_name(self) -> str:
+        name = " ".join(str(self.cleaned_data.get("new_author_name") or "").split())
+        if name and (len(name) < 2 or not any(ch.isalpha() for ch in name)):
+            raise ValidationError("Author name must contain at least 2 alphabetic characters.")
+        return name
+
+    def clean_new_genre_name(self) -> str:
+        name = " ".join(str(self.cleaned_data.get("new_genre_name") or "").split())
+        if name and (len(name) < 2 or not any(ch.isalpha() for ch in name)):
+            raise ValidationError("Genre name must contain at least 2 alphabetic characters.")
+        return name
+
+    def clean_cover_image(self):
+        image = self.cleaned_data.get("cover_image")
+        if not image or not isinstance(image, UploadedFile):
+            return image
+        if image.size > 2 * 1024 * 1024:
+            raise ValidationError("Cover image must be 2 MB or smaller.")
+        pil_image = getattr(image, "image", None)
+        img_format = getattr(pil_image, "format", None)
+        if img_format not in {"JPEG", "PNG", "WEBP"}:
+            raise ValidationError("Cover image must be a valid JPEG, PNG, or WebP image.")
+        width, height = getattr(pil_image, "size", (0, 0))
+        if width > 5000 or height > 5000:
+            raise ValidationError("Cover image dimensions cannot exceed 5000x5000 pixels.")
+        return image
+
+    def clean_cover_url(self) -> str:
+        raw = str(self.cleaned_data.get("cover_url") or "").strip()
+        if not raw:
+            return ""
+        svg_prefix = "data:image/svg+xml;base64,"
+        if raw.startswith(svg_prefix):
+            b64_part = raw[len(svg_prefix):]
+            try:
+                decoded = base64.b64decode(b64_part, validate=True).decode("utf-8")
+            except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
+                raise ValidationError("Invalid base64 SVG cover data URI.") from exc
+            if "<svg" not in decoded.lower() or re.search(r"<\s*script|\bon[a-z]+\s*=|javascript:", decoded, re.I):
+                raise ValidationError("SVG cover data URI contains unsafe or invalid markup.")
+            return raw
+        if raw.startswith(("/static/", "/media/")):
+            if ".." in raw or "//" in raw or any(ch.isspace() for ch in raw):
+                raise ValidationError("Invalid local cover path.")
+            return raw
+        validator = URLValidator(schemes=["http", "https"])
+        validator(raw)
+        return raw
 
     def clean(self) -> dict:
         cleaned = super().clean()

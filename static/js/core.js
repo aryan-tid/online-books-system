@@ -108,41 +108,54 @@
         }
         headers.set("X-Requested-With", "XMLHttpRequest");
 
-        const response = await fetch(url, {
-            credentials: "same-origin",
-            ...options,
-            headers,
-        });
+        try {
+            const response = await fetch(url, {
+                credentials: "same-origin",
+                ...options,
+                headers,
+            });
 
-        if (response.status === 403) {
-            showToast("Your session changed or expired \u2014 please refresh the page.", "danger");
-            return;
-        }
-        if (response.status === 401) {
-            redirectToLogin();
-            return;
-        }
-
-        const contentType = response.headers.get("Content-Type") || "";
-        if (contentType.includes("application/json")) {
-            const data = await response.json();
-            if (data.redirect_url) {
-                window.location.replace(data.redirect_url);
+            if (response.status === 403) {
+                showToast("Your session changed or expired \u2014 please refresh the page.", "danger");
+                return;
             }
-            return;
-        }
+            if (response.status === 401) {
+                redirectToLogin();
+                return;
+            }
 
-        const html = await response.text();
-        target.outerHTML = html;
-        initScrollReveal();
-        document.dispatchEvent(
-            new CustomEvent("obs:dom-swapped", { detail: { targetSelector } })
-        );
+            const contentType = response.headers.get("Content-Type") || "";
+            if (contentType.includes("application/json")) {
+                const data = await response.json();
+                if (!response.ok) {
+                    showToast((data && data.error) || "Unable to complete request.", "danger");
+                    return;
+                }
+                if (data.redirect_url) {
+                    window.location.replace(data.redirect_url);
+                }
+                return;
+            }
 
-        const toastMessage = response.headers.get("X-Toast-Message");
-        if (toastMessage) {
-            const toastVariant = response.headers.get("X-Toast-Variant") || "success";
-            showToast(toastMessage, toastVariant);
+            if (!response.ok && response.status !== 422) {
+                showToast("Unable to complete request. Please refresh and try again.", "danger");
+                return;
+            }
+
+            const html = await response.text();
+            target.outerHTML = html;
+            initScrollReveal();
+            document.dispatchEvent(
+                new CustomEvent("obs:dom-swapped", { detail: { targetSelector } })
+            );
+
+            const toastMessage = response.headers.get("X-Toast-Message");
+            if (toastMessage) {
+                const toastVariant = response.headers.get("X-Toast-Variant") || "success";
+                showToast(toastMessage, toastVariant);
+            }
+        } catch (_err) {
+            showToast("Network error \u2014 please check your connection and try again.", "danger");
         }
     }
 
@@ -274,12 +287,13 @@
         if (!dialog.open) dialog.showModal();
     }
 
-    function closeConfirmDialog(execute) {
+    function initConfirmDialog() {
         const dialog = document.getElementById("confirm-dialog");
-        const cb = pendingConfirmCallback;
-        pendingConfirmCallback = null;
-        if (dialog && dialog.open) dialog.close();
-        if (execute && typeof cb === "function") cb();
+        if (!dialog || dialog.dataset.bound === "true") return;
+        dialog.dataset.bound = "true";
+        dialog.addEventListener("close", () => {
+            pendingConfirmCallback = null;
+        });
     }
 
     document.addEventListener(
@@ -443,6 +457,9 @@
         if (!form || event.defaultPrevented || (form.method || "GET").toUpperCase() !== "POST") {
             return;
         }
+        if (form.hasAttribute("data-custom-submit") || form.id === "checkout-form") {
+            return;
+        }
 
         if (form.dataset.submitting === "true") {
             event.preventDefault();
@@ -493,10 +510,12 @@
         document.addEventListener("DOMContentLoaded", () => {
             initScrollReveal();
             initUserMenuHoverIntent();
+            initConfirmDialog();
         });
     } else {
         initScrollReveal();
         initUserMenuHoverIntent();
+        initConfirmDialog();
     }
 
     window.OBS = {

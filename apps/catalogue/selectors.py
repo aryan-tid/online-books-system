@@ -183,13 +183,13 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
         )
         .order_by("-created_at")
     )
-    related_books = (
+    related_books = list(
         _annotated_books_queryset()
         .filter(genre=book.genre)
         .exclude(pk=book.pk)
         .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")[:4]
     )
-    book_ids = [book.pk, *related_books.values_list("pk", flat=True)]
+    book_ids = [book.pk, *(related.pk for related in related_books)]
     states = get_user_book_states(user, book_ids)
     user_review = (
         book.reviews.filter(user=user).first()

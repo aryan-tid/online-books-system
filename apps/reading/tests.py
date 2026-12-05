@@ -192,3 +192,18 @@ class ReadingViewsAndAjaxTests(TestCase):
         self.assertEqual(bad_goal.status_code, 422)
         self.assertContains(bad_goal, 'value="999"', status_code=422)
         self.assertContains(bad_goal, "field-error", status_code=422)
+
+    def test_set_reading_status_returns_live_shelf_counts_and_toggles_cleanly(self) -> None:
+        self.client.login(username="reader", password="Reader@12345")
+        status_url = reverse("reading:set_reading_status", kwargs={"book_id": self.book.pk})
+        res = self.client.post(
+            status_url,
+            data=json.dumps({"status": ReadingList.Status.READING}),
+            content_type="application/json",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        self.assertEqual(payload["counts"]["reading"], 1)
+        self.assertEqual(payload["counts"]["want_to_read"], 0)
+        self.assertEqual(payload["counts"]["completed"], 0)

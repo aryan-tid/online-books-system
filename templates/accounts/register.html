@@ -20,6 +20,9 @@
 
         <form method="post" action="{% url 'accounts:register' %}" class="form-grid" novalidate>
             {% csrf_token %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
 
             {% include "components/_form_errors.html" with form=form %}
 
@@ -85,7 +88,7 @@
         <footer class="auth-footer">
             <p>
                 Already have an account?
-                <a href="{% url 'accounts:login' %}" class="auth-footer-link">Sign in here</a>
+                <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="auth-footer-link">Sign in here</a>
             </p>
         </footer>
     </div>
