@@ -1,0 +1,17 @@
+<div class="delivery-nudge{% if free_delivery_unlocked %} is-unlocked{% endif %}">
+    <p id="delivery-progress-copy" class="delivery-nudge-copy">
+        {% if free_delivery_unlocked %}
+            <strong>Free Archival Delivery unlocked!</strong> (Orders &#8377;{{ free_delivery_threshold|floatformat:0 }}+)
+        {% else %}
+            Add <strong>&#8377;{{ free_delivery_remaining }}</strong> more for <strong>Free Delivery</strong>
+            (orders below &#8377;{{ free_delivery_threshold|floatformat:0 }} incur &#8377;{{ standard_delivery_fee|floatformat:0 }})
+        {% endif %}
+    </p>
+    <progress
+        id="delivery-progress-bar"
+        class="delivery-progress-bar"
+        value="{{ free_delivery_pct }}"
+        max="100"
+        aria-label="Free delivery threshold progress"
+    ></progress>
+</div>

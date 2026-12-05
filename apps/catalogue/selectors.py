@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
 from apps.orders.models import Order, OrderItem
+from apps.orders.selectors import attach_pricing_to_books, get_storefront_promo_strip
 from apps.reading.models import ReadingList, Wishlist
 from apps.reading.selectors import get_user_book_states
 
@@ -215,6 +216,7 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
         *(b.pk for b in more_by_author),
         *(related.pk for related in related_books),
     ]
+    attach_pricing_to_books([book, *more_by_author, *related_books], user=user)
     states = get_user_book_states(user, book_ids)
     user_review = (
         book.reviews.filter(user=user).first()
@@ -450,13 +452,15 @@ def get_genre_shelf(slug: str, sort_by: str = "newest", user: Any = None) -> dic
         slug=slug,
     )
     normalized_sort = _normalize_sort(sort_by)
-    books = _apply_book_sort(_annotated_books_queryset().filter(genre=genre), normalized_sort)
-    states = get_user_book_states(user, books.values_list("pk", flat=True))
+    books_qs = _apply_book_sort(_annotated_books_queryset().filter(genre=genre), normalized_sort)
+    books = attach_pricing_to_books(books_qs, user=user)
+    states = get_user_book_states(user, [book.pk for book in books])
     return {
         "genre": genre,
         "books": books,
         "sort_by": normalized_sort,
         "sort_options": SORT_OPTIONS,
+        "promo_strip_items": get_storefront_promo_strip(user=user, genre=genre, limit=3),
         **states,
     }
 
@@ -468,8 +472,9 @@ def get_author_profile(author_id: int, sort_by: str = "newest", user: Any = None
         pk=author_id,
     )
     normalized_sort = _normalize_sort(sort_by)
-    books = _apply_book_sort(_annotated_books_queryset().filter(author=author), normalized_sort)
-    states = get_user_book_states(user, books.values_list("pk", flat=True))
+    books_qs = _apply_book_sort(_annotated_books_queryset().filter(author=author), normalized_sort)
+    books = attach_pricing_to_books(books_qs, user=user)
+    states = get_user_book_states(user, [book.pk for book in books])
     return {
         "author": author,
         "books": books,
@@ -485,6 +490,7 @@ def get_storefront_home_context(user: Any = None) -> dict[str, Any]:
     recent_books = list(get_recent_books(limit=8))
     is_auth = bool(user and getattr(user, "is_authenticated", False))
     recommended_books = get_personalized_recommendations(user, limit=4) if is_auth else []
+    attach_pricing_to_books([*featured_books, *recent_books, *recommended_books], user=user)
     book_ids = (
         {book.pk for book in featured_books}
         | {book.pk for book in recent_books}
@@ -496,6 +502,7 @@ def get_storefront_home_context(user: Any = None) -> dict[str, Any]:
         "featured_books": featured_books,
         "recent_books": recent_books,
         "recommended_books": recommended_books,
+        "promo_strip_items": get_storefront_promo_strip(user=user, limit=4),
         **states,
     }
 
@@ -562,6 +569,7 @@ def get_book_list_context(params: QueryDict, user: Any = None) -> dict[str, Any]
 
     pagination_params = params.copy()
     pagination_params.pop("page", None)
+    attach_pricing_to_books(page_obj.object_list, user=user)
     states = get_user_book_states(user, [book.pk for book in page_obj.object_list])
 
     return {

@@ -1,0 +1,35 @@
+{% if promo_strip_items %}
+<section class="section promo-strip-section" aria-label="Active offers and promo codes" data-reveal>
+    <div class="promo-strip">
+        <div class="promo-strip-head">
+            <span class="promo-strip-eyebrow">Active Shelf Offers &amp; Codes</span>
+        </div>
+        <div class="promo-strip-list" role="list">
+            {% for promo in promo_strip_items %}
+                <div class="promo-strip-pill" role="listitem">
+                    <span class="promo-pill-badge">{{ promo.badge }}</span>
+                    <div class="promo-pill-copy">
+                        <span class="promo-pill-title">{{ promo.title }}</span>
+                        <span class="promo-pill-sub">
+                            {{ promo.subtitle }}
+                            {% if promo.is_targeted %} &middot; Exclusive for You{% endif %}
+                        </span>
+                    </div>
+                    {% if promo.code %}
+                        <button
+                            type="button"
+                            class="promo-copy-btn"
+                            data-action="copy-code"
+                            data-copy-code="{{ promo.code }}"
+                            aria-label="Copy promo code {{ promo.code }}"
+                        >
+                            <span class="mono-code">{{ promo.code }}</span>
+                            <span>Copy</span>
+                        </button>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}

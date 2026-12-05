@@ -42,7 +42,12 @@
                                     <p class="cart-item-author">
                                         by <a href="{% url 'catalogue:author_detail' item.book.author.pk %}" class="book-author-link">{{ item.book.author.name }}</a>
                                     </p>
-                                    <span class="cart-item-unit-price">&#8377;{{ item.book.price }} per copy</span>
+                                    <span class="cart-item-unit-price">
+                                        &#8377;{{ item.effective_unit_price }} per copy
+                                        {% if item.pricing.has_discount %}
+                                            <s class="book-mrp-strike">&#8377;{{ item.pricing.strike_price }}</s>
+                                        {% endif %}
+                                    </span>
                                 </div>
 
                                 {% if item.quantity > item.book.stock %}
@@ -76,7 +81,7 @@
                                 </div>
 
                                 <div class="cart-item-price-actions">
-                                    <span class="cart-item-subtotal">&#8377;{{ item.sub_total }}</span>
+                                    <span class="cart-item-subtotal">&#8377;{{ item.effective_sub_total }}</span>
                                     <button
                                         type="button"
                                         class="btn btn-ghost btn-sm"
@@ -96,21 +101,30 @@
 
             <aside class="cart-summary-card" aria-label="Order summary">
                 <h2>Order Summary</h2>
+
+                {% include "components/_delivery_progress.html" %}
+                {% url 'orders:cart' as cart_next_url %}
+                {% include "components/_coupon_drawer.html" with next_url=cart_next_url input_id="cart-promo-input" %}
+
                 <div class="summary-rows">
                     <div class="summary-row">
                         <span>Items</span>
                         <span id="cart-summary-count">{{ cart_count }} item{{ cart_count|pluralize }}</span>
                     </div>
                     <div class="summary-row">
-                        <span>Subtotal</span>
-                        <span id="cart-summary-subtotal">&#8377;{{ total_amount }}</span>
+                        <span>Merchandise Subtotal</span>
+                        <span id="cart-summary-subtotal">&#8377;{{ subtotal_amount }}</span>
+                    </div>
+                    <div id="cart-summary-discount-row" class="summary-row summary-row--discount{% if discount_amount <= 0 %} is-hidden{% endif %}">
+                        <span>Promo Discount{% if applied_coupon %} ({{ applied_coupon.code }}){% endif %}</span>
+                        <span id="cart-summary-discount">&minus;&#8377;{{ discount_amount }}</span>
                     </div>
                     <div class="summary-row">
                         <span>Archival Delivery</span>
-                        <span>Free</span>
+                        <span id="cart-summary-delivery">{% if delivery_fee <= 0 %}Free{% else %}&#8377;{{ delivery_fee }}{% endif %}</span>
                     </div>
                     <div class="summary-row summary-row--total">
-                        <span>Total</span>
+                        <span>Total Payable</span>
                         <span id="cart-summary-total">&#8377;{{ total_amount }}</span>
                     </div>
                 </div>

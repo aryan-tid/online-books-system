@@ -486,3 +486,67 @@ class OrderViewsAndAjaxTests(TestCase):
 
         with self.assertRaises(ValidationError):
             add_to_cart(self.user, plenty_book.pk, quantity=100001)
+
+    def test_delivery_fee_threshold_coupons_and_cancellation_restore(self) -> None:
+        from decimal import Decimal
+        from apps.orders.models import Coupon
+        from apps.orders.selectors import calculate_cart_summary
+
+        # Below ₹499 cart (<499) adds ₹49 delivery fee; ₹499+ gives Free Delivery
+        low_book = Book.objects.get(slug="deep-work")  # ₹449.00
+        high_book = Book.objects.get(slug="governance-in-india")  # ₹510.00
+        add_to_cart(self.user, low_book.pk, quantity=1)
+        summary_low = calculate_cart_summary(self.user)
+        self.assertEqual(summary_low["subtotal_amount"], Decimal("449.00"))
+        self.assertEqual(summary_low["delivery_fee"], Decimal("49.00"))
+        self.assertEqual(summary_low["total_amount"], Decimal("498.00"))
+        self.assertFalse(summary_low["free_delivery_unlocked"])
+
+        # Switch cart to ₹510 book: free delivery unlocked before coupon,
+        # but applying unlisted ₹50 SECRET50 drops net to ₹460 (< ₹499) -> triggers ₹49 delivery fee
+        CartItem.objects.filter(cart__user=self.user).delete()
+        add_to_cart(self.user, high_book.pk, quantity=1)
+        summary_free = calculate_cart_summary(self.user)
+        self.assertEqual(summary_free["delivery_fee"], Decimal("0.00"))
+        self.assertTrue(summary_free["free_delivery_unlocked"])
+
+        # Unlisted SECRET50 never appears in eligible_coupons drawer, yet applies via code
+        self.assertNotIn("SECRET50", [c.code for c in summary_free["eligible_coupons"]])
+        summary_secret = calculate_cart_summary(self.user, coupon_code="secret50")
+        self.assertIsNone(summary_secret["coupon_error"])
+        self.assertEqual(summary_secret["discount_amount"], Decimal("50.00"))
+        self.assertEqual(summary_secret["net_merchandise_total"], Decimal("460.00"))
+        self.assertEqual(summary_secret["delivery_fee"], Decimal("49.00"))
+        self.assertEqual(summary_secret["total_amount"], Decimal("509.00"))
+
+        # Other user cannot redeem TARGETED coupon VIPREADER20
+        add_to_cart(self.other_user, high_book.pk, quantity=1)
+        denied = calculate_cart_summary(self.other_user, coupon_code="VIPREADER20")
+        self.assertEqual(denied["coupon_error"], "This promo code is not eligible for your account.")
+
+        # Apply WELCOME15 via HTTP POST, place order, verify Order breakdown and used_count restore on cancel
+        self.client.login(username="reader", password="Reader@12345")
+        apply_res = self.client.post(
+            reverse("orders:apply_coupon"),
+            {"coupon_code": "WELCOME15", "next": reverse("orders:cart")},
+        )
+        self.assertEqual(apply_res.status_code, 302)
+        self.assertEqual(self.client.session.get("applied_coupon_code"), "WELCOME15")
+
+        order = place_order(
+            self.user,
+            shipping_address="42 Archive Lane, Pune 411001",
+            payment_method=Order.PaymentMethod.COD,
+            coupon_code="WELCOME15",
+        )
+        self.assertEqual(order.subtotal_amount, Decimal("510.00"))
+        self.assertEqual(order.discount_amount, Decimal("76.50"))
+        self.assertEqual(order.delivery_fee, Decimal("49.00"))  # 510 - 76.50 = 433.50 < 499
+        self.assertEqual(order.total_amount, Decimal("482.50"))
+
+        welcome = Coupon.objects.get(code="WELCOME15")
+        self.assertEqual(welcome.used_count, 1)
+
+        cancel_order(self.user, order.pk)
+        welcome.refresh_from_db()
+        self.assertEqual(welcome.used_count, 0)

@@ -93,7 +93,12 @@ def login_view(request: HttpRequest) -> HttpResponse:
             user = form.get_user()
             login(request, user)
             messages.success(request, f"Welcome back, {user.display_name}.")
-            return redirect(_get_safe_redirect_url(request))
+            default_target = (
+                reverse("dashboard:manage_overview")
+                if (user.is_admin_role or user.is_staff)
+                else reverse("catalogue:home")
+            )
+            return redirect(_get_safe_redirect_url(request, default=default_target))
         messages.error(request, "Unable to sign in. Please check your credentials.")
 
     return render(

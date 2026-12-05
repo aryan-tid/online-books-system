@@ -140,13 +140,13 @@ class CatalogueSelectorsTests(TestCase):
     def test_get_genre_shelf_and_author_profile(self) -> None:
         genre_data = get_genre_shelf("fiction", sort_by="price_asc")
         self.assertEqual(genre_data["genre"].book_count, 5)
-        self.assertEqual(genre_data["books"].count(), 5)
+        self.assertEqual(len(genre_data["books"]), 5)
 
         laxmikanth = Author.objects.get(name="M. Laxmikanth")
         author_data = get_author_profile(laxmikanth.pk)
         self.assertTrue(author_data["author"].bio)
         self.assertEqual(author_data["author"].book_count, 3)
-        self.assertEqual(author_data["books"].count(), 3)
+        self.assertEqual(len(author_data["books"]), 3)
 
 
 class CatalogueViewsTests(TestCase):
@@ -428,3 +428,40 @@ class VerifiedReviewsAndRecommendationsTests(TestCase):
         self.assertContains(res, f"More by {polity.author.name}")
         self.assertContains(res, f"More in {polity.genre.name}")
         self.assertContains(res, "rating-bar-progress")
+
+    def test_mrp_offer_effective_pricing_and_promo_strip_visibility(self) -> None:
+        from decimal import Decimal
+        from django.db import IntegrityError, transaction
+        from apps.orders.selectors import get_book_effective_pricing
+
+        fluent = Book.objects.get(slug="fluent-python")
+        self.assertEqual(fluent.mrp, Decimal("1495.00"))
+        self.assertTrue(fluent.has_mrp_discount)
+        self.assertEqual(fluent.mrp_discount_percent, 20)
+
+        # DB constraint forbids mrp < price
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Book.objects.filter(pk=fluent.pk).update(mrp=Decimal("500.00"))
+
+        # Fiction book inherits both MRP and the seeded 10% Fiction Shelf offer
+        guide = Book.objects.get(slug="the-guide")
+        pricing = get_book_effective_pricing(guide, user=self.user)
+        self.assertEqual(pricing["selling_price"], Decimal("325.00"))
+        self.assertEqual(pricing["effective_price"], Decimal("292.50"))
+        self.assertEqual(pricing["strike_price"], Decimal("425.00"))
+        self.assertEqual(pricing["offer_badge"], "10% OFF")
+
+        # Home promo strip shows public coupon WELCOME15 and eligible VIPREADER20, never SECRET50
+        self.client.login(username="reader", password="Reader@12345")
+        home_res = self.client.get(reverse("catalogue:home"))
+        self.assertContains(home_res, "WELCOME15")
+        self.assertContains(home_res, "VIPREADER20")
+        self.assertNotContains(home_res, "SECRET50")
+
+        # Anonymous storefront never leaks SECRET50 or user-targeted VIPREADER20
+        self.client.logout()
+        anon_home = self.client.get(reverse("catalogue:home"))
+        self.assertContains(anon_home, "WELCOME15")
+        self.assertNotContains(anon_home, "VIPREADER20")
+        self.assertNotContains(anon_home, "SECRET50")

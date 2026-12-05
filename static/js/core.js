@@ -479,6 +479,17 @@
             const message =
                 trigger.dataset.message || "Sample archival notification triggered.";
             showToast(message, variant);
+        } else if (action === "copy-code") {
+            const code = (trigger.dataset.copyCode || "").trim();
+            if (!code) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(
+                    () => showToast(`Copied promo code "${code}" to clipboard.`, "success"),
+                    () => showToast(`Promo code: ${code}`, "info")
+                );
+            } else {
+                showToast(`Promo code: ${code}`, "info");
+            }
         } else if (action === "confirm-cancel") {
             event.preventDefault();
             closeConfirmDialog(false);

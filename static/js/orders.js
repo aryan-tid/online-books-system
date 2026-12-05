@@ -127,16 +127,44 @@
         });
     }
 
-    function updateCartSummaryDOM(cartCount, totalAmount) {
+    function updateCartSummaryDOM(data) {
         const countEl = document.getElementById("cart-summary-count");
         const subtotalEl = document.getElementById("cart-summary-subtotal");
+        const discountRowEl = document.getElementById("cart-summary-discount-row");
+        const discountEl = document.getElementById("cart-summary-discount");
+        const deliveryEl = document.getElementById("cart-summary-delivery");
         const totalEl = document.getElementById("cart-summary-total");
+        const progressEl = document.getElementById("delivery-progress-bar");
+        const progressCopyEl = document.getElementById("delivery-progress-copy");
+
         if (countEl) {
-            const count = Number(cartCount) || 0;
+            const count = Number(data.cart_count) || 0;
             countEl.textContent = `${count} item${count === 1 ? "" : "s"}`;
         }
-        if (subtotalEl) subtotalEl.textContent = `\u20B9${formatCurrency(totalAmount)}`;
-        if (totalEl) totalEl.textContent = `\u20B9${formatCurrency(totalAmount)}`;
+        if (subtotalEl) subtotalEl.textContent = `\u20B9${formatCurrency(data.subtotal_amount)}`;
+        const discountAmt = Number(data.discount_amount) || 0;
+        if (discountRowEl && discountEl) {
+            discountRowEl.classList.toggle("is-hidden", discountAmt <= 0);
+            discountEl.textContent = `\u2212\u20B9${formatCurrency(discountAmt)}`;
+        }
+        if (deliveryEl) {
+            const fee = Number(data.delivery_fee) || 0;
+            deliveryEl.textContent = fee <= 0 ? "Free" : `\u20B9${formatCurrency(fee)}`;
+        }
+        if (totalEl) totalEl.textContent = `\u20B9${formatCurrency(data.total_amount)}`;
+        if (progressEl && typeof data.free_delivery_pct === "number") {
+            progressEl.value = data.free_delivery_pct;
+            const wrap = progressEl.closest(".delivery-nudge");
+            if (wrap) wrap.classList.toggle("is-unlocked", Boolean(data.free_delivery_unlocked));
+        }
+        if (progressCopyEl) {
+            progressCopyEl.textContent = data.free_delivery_unlocked
+                ? "Free Archival Delivery unlocked! (Orders \u20B9499+)"
+                : `Add \u20B9${formatCurrency(data.free_delivery_remaining)} more for Free Delivery (orders below \u20B9499 incur \u20B949)`;
+        }
+        if (data.coupon_error && window.OBS) {
+            window.OBS.showToast(data.coupon_error, "warning");
+        }
     }
 
     async function handleAddToCart(trigger) {
@@ -233,7 +261,7 @@
 
             if (data.removed) {
                 row.remove();
-                updateCartSummaryDOM(data.cart_count, data.total_amount);
+                updateCartSummaryDOM(data);
                 window.OBS.showToast("Item removed from your cart.", "info");
                 if (Number(data.cart_count) === 0) window.location.reload();
                 return;
@@ -242,7 +270,7 @@
             if (qtyEl) qtyEl.textContent = String(data.item_qty);
             const subtotalEl = row.querySelector(".cart-item-subtotal");
             if (subtotalEl) subtotalEl.textContent = `\u20B9${formatCurrency(data.sub_total)}`;
-            updateCartSummaryDOM(data.cart_count, data.total_amount);
+            updateCartSummaryDOM(data);
         } catch (err) {
             if (err && err.status === 401 && window.OBS.redirectToLogin) {
                 window.OBS.redirectToLogin(err.loginUrl);
@@ -264,7 +292,7 @@
             const data = await window.OBS.apiFetch(removeUrl, { method: "POST" });
             updateNavCartBadge(data.cart_count);
             row.remove();
-            updateCartSummaryDOM(data.cart_count, data.total_amount);
+            updateCartSummaryDOM(data);
             window.OBS.showToast("Removed item from cart.", "info");
             if (Number(data.cart_count) === 0) window.location.reload();
         } catch (err) {

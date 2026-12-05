@@ -15,7 +15,12 @@
         </div>
     </td>
     <td data-label="Genre">{{ book.genre.name }}</td>
-    <td data-label="Price" class="num-col">&#8377;{{ book.price }}</td>
+    <td data-label="Price" class="num-col">
+        <strong>&#8377;{{ book.price }}</strong>
+        {% if book.has_mrp_discount %}
+            <div class="form-help"><s>MRP &#8377;{{ book.mrp }}</s> ({{ book.mrp_discount_percent }}% off)</div>
+        {% endif %}
+    </td>
     <td data-label="Stock Status">
         <div class="manage-stock-cell">
             {% if book.stock == 0 %}

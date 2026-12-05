@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Edit Coupon {{ coupon.code }} — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Edit Coupon Code" page_subtitle="Update visibility, target users, redemption caps, or expiry window." %}
+
+    <div class="panel manage-form-panel">
+        {% url 'dashboard:manage_coupon_edit' coupon.pk as edit_url %}
+        {% url 'dashboard:manage_promotions' as promos_url %}
+        {% include "dashboard/_promo_coupon_form.html" with form=form form_action=edit_url submit_label="Save Coupon" cancel_url=promos_url %}
+    </div>
+</section>
+{% endblock %}

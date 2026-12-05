@@ -32,7 +32,10 @@ from .services import (
     checkout_with_address,
     remove_cart_item,
     update_cart_item,
+    validate_and_apply_coupon,
 )
+
+SESSION_COUPON_KEY = "applied_coupon_code"
 
 
 def _extract_quantity(request: HttpRequest, default: Any = 1) -> Any:
@@ -54,10 +57,31 @@ def _unauthenticated_cart_response() -> JsonResponse:
     )
 
 
+def _extract_coupon_code(request: HttpRequest) -> str:
+    """Extract normalized promo code from JSON, POST body, or active session."""
+    if request.content_type and "application/json" in request.content_type:
+        try:
+            data = json.loads(request.body.decode("utf-8") or "{}")
+            return str(data.get("code", "")).strip().upper()
+        except (ValueError, TypeError):
+            return ""
+    return str(request.POST.get("coupon_code", "")).strip().upper()
+
+
+def _session_coupon(request: HttpRequest) -> str:
+    return str(request.session.get(SESSION_COUPON_KEY, "")).strip().upper()
+
+
+def _clear_invalid_session_coupon(request: HttpRequest, context: dict[str, Any]) -> None:
+    if context.get("coupon_error") and request.session.get(SESSION_COUPON_KEY):
+        request.session.pop(SESSION_COUPON_KEY, None)
+
+
 @login_required
 def cart_view(request: HttpRequest) -> HttpResponse:
     """Render the user's shopping cart page."""
-    context = get_cart_context(request.user)
+    context = get_cart_context(request.user, coupon_code=_session_coupon(request))
+    _clear_invalid_session_coupon(request, context)
     return render(request, "orders/cart.html", context)
 
 
@@ -67,7 +91,12 @@ def add_to_cart_view(request: HttpRequest, book_id: int) -> JsonResponse:
     if not request.user.is_authenticated:
         return _unauthenticated_cart_response()
     try:
-        payload = add_to_cart(request.user, book_id, quantity=_extract_quantity(request, default=1))
+        payload = add_to_cart(
+            request.user,
+            book_id,
+            quantity=_extract_quantity(request, default=1),
+            coupon_code=_session_coupon(request),
+        )
         return JsonResponse(payload)
     except Book.DoesNotExist:
         return JsonResponse({"error": "Book not found."}, status=404)
@@ -81,7 +110,12 @@ def update_cart_item_view(request: HttpRequest, item_id: int) -> JsonResponse:
     if not request.user.is_authenticated:
         return _unauthenticated_cart_response()
     try:
-        payload = update_cart_item(request.user, item_id, _extract_quantity(request, default=1))
+        payload = update_cart_item(
+            request.user,
+            item_id,
+            _extract_quantity(request, default=1),
+            coupon_code=_session_coupon(request),
+        )
         return JsonResponse(payload)
     except CartItem.DoesNotExist:
         return JsonResponse({"error": "Cart item not found."}, status=404)
@@ -95,12 +129,45 @@ def remove_cart_item_view(request: HttpRequest, item_id: int) -> JsonResponse:
     if not request.user.is_authenticated:
         return _unauthenticated_cart_response()
     try:
-        return JsonResponse(remove_cart_item(request.user, item_id))
+        return JsonResponse(remove_cart_item(request.user, item_id, coupon_code=_session_coupon(request)))
     except CartItem.DoesNotExist:
         return JsonResponse({"error": "Cart item not found."}, status=404)
 
 
-def _checkout_initial(user: Any, saved_addresses: list[Any]) -> dict[str, Any]:
+@login_required
+@require_POST
+def apply_coupon_view(request: HttpRequest) -> HttpResponse:
+    """Validate and apply a promo code to the active cart/checkout session."""
+    ajax = is_ajax_request(request)
+    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER") or reverse("orders:cart")
+    try:
+        result = validate_and_apply_coupon(request.user, _extract_coupon_code(request))
+        request.session[SESSION_COUPON_KEY] = result["coupon"].code
+        msg = f'Promo code "{result["coupon"].code}" applied (saved ₹{result["summary"]["discount_amount"]}).'
+        if ajax:
+            return JsonResponse({"ok": True, "message": msg, "code": result["coupon"].code})
+        messages.success(request, msg)
+    except ValidationError as exc:
+        err_msg = get_validation_error_message(exc)
+        if ajax:
+            return JsonResponse({"error": err_msg}, status=422)
+        messages.error(request, err_msg)
+    return redirect(next_url)
+
+
+@login_required
+@require_POST
+def remove_coupon_view(request: HttpRequest) -> HttpResponse:
+    """Remove any applied promo code from the session."""
+    request.session.pop(SESSION_COUPON_KEY, None)
+    if is_ajax_request(request):
+        return JsonResponse({"ok": True, "message": "Promo code removed."})
+    messages.info(request, "Promo code removed.")
+    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER") or reverse("orders:cart")
+    return redirect(next_url)
+
+
+def _checkout_initial(user: Any, saved_addresses: list[Any], coupon_code: str = "") -> dict[str, Any]:
     """Build initial checkout form values from saved address book or user profile."""
     default_addr = next((a for a in saved_addresses if a.is_default), None)
     if default_addr is not None:
@@ -117,6 +184,7 @@ def _checkout_initial(user: Any, saved_addresses: list[Any]) -> dict[str, Any]:
         "shipping_address": user.address,
         "payment_method": Order.PaymentMethod.UPI,
         "label": "Home",
+        "coupon_code": coupon_code,
     }
 
 
@@ -126,6 +194,7 @@ def _handle_checkout_post(request: HttpRequest, checkout_ctx: dict[str, Any], fo
     if form.is_valid():
         try:
             order = checkout_with_address(request.user, form.cleaned_data)
+            request.session.pop(SESSION_COUPON_KEY, None)
             consume_submission_token(request)
             messages.success(request, f"Order #{order.pk} placed successfully.")
             detail_url = reverse("orders:order_detail", kwargs={"order_id": order.pk})
@@ -152,13 +221,19 @@ def checkout_view(request: HttpRequest) -> HttpResponse:
             return JsonResponse({"redirect_url": reverse("orders:order_list"), "message": "This request was already processed."})
         messages.info(request, "This request was already processed.")
         return redirect("orders:order_list")
-    checkout_ctx = get_checkout_context(request.user)
+    coupon_code = _session_coupon(request)
+    checkout_ctx = get_checkout_context(request.user, coupon_code=coupon_code)
+    _clear_invalid_session_coupon(request, checkout_ctx)
     if not checkout_ctx["items"]:
         if ajax:
             return JsonResponse({"error": "Your shopping cart is empty.", "redirect_url": reverse("orders:cart")}, status=400)
         messages.info(request, "Your shopping cart is empty. Add a book before checking out.")
         return redirect("orders:cart")
-    form = CheckoutForm(request.POST or None, user=request.user, initial=_checkout_initial(request.user, checkout_ctx["saved_addresses"]))
+    form = CheckoutForm(
+        request.POST or None,
+        user=request.user,
+        initial=_checkout_initial(request.user, checkout_ctx["saved_addresses"], checkout_ctx["applied_coupon_code"]),
+    )
     if request.method == "POST":
         return _handle_checkout_post(request, checkout_ctx, form)
     return render(request, "orders/checkout.html", {**checkout_ctx, "form": form})

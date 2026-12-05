@@ -380,3 +380,26 @@ class AccountsViewTests(TestCase):
             {"username": "reader", "password": "Reader@12345", "next": "https://evil.example.com/phish"},
         )
         self.assertRedirects(evil_post, reverse("catalogue:home"), fetch_redirect_response=False)
+
+    def test_admin_login_redirects_directly_to_manage_overview_without_next(self) -> None:
+        User.objects.create_user(
+            username="admin_direct",
+            email="admin_direct@example.com",
+            password="StrongPassword!1",
+            role=User.Role.ADMIN,
+            is_staff=True,
+        )
+        login_url = reverse("accounts:login")
+        admin_res = self.client.post(
+            login_url,
+            {"username": "admin_direct", "password": "StrongPassword!1"},
+        )
+        self.assertRedirects(admin_res, reverse("dashboard:manage_overview"), fetch_redirect_response=False)
+
+        self.client.logout()
+        book_list_next = reverse("catalogue:book_list")
+        next_res = self.client.post(
+            login_url,
+            {"username": "admin_direct", "password": "StrongPassword!1", "next": book_list_next},
+        )
+        self.assertRedirects(next_res, book_list_next, fetch_redirect_response=False)

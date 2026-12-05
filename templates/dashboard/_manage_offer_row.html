@@ -1,0 +1,67 @@
+{% load core_tags %}
+<tr id="manage-offer-{{ offer.pk }}" class="manage-table-row">
+    <td data-label="Offer">
+        <strong>{{ offer.title }}</strong>
+        <div class="form-help">
+            {% include "components/_status_badge.html" with label=offer.badge_text variant="warning" %}
+            &middot; {{ offer.get_discount_type_display }}: {{ offer.discount_value }}
+        </div>
+    </td>
+    <td data-label="Scope">
+        <span>{{ offer.get_scope_display }}</span>
+        {% if offer.scope == "GENRE" and offer.genre %}
+            <div class="form-help">{{ offer.genre.name }}</div>
+        {% elif offer.scope == "BOOK" and offer.book %}
+            <div class="form-help">{{ offer.book.title }}</div>
+        {% endif %}
+    </td>
+    <td data-label="Audience">
+        <span>{{ offer.get_target_segment_display }}</span>
+        {% if offer.target_segment == "SPECIFIC_USERS" %}
+            <div class="form-help">{{ offer.allowed_users.all|length }} user{{ offer.allowed_users.all|length|pluralize }}</div>
+        {% endif %}
+    </td>
+    <td data-label="Window">
+        <div class="form-help">{{ offer.valid_from|date:"M j, Y H:i" }}</div>
+        <div class="form-help">&rarr; {{ offer.valid_until|date:"M j, Y H:i" }}</div>
+    </td>
+    <td data-label="Status">
+        {% if offer.is_active %}
+            {% include "components/_status_badge.html" with label="Active" variant="success" %}
+        {% else %}
+            {% include "components/_status_badge.html" with label="Paused" variant="neutral" %}
+        {% endif %}
+    </td>
+    <td data-label="Actions">
+        <div class="manage-inline-actions">
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_offer_toggle' offer.pk %}"
+                data-ajax-form
+                data-swap-target="#manage-offer-{{ offer.pk }}"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    {% if offer.is_active %}Pause{% else %}Activate{% endif %}
+                </button>
+            </form>
+            <a href="{% url 'dashboard:manage_offer_edit' offer.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_offer_delete' offer.pk %}"
+                data-ajax-form
+                data-swap-target="#manage-offer-{{ offer.pk }}"
+                data-confirm-title="Delete Offer"
+                data-confirm="Delete offer '{{ offer.title }}' permanently?"
+                data-confirm-ok="Delete Offer"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <button type="submit" class="btn btn-danger-outline btn-sm">Delete</button>
+            </form>
+        </div>
+    </td>
+</tr>

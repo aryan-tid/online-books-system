@@ -1,0 +1,79 @@
+{% load core_tags %}
+<tr id="manage-coupon-{{ coupon.pk }}" class="manage-table-row">
+    <td data-label="Coupon">
+        <strong class="mono-code">{{ coupon.code }}</strong>
+        <div class="form-help">{{ coupon.description }}</div>
+    </td>
+    <td data-label="Visibility & Audience">
+        {% if coupon.visibility == "UNLISTED" %}
+            {% include "components/_status_badge.html" with label="Unlisted (Secret)" variant="neutral" %}
+        {% elif coupon.visibility == "TARGETED" %}
+            {% include "components/_status_badge.html" with label="Targeted" variant="warning" %}
+        {% else %}
+            {% include "components/_status_badge.html" with label="Public" variant="success" %}
+        {% endif %}
+        <div class="form-help">
+            {{ coupon.get_target_segment_display }}
+            {% if coupon.target_segment == "SPECIFIC_USERS" %}
+                ({{ coupon.allowed_users.all|length }} user{{ coupon.allowed_users.all|length|pluralize }})
+            {% endif %}
+        </div>
+    </td>
+    <td data-label="Discount Rules">
+        <strong>
+            {% if coupon.discount_type == "PERCENTAGE" %}
+                {{ coupon.discount_value }}%
+            {% else %}
+                &#8377;{{ coupon.discount_value }}
+            {% endif %}
+        </strong>
+        <div class="form-help">
+            Min &#8377;{{ coupon.min_order_amount }}
+            {% if coupon.max_discount_amount %} &middot; Cap &#8377;{{ coupon.max_discount_amount }}{% endif %}
+        </div>
+    </td>
+    <td data-label="Usage" class="num-col">
+        <span>{{ coupon.used_count }}{% if coupon.usage_limit %} / {{ coupon.usage_limit }}{% else %} / &infin;{% endif %}</span>
+        <div class="form-help">{{ coupon.per_user_limit }}/user</div>
+    </td>
+    <td data-label="Status">
+        {% if coupon.is_active %}
+            {% include "components/_status_badge.html" with label="Active" variant="success" %}
+        {% else %}
+            {% include "components/_status_badge.html" with label="Paused" variant="neutral" %}
+        {% endif %}
+        <div class="form-help">Ends {{ coupon.valid_until|date:"M j, Y" }}</div>
+    </td>
+    <td data-label="Actions">
+        <div class="manage-inline-actions">
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_coupon_toggle' coupon.pk %}"
+                data-ajax-form
+                data-swap-target="#manage-coupon-{{ coupon.pk }}"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    {% if coupon.is_active %}Pause{% else %}Activate{% endif %}
+                </button>
+            </form>
+            <a href="{% url 'dashboard:manage_coupon_edit' coupon.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+            <form
+                method="post"
+                action="{% url 'dashboard:manage_coupon_delete' coupon.pk %}"
+                data-ajax-form
+                data-swap-target="#manage-coupon-{{ coupon.pk }}"
+                data-confirm-title="Delete Coupon"
+                data-confirm="Delete promo code '{{ coupon.code }}'? Existing orders keep their saved discount total."
+                data-confirm-ok="Delete Coupon"
+                class="manage-inline-form"
+            >
+                {% csrf_token %}
+                {% idempotency_token %}
+                <button type="submit" class="btn btn-danger-outline btn-sm">Delete</button>
+            </form>
+        </div>
+    </td>
+</tr>

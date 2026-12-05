@@ -82,9 +82,25 @@
         </div>
 
         <div class="invoice-total-block">
-            <div class="invoice-total-inner">
-                <span>Grand Total</span>
-                <span>&#8377;{{ order.total_amount }}</span>
+            <div class="invoice-summary-stack">
+                <div class="summary-row">
+                    <span>Merchandise Subtotal</span>
+                    <span>&#8377;{% if order.subtotal_amount > 0 %}{{ order.subtotal_amount }}{% else %}{{ order.total_amount }}{% endif %}</span>
+                </div>
+                {% if order.discount_amount > 0 %}
+                    <div class="summary-row summary-row--discount">
+                        <span>Promo Discount{% if order.coupon %} ({{ order.coupon.code }}){% endif %}</span>
+                        <span>&minus;&#8377;{{ order.discount_amount }}</span>
+                    </div>
+                {% endif %}
+                <div class="summary-row">
+                    <span>Archival Delivery</span>
+                    <span>{% if order.delivery_fee <= 0 %}Free{% else %}&#8377;{{ order.delivery_fee }}{% endif %}</span>
+                </div>
+                <div class="invoice-total-inner">
+                    <span>Grand Total</span>
+                    <span>&#8377;{{ order.total_amount }}</span>
+                </div>
             </div>
         </div>
     </article>

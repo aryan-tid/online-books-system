@@ -3,18 +3,7 @@
    RULE: Zero raw color values allowed. Reference var(--token) only.
    ========================================================================== */
 
-/* Accessible Visually-Hidden Utility */
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
+/* .sr-only / .visually-hidden inherited globally from base.css */
 
 .section-action-link {
     font-size: var(--text-sm);

@@ -16,7 +16,15 @@ from apps.accounts.services import save_user_address
 from apps.catalogue.models import Book
 from apps.reading.models import ReadingList
 
-from .models import Cart, CartItem, Order, OrderItem, Payment
+from .models import Cart, CartItem, Coupon, Order, OrderItem, Payment
+from .selectors import (
+    _get_user_promo_eligibility_context,
+    calculate_cart_summary,
+    calculate_delivery_fee,
+    evaluate_coupon_for_subtotal,
+    get_active_offers_for_user,
+    get_book_effective_pricing,
+)
 
 User = get_user_model()
 
@@ -55,12 +63,41 @@ def _insufficient_stock_message(book: Book) -> str:
     return f'Only {book.stock} {unit} of "{book.title}" available.'
 
 
-def _compute_cart_summary(cart: Cart) -> tuple[int, Decimal]:
-    """Compute total item count and total amount for a cart using one query."""
-    items = list(cart.items.select_related("book"))
-    cart_count = sum(item.quantity for item in items)
-    total_amount = sum((item.sub_total for item in items), Decimal("0.00"))
-    return cart_count, total_amount
+def _build_cart_mutation_payload(
+    user: User,
+    *,
+    coupon_code: str | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    """Build normalized AJAX cart payload reflecting active offers, coupons, and delivery fee."""
+    summary = calculate_cart_summary(user, coupon_code=coupon_code)
+    return {
+        "cart_count": summary["cart_count"],
+        "subtotal_amount": summary["subtotal_amount"],
+        "discount_amount": summary["discount_amount"],
+        "net_merchandise_total": summary["net_merchandise_total"],
+        "delivery_fee": summary["delivery_fee"],
+        "free_delivery_remaining": summary["free_delivery_remaining"],
+        "free_delivery_pct": summary["free_delivery_pct"],
+        "free_delivery_unlocked": summary["free_delivery_unlocked"],
+        "applied_coupon_code": summary["applied_coupon_code"],
+        "coupon_error": summary["coupon_error"],
+        "total_amount": summary["total_amount"],
+        **extra,
+    }
+
+
+def validate_and_apply_coupon(user: User, code: str) -> dict[str, Any]:
+    """Validate promo code eligibility against user and current cart, returning summary."""
+    normalized = str(code or "").strip().upper()
+    if not normalized:
+        raise ValidationError("Please enter a promo code.")
+    summary = calculate_cart_summary(user, coupon_code=normalized)
+    if summary["cart_count"] <= 0:
+        raise ValidationError("Add at least one book to your cart before applying a promo code.")
+    if summary["coupon_error"]:
+        raise ValidationError(summary["coupon_error"])
+    return {"coupon": summary["applied_coupon"], "summary": summary}
 
 
 def _get_or_create_locked_cart(user: User) -> Cart:
@@ -76,7 +113,12 @@ def _get_or_create_locked_cart(user: User) -> Cart:
 
 
 @transaction.atomic
-def add_to_cart(user: User, book_id: int, quantity: int = 1) -> dict[str, Any]:
+def add_to_cart(
+    user: User,
+    book_id: int,
+    quantity: int = 1,
+    coupon_code: str | None = None,
+) -> dict[str, Any]:
     """Add copies of a book to the user's cart with canonical Cart -> CartItem -> Book locking."""
     parsed_qty = _parse_quantity(quantity, allow_zero_or_negative=False)
     cart = _get_or_create_locked_cart(user)
@@ -94,19 +136,23 @@ def add_to_cart(user: User, book_id: int, quantity: int = 1) -> dict[str, Any]:
     else:
         cart_item = CartItem.objects.create(cart=cart, book=book, quantity=new_qty)
 
-    cart_count, total_amount = _compute_cart_summary(cart)
-    return {
-        "cart_count": cart_count,
-        "total_amount": total_amount,
-        "item_id": cart_item.pk,
-        "item_qty": new_qty,
-        "book_id": book.pk,
-        "book_title": book.title,
-    }
+    return _build_cart_mutation_payload(
+        user,
+        coupon_code=coupon_code,
+        item_id=cart_item.pk,
+        item_qty=new_qty,
+        book_id=book.pk,
+        book_title=book.title,
+    )
 
 
 @transaction.atomic
-def update_cart_item(user: User, item_id: int, quantity: int) -> dict[str, Any]:
+def update_cart_item(
+    user: User,
+    item_id: int,
+    quantity: int,
+    coupon_code: str | None = None,
+) -> dict[str, Any]:
     """Update a cart item's quantity (or delete when <= 0) with canonical lock order."""
     parsed_qty = _parse_quantity(quantity, allow_zero_or_negative=True)
     cart = Cart.objects.select_for_update().filter(user=user).first()
@@ -116,15 +162,14 @@ def update_cart_item(user: User, item_id: int, quantity: int) -> dict[str, Any]:
 
     if parsed_qty <= 0:
         item.delete()
-        cart_count, total_amount = _compute_cart_summary(cart)
-        return {
-            "cart_count": cart_count,
-            "total_amount": total_amount,
-            "item_id": item_id,
-            "item_qty": 0,
-            "sub_total": Decimal("0.00"),
-            "removed": True,
-        }
+        return _build_cart_mutation_payload(
+            user,
+            coupon_code=coupon_code,
+            item_id=item_id,
+            item_qty=0,
+            sub_total=Decimal("0.00"),
+            removed=True,
+        )
 
     book = Book.objects.select_for_update().get(pk=item.book_id)
     if book.stock < parsed_qty:
@@ -132,33 +177,36 @@ def update_cart_item(user: User, item_id: int, quantity: int) -> dict[str, Any]:
 
     item.quantity = parsed_qty
     item.save(update_fields=["quantity"])
-    sub_total = book.price * parsed_qty
-    cart_count, total_amount = _compute_cart_summary(cart)
-    return {
-        "cart_count": cart_count,
-        "total_amount": total_amount,
-        "item_id": item.pk,
-        "item_qty": parsed_qty,
-        "sub_total": sub_total,
-        "removed": False,
-    }
+    unit_price = get_book_effective_pricing(book, user=user)["effective_price"]
+    sub_total = (unit_price * parsed_qty).quantize(Decimal("0.01"))
+    return _build_cart_mutation_payload(
+        user,
+        coupon_code=coupon_code,
+        item_id=item.pk,
+        item_qty=parsed_qty,
+        sub_total=sub_total,
+        removed=False,
+    )
 
 
 @transaction.atomic
-def remove_cart_item(user: User, item_id: int) -> dict[str, Any]:
+def remove_cart_item(
+    user: User,
+    item_id: int,
+    coupon_code: str | None = None,
+) -> dict[str, Any]:
     """Remove an item from the user's cart with canonical Cart -> CartItem lock order."""
     cart = Cart.objects.select_for_update().filter(user=user).first()
     if cart is None:
         raise CartItem.DoesNotExist("Cart item not found.")
     item = CartItem.objects.select_for_update().get(pk=item_id, cart=cart)
     item.delete()
-    cart_count, total_amount = _compute_cart_summary(cart)
-    return {
-        "cart_count": cart_count,
-        "total_amount": total_amount,
-        "item_id": item_id,
-        "removed": True,
-    }
+    return _build_cart_mutation_payload(
+        user,
+        coupon_code=coupon_code,
+        item_id=item_id,
+        removed=True,
+    )
 
 
 @transaction.atomic
@@ -167,6 +215,7 @@ def place_order(
     shipping_address: str,
     payment_method: str,
     expected_total: Decimal | None = None,
+    coupon_code: str | None = None,
 ) -> Order:
     """Atomically convert the user's cart into an Order, OrderItems, and Payment."""
     cleaned_address = (shipping_address or "").strip()
@@ -193,35 +242,81 @@ def place_order(
         for book in Book.objects.select_for_update().filter(pk__in=book_ids).order_by("pk")
     }
 
-    total_amount = Decimal("0.00")
+    normalized_coupon = str(coupon_code or "").strip().upper()
+    locked_coupon: Coupon | None = None
+    if normalized_coupon:
+        locked_coupon = (
+            Coupon.objects.select_for_update()
+            .filter(code=normalized_coupon)
+            .prefetch_related("allowed_users")
+            .first()
+        )
+        if locked_coupon is None:
+            raise ValidationError("Promo code not found. Please remove or re-apply it.")
+
+    user_ctx = _get_user_promo_eligibility_context(user)
+    active_offers = get_active_offers_for_user(user, user_ctx=user_ctx)
+    subtotal_amount = Decimal("0.00")
+    line_prices: dict[int, Decimal] = {}
     for item in cart_items:
         book = locked_books[item.book_id]
         if book.stock < item.quantity:
             raise InsufficientStockError(_insufficient_stock_message(book))
-        total_amount += book.price * item.quantity
+        unit_price = get_book_effective_pricing(
+            book,
+            user=user,
+            active_offers=active_offers,
+            user_ctx=user_ctx,
+        )["effective_price"]
+        line_prices[item.book_id] = unit_price
+        subtotal_amount += (unit_price * item.quantity).quantize(Decimal("0.01"))
+
+    discount_amount = Decimal("0.00")
+    if locked_coupon is not None:
+        discount_amount, coupon_error = evaluate_coupon_for_subtotal(
+            user,
+            locked_coupon,
+            subtotal_amount,
+            user_ctx=user_ctx,
+        )
+        if coupon_error:
+            raise ValidationError(coupon_error)
+
+    net_merchandise_total = max(Decimal("0.00"), subtotal_amount - discount_amount)
+    delivery_fee = calculate_delivery_fee(net_merchandise_total)
+    total_amount = (net_merchandise_total + delivery_fee).quantize(Decimal("0.01"))
 
     if expected_total is not None and total_amount != expected_total:
         raise ValidationError(
-            "Cart items or book prices changed since you opened checkout. "
+            "Cart items or prices changed since you opened checkout. "
             "Please review your updated order summary."
         )
 
     order = Order.objects.create(
         user=user,
+        subtotal_amount=subtotal_amount,
+        discount_amount=discount_amount,
+        delivery_fee=delivery_fee,
         total_amount=total_amount,
+        coupon=locked_coupon,
         status=Order.Status.PLACED,
         payment_method=normalized_method,
         shipping_address=cleaned_address,
     )
 
+    if locked_coupon is not None:
+        locked_coupon.used_count += 1
+        locked_coupon.save(update_fields=["used_count"])
+
     for item in cart_items:
         book = locked_books[item.book_id]
-        line_total = book.price * item.quantity
+        unit_price = line_prices[item.book_id]
+        line_total = (unit_price * item.quantity).quantize(Decimal("0.01"))
         OrderItem.objects.create(
             order=order,
             book=book,
             quantity=item.quantity,
-            unit_price=book.price,
+            unit_price=unit_price,
             sub_total=line_total,
         )
         book.stock -= item.quantity
@@ -305,6 +400,12 @@ def restore_order_stock_and_cancel(order: Order) -> Order:
     order.status = Order.Status.CANCELLED
     order.save(update_fields=["status"])
 
+    if order.coupon_id:
+        locked_coupon = Coupon.objects.select_for_update().filter(pk=order.coupon_id).first()
+        if locked_coupon is not None and locked_coupon.used_count > 0:
+            locked_coupon.used_count -= 1
+            locked_coupon.save(update_fields=["used_count"])
+
     payment = Payment.objects.filter(order=order).first()
     if payment is not None:
         was_paid = payment.status == Payment.Status.COMPLETED
@@ -330,6 +431,7 @@ def checkout_with_address(user: User, cleaned_data: dict[str, Any]) -> Order:
         cleaned_data["shipping_address"],
         cleaned_data["payment_method"],
         expected_total=cleaned_data.get("expected_total"),
+        coupon_code=cleaned_data.get("coupon_code"),
     )
 
 

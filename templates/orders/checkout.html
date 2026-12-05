@@ -30,6 +30,7 @@
                 {% csrf_token %}
                 {% idempotency_token %}
                 <input type="hidden" name="expected_total" value="{{ total_amount }}">
+                <input type="hidden" name="coupon_code" value="{{ applied_coupon_code }}">
 
                 {% include "components/_form_errors.html" with form=form %}
 
@@ -197,10 +198,14 @@
                         <span class="checkout-item-name">
                             {{ item.book.title }} &times; {{ item.quantity }}
                         </span>
-                        <span class="checkout-item-amount">&#8377;{{ item.sub_total }}</span>
+                        <span class="checkout-item-amount">&#8377;{{ item.effective_sub_total }}</span>
                     </li>
                 {% endfor %}
             </ul>
+
+            {% include "components/_delivery_progress.html" %}
+            {% url 'orders:checkout' as checkout_next_url %}
+            {% include "components/_coupon_drawer.html" with next_url=checkout_next_url input_id="checkout-promo-input" %}
 
             <div class="summary-rows">
                 <div class="summary-row">
@@ -208,8 +213,18 @@
                     <span>{{ cart_count }} item{{ cart_count|pluralize }}</span>
                 </div>
                 <div class="summary-row">
-                    <span>Delivery</span>
-                    <span>Free</span>
+                    <span>Merchandise Subtotal</span>
+                    <span>&#8377;{{ subtotal_amount }}</span>
+                </div>
+                {% if discount_amount > 0 %}
+                    <div class="summary-row summary-row--discount">
+                        <span>Promo Discount{% if applied_coupon %} ({{ applied_coupon.code }}){% endif %}</span>
+                        <span>&minus;&#8377;{{ discount_amount }}</span>
+                    </div>
+                {% endif %}
+                <div class="summary-row">
+                    <span>Archival Delivery</span>
+                    <span>{% if delivery_fee <= 0 %}Free{% else %}&#8377;{{ delivery_fee }}{% endif %}</span>
                 </div>
                 <div class="summary-row summary-row--total">
                     <span>Total Payable</span>

@@ -51,7 +51,16 @@
 
         <div class="book-detail-commerce panel-subtle">
             <div class="book-detail-price-wrap">
-                <span class="book-detail-price">&#8377;{{ book.price }}</span>
+                <div class="book-price-group book-price-group--detail">
+                    <span class="book-detail-price">&#8377;{% if book.pricing %}{{ book.pricing.effective_price }}{% else %}{{ book.price }}{% endif %}</span>
+                    {% if book.pricing and book.pricing.has_discount %}
+                        <s class="book-mrp-strike book-mrp-strike--detail">MRP &#8377;{{ book.pricing.strike_price }}</s>
+                        <span class="book-discount-badge">{% if book.pricing.offer_badge %}{{ book.pricing.offer_badge }} &middot; {% endif %}Save {{ book.pricing.total_savings_pct }}%</span>
+                    {% elif book.has_mrp_discount %}
+                        <s class="book-mrp-strike book-mrp-strike--detail">MRP &#8377;{{ book.mrp }}</s>
+                        <span class="book-discount-badge">Save {{ book.mrp_discount_percent }}%</span>
+                    {% endif %}
+                </div>
                 <span class="book-stock-count">
                     {% if book.is_in_stock %}
                         {{ book.stock }} cop{{ book.stock|pluralize:"y,ies" }} available

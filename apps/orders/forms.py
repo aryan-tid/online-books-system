@@ -146,10 +146,18 @@ class CheckoutForm(forms.Form):
         required=False,
         widget=forms.HiddenInput(),
     )
+    coupon_code = forms.CharField(
+        max_length=32,
+        required=False,
+        widget=forms.HiddenInput(),
+    )
 
     def __init__(self, *args: Any, user: Any = None, **kwargs: Any) -> None:
         self.user = user
         super().__init__(*args, **kwargs)
+
+    def clean_coupon_code(self) -> str:
+        return (self.cleaned_data.get("coupon_code") or "").strip().upper()
 
     def clean_expected_total(self) -> Decimal | None:
         raw = (self.cleaned_data.get("expected_total") or "").strip()

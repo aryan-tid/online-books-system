@@ -3,17 +3,7 @@
    RULE: Zero raw color values allowed. Reference var(--token) only.
    ========================================================================== */
 
-.visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
+/* .sr-only / .visually-hidden inherited globally from base.css */
 
 .btn-danger-outline {
     background-color: var(--bg-surface);
@@ -599,5 +589,27 @@
 
     .manage-taxonomy-edit-grid {
         grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+}
+
+.manage-promo-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.manage-form-columns--two-up {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 540px) {
+    .manage-form-columns--two-up {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 900px) {
+    .manage-form-columns--two-up {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }

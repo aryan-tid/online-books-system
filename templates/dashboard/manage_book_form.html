@@ -75,12 +75,20 @@
                 </div>
             </div>
 
-            <div class="manage-form-columns manage-form-columns--three">
+            <div class="manage-form-columns manage-form-columns--two-up">
                 <div class="form-field">
                     <label for="{{ form.price.id_for_label }}" class="form-label">{{ form.price.label }}</label>
                     {{ form.price }}
                     {% if form.price.errors %}
                         <div class="field-error">{{ form.price.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.mrp.id_for_label }}" class="form-label">{{ form.mrp.label }}</label>
+                    {{ form.mrp }}
+                    {% if form.mrp.errors %}
+                        <div class="field-error">{{ form.mrp.errors }}</div>
                     {% endif %}
                 </div>
 

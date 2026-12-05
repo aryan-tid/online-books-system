@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Promotions & Coupons — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Promotions & Coupons" page_subtitle="Manage storefront Offers and Public, Unlisted (secret), or User-Targeted Coupon codes." %}
+
+    <div class="manage-promo-grid">
+        <div class="panel">
+            <div class="section-header">
+                <div>
+                    <h2>Storefront Offers</h2>
+                    <p class="section-subtitle">Automatic discounts across All Books, specific Genres, or individual Editions.</p>
+                </div>
+            </div>
+            {% url 'dashboard:manage_offer_create' as offer_create_url %}
+            {% include "dashboard/_promo_offer_form.html" with form=offer_form form_action=offer_create_url submit_label="Create Offer" %}
+        </div>
+
+        {% if offers %}
+            <div class="panel manage-table-wrap">
+                <table class="manage-table">
+                    <thead>
+                        <tr>
+                            <th>Offer</th>
+                            <th>Scope</th>
+                            <th>Audience</th>
+                            <th>Window</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for offer in offers %}
+                            {% include "dashboard/_manage_offer_row.html" with offer=offer %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {% include "components/_empty_state.html" with title="No active or scheduled offers yet" description="Use the form above to launch a genre, book, or storewide discount offer." %}
+        {% endif %}
+    </div>
+</section>
+
+<section class="section" data-reveal>
+    <div class="manage-promo-grid">
+        <div class="panel">
+            <div class="section-header">
+                <div>
+                    <h2>Promo Coupons</h2>
+                    <p class="section-subtitle">Public storefront codes, unlisted secret codes, and segment-targeted rewards.</p>
+                </div>
+            </div>
+            {% url 'dashboard:manage_coupon_create' as coupon_create_url %}
+            {% include "dashboard/_promo_coupon_form.html" with form=coupon_form form_action=coupon_create_url submit_label="Create Coupon" %}
+        </div>
+
+        {% if coupons %}
+            <div class="panel manage-table-wrap">
+                <table class="manage-table">
+                    <thead>
+                        <tr>
+                            <th>Code &amp; Summary</th>
+                            <th>Visibility &amp; Audience</th>
+                            <th>Discount Rules</th>
+                            <th class="num-col">Usage</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for coupon in coupons %}
+                            {% include "dashboard/_manage_coupon_row.html" with coupon=coupon %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {% include "components/_empty_state.html" with title="No promo coupons created yet" description="Create a public, unlisted, or user-targeted promo code above." %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

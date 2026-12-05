@@ -1,0 +1,85 @@
+<div class="coupon-box">
+    {% if applied_coupon %}
+        <div class="coupon-applied-bar">
+            <div class="coupon-applied-meta">
+                <div class="coupon-applied-header">
+                    {% include "components/_status_badge.html" with label="Applied" variant="success" %}
+                    <strong class="mono-code coupon-applied-code">{{ applied_coupon.code }}</strong>
+                </div>
+                <span class="coupon-applied-savings">You save &#8377;{{ discount_amount }} on this order</span>
+            </div>
+            <form method="post" action="{% url 'orders:remove_coupon' %}" class="coupon-remove-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <button type="submit" class="btn btn-secondary btn-sm coupon-remove-btn">Remove</button>
+            </form>
+        </div>
+    {% else %}
+        <form method="post" action="{% url 'orders:apply_coupon' %}" class="coupon-apply-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <label for="{{ input_id|default:'promo-code-input' }}" class="sr-only">Promo code</label>
+            <input
+                id="{{ input_id|default:'promo-code-input' }}"
+                type="text"
+                name="coupon_code"
+                class="form-control coupon-input"
+                placeholder="Enter promo code"
+                maxlength="32"
+                autocomplete="off"
+                data-lpignore="true"
+                required
+            >
+            <button type="submit" class="btn btn-secondary btn-sm coupon-apply-btn">Apply</button>
+        </form>
+    {% endif %}
+
+    {% if coupon_error %}
+        <p class="field-error coupon-error-msg" role="alert">{{ coupon_error }}</p>
+    {% endif %}
+
+    {% if eligible_coupons %}
+        <details class="promo-drawer">
+            <summary class="promo-drawer-summary">
+                <span>Available Promo Codes ({{ eligible_coupons|length }})</span>
+                <svg class="promo-drawer-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
+                </svg>
+            </summary>
+            <div class="promo-drawer-list">
+                {% for coupon in eligible_coupons %}
+                    <div class="promo-drawer-item">
+                        <div class="promo-drawer-info">
+                            <div class="promo-drawer-code-row">
+                                <span class="mono-code promo-drawer-code">{{ coupon.code }}</span>
+                                {% if coupon.visibility == "TARGETED" %}
+                                    {% include "components/_status_badge.html" with label="For You" variant="warning" %}
+                                {% endif %}
+                            </div>
+                            <span class="promo-drawer-desc">{{ coupon.description }}</span>
+                            {% if coupon.min_order_shortfall > 0 %}
+                                <span class="promo-shortfall-note">Add &#8377;{{ coupon.min_order_shortfall }} more to unlock</span>
+                            {% endif %}
+                        </div>
+                        <div class="promo-drawer-action">
+                            {% if applied_coupon and applied_coupon.pk == coupon.pk %}
+                                {% include "components/_status_badge.html" with label="Applied" variant="success" %}
+                            {% elif coupon.min_order_shortfall > 0 %}
+                                <button type="button" class="btn btn-secondary btn-sm" disabled>
+                                    Min. &#8377;{{ coupon.min_order_amount|floatformat:0 }}
+                                </button>
+                            {% else %}
+                                <form method="post" action="{% url 'orders:apply_coupon' %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ next_url }}">
+                                    <input type="hidden" name="coupon_code" value="{{ coupon.code }}">
+                                    <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </details>
+    {% endif %}
+</div>

@@ -14,7 +14,7 @@ from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 
 from apps.catalogue.models import Author, Book, Genre
-from apps.orders.models import Order
+from apps.orders.models import Coupon, Offer, Order
 
 from .services import ALLOWED_ORDER_TRANSITIONS
 
@@ -554,3 +554,35 @@ def get_styleguide_preview_context() -> dict:
         "sample_books": sample_books,
         "color_tokens": color_tokens,
     }
+
+
+def get_admin_promotions_context(tab: str | None = None) -> dict[str, Any]:
+    """Return all Offers and Coupons for the Admin Promotions Console."""
+    offers = list(
+        Offer.objects.select_related("genre", "book")
+        .prefetch_related("allowed_users")
+        .order_by("-created_at", "title")
+    )
+    coupons = list(
+        Coupon.objects.prefetch_related("allowed_users")
+        .order_by("-created_at", "code")
+    )
+    promo_tab = "coupons" if tab == "coupons" else "offers"
+    return {
+        "offers": offers,
+        "coupons": coupons,
+        "promo_tab": promo_tab,
+        "active_manage_tab": "promotions",
+    }
+
+
+def get_admin_offer_row(offer_id: int) -> Offer:
+    """Fetch a single Offer with related genre, book, and allowed users."""
+    queryset = Offer.objects.select_related("genre", "book").prefetch_related("allowed_users")
+    return get_object_or_404(queryset, pk=offer_id)
+
+
+def get_admin_coupon_row(coupon_id: int) -> Coupon:
+    """Fetch a single Coupon with prefetched allowed users."""
+    queryset = Coupon.objects.prefetch_related("allowed_users")
+    return get_object_or_404(queryset, pk=coupon_id)

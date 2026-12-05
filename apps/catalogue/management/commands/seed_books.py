@@ -2,18 +2,32 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from apps.catalogue.covers import build_book_cover_data_uri
 from apps.catalogue.models import Author, Book, Genre, Review
+from apps.orders.models import Coupon, Offer, PromoDiscountType, PromoTargetSegment
 
 User = get_user_model()
 
+SEEDED_MRP_BY_SLUG: dict[str, Decimal] = {
+    "designing-data-intensive-applications": Decimal("1499.00"),
+    "fluent-python": Decimal("1495.00"),
+    "clean-code": Decimal("799.00"),
+    "malgudi-days": Decimal("395.00"),
+    "the-guide": Decimal("425.00"),
+    "the-god-of-small-things": Decimal("499.00"),
+    "database-system-concepts": Decimal("1195.00"),
+    "atomic-habits": Decimal("699.00"),
+    "deep-work": Decimal("599.00"),
+    "indian-polity-for-civil-services": Decimal("950.00"),
+}
 
 GENRES_DATA = [
     {
@@ -670,6 +684,7 @@ class Command(BaseCommand):
                     "genre": genre,
                     "publisher_name": b["publisher_name"],
                     "price": b["price"],
+                    "mrp": SEEDED_MRP_BY_SLUG.get(b["slug"]),
                     "stock": b["stock"],
                     "cover_url": cover_uri,
                     "publication_date": b["publication_date"],
@@ -729,11 +744,82 @@ class Command(BaseCommand):
                 },
             )
 
+        now = timezone.now()
+        promo_start = now - timedelta(days=1)
+        promo_end = now + timedelta(days=60)
+
+        Offer.objects.update_or_create(
+            title="Fiction Shelf Reading Week",
+            defaults={
+                "badge_text": "10% OFF",
+                "scope": Offer.Scope.GENRE,
+                "genre": genres_by_slug["fiction"],
+                "book": None,
+                "target_segment": PromoTargetSegment.ALL_USERS,
+                "discount_type": PromoDiscountType.PERCENTAGE,
+                "discount_value": Decimal("10.00"),
+                "valid_from": promo_start,
+                "valid_until": promo_end,
+                "is_active": True,
+            },
+        )
+
+        Coupon.objects.update_or_create(
+            code="WELCOME15",
+            defaults={
+                "description": "15% off on orders above ₹499 (up to ₹200)",
+                "visibility": Coupon.Visibility.PUBLIC,
+                "target_segment": PromoTargetSegment.ALL_USERS,
+                "discount_type": PromoDiscountType.PERCENTAGE,
+                "discount_value": Decimal("15.00"),
+                "min_order_amount": Decimal("499.00"),
+                "max_discount_amount": Decimal("200.00"),
+                "per_user_limit": 2,
+                "valid_from": promo_start,
+                "valid_until": promo_end,
+                "is_active": True,
+            },
+        )
+        Coupon.objects.update_or_create(
+            code="SECRET50",
+            defaults={
+                "description": "Unlisted ₹50 reward on orders above ₹299",
+                "visibility": Coupon.Visibility.UNLISTED,
+                "target_segment": PromoTargetSegment.ALL_USERS,
+                "discount_type": PromoDiscountType.FIXED,
+                "discount_value": Decimal("50.00"),
+                "min_order_amount": Decimal("299.00"),
+                "max_discount_amount": None,
+                "per_user_limit": 1,
+                "valid_from": promo_start,
+                "valid_until": promo_end,
+                "is_active": True,
+            },
+        )
+        vip_coupon, _ = Coupon.objects.update_or_create(
+            code="VIPREADER20",
+            defaults={
+                "description": "Exclusive 20% VIP reward for Aarav Kulkarni (up to ₹250)",
+                "visibility": Coupon.Visibility.TARGETED,
+                "target_segment": PromoTargetSegment.SPECIFIC_USERS,
+                "discount_type": PromoDiscountType.PERCENTAGE,
+                "discount_value": Decimal("20.00"),
+                "min_order_amount": Decimal("499.00"),
+                "max_discount_amount": Decimal("250.00"),
+                "per_user_limit": 2,
+                "valid_from": promo_start,
+                "valid_until": promo_end,
+                "is_active": True,
+            },
+        )
+        vip_coupon.allowed_users.set([reader_user])
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seeded {Genre.objects.count()} genres, "
                 f"{Author.objects.count()} authors, "
                 f"{Book.objects.count()} books, "
-                f"and {Review.objects.count()} reviews."
+                f"{Review.objects.count()} reviews, "
+                f"and {Coupon.objects.count()} coupons."
             )
         )

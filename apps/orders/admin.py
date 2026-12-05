@@ -6,7 +6,7 @@ from django.contrib import admin
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from django.db.models.functions import Coalesce
 
-from .models import Cart, CartItem, Order, OrderItem, Payment
+from .models import Cart, CartItem, Coupon, Offer, Order, OrderItem, Payment
 
 
 class CartItemInline(admin.TabularInline):
@@ -58,3 +58,19 @@ class PaymentAdmin(admin.ModelAdmin):
     list_display = ("order", "transaction_id", "amount", "status", "paid_at")
     list_filter = ("status", "paid_at")
     search_fields = ("order__id", "transaction_id")
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = ("code", "visibility", "target_segment", "discount_type", "discount_value", "used_count", "is_active")
+    list_filter = ("visibility", "target_segment", "discount_type", "is_active")
+    search_fields = ("code", "description")
+    filter_horizontal = ("allowed_users",)
+
+
+@admin.register(Offer)
+class OfferAdmin(admin.ModelAdmin):
+    list_display = ("title", "badge_text", "scope", "target_segment", "discount_type", "discount_value", "is_active")
+    list_filter = ("scope", "target_segment", "discount_type", "is_active")
+    search_fields = ("title", "badge_text")
+    filter_horizontal = ("allowed_users",)

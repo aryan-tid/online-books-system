@@ -10,6 +10,7 @@ from django.db.models import Avg, Count
 from django.utils import timezone
 
 from apps.catalogue.models import Book
+from apps.orders.selectors import attach_pricing_to_books
 
 from .models import ReadingList, Wishlist
 
@@ -123,6 +124,7 @@ def get_my_library_context(user: User, active_tab: str = "overview") -> dict[str
     ]
 
     recommended_books = get_personalized_recommendations(user, limit=4)
+    attach_pricing_to_books([*annotated_books.values(), *recommended_books], user=user)
 
     return {
         "active_tab": normalized_tab,

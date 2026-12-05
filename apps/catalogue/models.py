@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.core.validators import validate_review_comment
 
@@ -52,6 +52,7 @@ class Book(models.Model):
     )
     publisher_name = models.CharField(max_length=255, blank=True)
     isbn = models.CharField(max_length=13, unique=True)
+    mrp = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
     cover_image = models.ImageField(upload_to="books/covers/", blank=True, null=True)
@@ -68,6 +69,10 @@ class Book(models.Model):
             models.CheckConstraint(
                 condition=Q(price__gte=0),
                 name="book_price_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(mrp__isnull=True) | Q(mrp__gte=F("price")),
+                name="book_mrp_gte_price",
             ),
         ]
 
@@ -90,6 +95,18 @@ class Book(models.Model):
         if self.cover_image:
             return self.cover_image.url
         return self.cover_url
+
+    @property
+    def has_mrp_discount(self) -> bool:
+        """Return True when MRP is set and strictly greater than selling price."""
+        return bool(self.mrp is not None and self.mrp > self.price)
+
+    @property
+    def mrp_discount_percent(self) -> int:
+        """Return rounded percentage discount off MRP."""
+        if not self.has_mrp_discount or not self.mrp:
+            return 0
+        return round(((self.mrp - self.price) / self.mrp) * 100)
 
 
 class Review(models.Model):

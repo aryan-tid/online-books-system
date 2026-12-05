@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import csv
 from typing import Any
 
@@ -12,27 +13,31 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import Author, Book, Genre
 from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
-from apps.orders.models import Order
+from apps.orders.models import Coupon, Offer, Order
 
 from .context_processors import notification_bell
 from .decorators import admin_role_required
-from .forms import AdminAuthorForm, AdminBookForm, AdminGenreForm, AdminUserEditForm
+from .forms import AdminAuthorForm, AdminBookForm, AdminCouponForm, AdminGenreForm, AdminOfferForm, AdminUserEditForm
 from .selectors import (
     build_csv_report,
     get_admin_author_row,
     get_admin_authors_context,
     get_admin_books_context,
+    get_admin_coupon_row,
     get_admin_genre_row,
     get_admin_genres_context,
+    get_admin_offer_row,
     get_admin_order_row,
     get_admin_orders_context,
     get_admin_overview_context,
+    get_admin_promotions_context,
     get_admin_user_row,
     get_admin_users_context,
     get_styleguide_preview_context,
@@ -41,13 +46,19 @@ from .services import (
     adjust_book_stock,
     delete_author_from_admin,
     delete_book_from_admin,
+    delete_coupon_from_admin,
     delete_genre_from_admin,
+    delete_offer_from_admin,
     delete_user_from_admin,
     mark_all_notifications_read,
     mark_notification_read,
     save_author_from_admin,
     save_book_from_admin,
+    save_coupon_from_admin,
     save_genre_from_admin,
+    save_offer_from_admin,
+    toggle_coupon_active,
+    toggle_offer_active,
     toggle_user_role,
     update_order_status,
     update_user_from_admin,
@@ -483,3 +494,157 @@ def manage_author_delete_view(request: HttpRequest, author_id: int) -> HttpRespo
         return render_partial_response(request, "dashboard/_empty_row.html", {}, toast=msg, variant="success")
     messages.success(request, msg)
     return redirect("dashboard:manage_authors")
+
+
+def _promo_window_initial() -> dict[str, Any]:
+    now = timezone.localtime().replace(second=0, microsecond=0)
+    return {"valid_from": now, "valid_until": now + timedelta(days=30), "is_active": True}
+
+
+def _promotions_render(request: HttpRequest, *, offer_form=None, coupon_form=None, promo_tab="offers") -> HttpResponse:
+    ctx = get_admin_promotions_context(tab=promo_tab)
+    ctx["offer_form"] = offer_form or AdminOfferForm(initial=_promo_window_initial())
+    ctx["coupon_form"] = coupon_form or AdminCouponForm(initial={**_promo_window_initial(), "per_user_limit": 1, "min_order_amount": 0})
+    return render(request, "dashboard/manage_promotions.html", ctx)
+
+
+@admin_role_required
+def manage_promotions_view(request: HttpRequest) -> HttpResponse:
+    """Render the Admin Promotions Console with active Offers and Coupons."""
+    return _promotions_render(request, promo_tab=request.GET.get("tab", "offers"))
+
+
+@admin_role_required
+@require_POST
+def manage_offer_create_view(request: HttpRequest) -> HttpResponse:
+    """Create a storefront Offer from the Promotions Console."""
+    if not is_submission_token_valid(request):
+        messages.info(request, "This request was already processed.")
+        return redirect("dashboard:manage_promotions")
+    form = AdminOfferForm(request.POST)
+    if form.is_valid():
+        consume_submission_token(request)
+        offer = save_offer_from_admin(form.cleaned_data)
+        messages.success(request, f'Created offer "{offer.title}".')
+        return redirect("dashboard:manage_promotions")
+    messages.error(request, "Please correct the highlighted offer fields.")
+    return _promotions_render(request, offer_form=form, promo_tab="offers")
+
+
+@admin_role_required
+def manage_offer_edit_view(request: HttpRequest, offer_id: int) -> HttpResponse:
+    """Edit an existing Offer and return to Promotions Console."""
+    offer = get_admin_offer_row(offer_id)
+    form = AdminOfferForm(request.POST or None, instance=offer)
+    if request.method == "POST":
+        if not is_submission_token_valid(request):
+            messages.info(request, "This request was already processed.")
+            return redirect("dashboard:manage_promotions")
+        if form.is_valid():
+            consume_submission_token(request)
+            updated = save_offer_from_admin(form.cleaned_data, offer_id=offer.pk)
+            messages.success(request, f'Updated offer "{updated.title}".')
+            return redirect("dashboard:manage_promotions")
+        messages.error(request, "Please correct the highlighted offer fields.")
+    return render(request, "dashboard/manage_offer_edit.html", {"offer": offer, "form": form, "active_manage_tab": "promotions"})
+
+
+@admin_role_required
+@require_POST
+def manage_offer_toggle_view(request: HttpRequest, offer_id: int) -> HttpResponse:
+    """Toggle an Offer active/paused state via AJAX or PRG."""
+    if not consume_submission_token(request):
+        toast, variant = "This request was already processed.", "info"
+        offer = get_admin_offer_row(offer_id)
+    else:
+        offer = toggle_offer_active(offer_id)
+        toast, variant = f'Offer "{offer.title}" is now {"Active" if offer.is_active else "Paused"}.', "success"
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_offer_row.html", {"offer": offer}, toast=toast, variant=variant)
+    messages.success(request, toast)
+    return redirect("dashboard:manage_promotions")
+
+
+@admin_role_required
+@require_POST
+def manage_offer_delete_view(request: HttpRequest, offer_id: int) -> HttpResponse:
+    """Delete an Offer with idempotency protection."""
+    if not consume_submission_token(request):
+        return redirect("dashboard:manage_promotions")
+    try:
+        title = delete_offer_from_admin(offer_id)
+    except Offer.DoesNotExist:
+        return HttpResponse("Offer not found.", status=404)
+    msg = f'Deleted offer "{title}".'
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_empty_row.html", {}, toast=msg, variant="success")
+    messages.success(request, msg)
+    return redirect("dashboard:manage_promotions")
+
+
+@admin_role_required
+@require_POST
+def manage_coupon_create_view(request: HttpRequest) -> HttpResponse:
+    """Create a Public, Unlisted, or Targeted Coupon."""
+    if not is_submission_token_valid(request):
+        messages.info(request, "This request was already processed.")
+        return redirect("dashboard:manage_promotions")
+    form = AdminCouponForm(request.POST)
+    if form.is_valid():
+        consume_submission_token(request)
+        coupon = save_coupon_from_admin(form.cleaned_data)
+        messages.success(request, f'Created coupon "{coupon.code}".')
+        return redirect("dashboard:manage_promotions")
+    messages.error(request, "Please correct the highlighted coupon fields.")
+    return _promotions_render(request, coupon_form=form, promo_tab="coupons")
+
+
+@admin_role_required
+def manage_coupon_edit_view(request: HttpRequest, coupon_id: int) -> HttpResponse:
+    """Edit an existing Coupon and return to Promotions Console."""
+    coupon = get_admin_coupon_row(coupon_id)
+    form = AdminCouponForm(request.POST or None, instance=coupon)
+    if request.method == "POST":
+        if not is_submission_token_valid(request):
+            messages.info(request, "This request was already processed.")
+            return redirect("dashboard:manage_promotions")
+        if form.is_valid():
+            consume_submission_token(request)
+            updated = save_coupon_from_admin(form.cleaned_data, coupon_id=coupon.pk)
+            messages.success(request, f'Updated coupon "{updated.code}".')
+            return redirect("dashboard:manage_promotions")
+        messages.error(request, "Please correct the highlighted coupon fields.")
+    return render(request, "dashboard/manage_coupon_edit.html", {"coupon": coupon, "form": form, "active_manage_tab": "promotions"})
+
+
+@admin_role_required
+@require_POST
+def manage_coupon_toggle_view(request: HttpRequest, coupon_id: int) -> HttpResponse:
+    """Toggle a Coupon active/paused state via AJAX or PRG."""
+    if not consume_submission_token(request):
+        toast, variant = "This request was already processed.", "info"
+        coupon = get_admin_coupon_row(coupon_id)
+    else:
+        coupon = toggle_coupon_active(coupon_id)
+        toast, variant = f'Coupon "{coupon.code}" is now {"Active" if coupon.is_active else "Paused"}.', "success"
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_coupon_row.html", {"coupon": coupon}, toast=toast, variant=variant)
+    messages.success(request, toast)
+    return redirect("dashboard:manage_promotions")
+
+
+@admin_role_required
+@require_POST
+def manage_coupon_delete_view(request: HttpRequest, coupon_id: int) -> HttpResponse:
+    """Delete a Coupon with idempotency protection."""
+    if not consume_submission_token(request):
+        return redirect("dashboard:manage_promotions")
+    try:
+        code = delete_coupon_from_admin(coupon_id)
+    except Coupon.DoesNotExist:
+        return HttpResponse("Coupon not found.", status=404)
+    msg = f'Deleted coupon "{code}".'
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_empty_row.html", {}, toast=msg, variant="success")
+    messages.success(request, msg)
+    return redirect("dashboard:manage_promotions")

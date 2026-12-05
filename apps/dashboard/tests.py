@@ -726,3 +726,98 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         self.assertEqual(order.status, Order.Status.PROCESSING)
         self.assertEqual(self.book.stock, 4)
         self.assertEqual(order.payment.status, Payment.Status.PENDING)
+
+    def test_admin_book_mrp_validation_and_promotions_crud(self) -> None:
+        from datetime import timedelta
+        from decimal import Decimal
+        from django.utils import timezone
+        from apps.dashboard.forms import AdminBookForm
+        from apps.orders.models import Coupon, Offer, PromoDiscountType, PromoTargetSegment
+
+        self.client.login(username="admin", password="Admin@12345")
+
+        # AdminBookForm rejects MRP lower than Selling Price
+        invalid_book_form = AdminBookForm(
+            data={
+                "title": "Test Edition",
+                "author": self.book.author_id,
+                "genre": self.book.genre_id,
+                "isbn": "9789999999911",
+                "price": "500.00",
+                "mrp": "400.00",
+                "stock": 5,
+                "page_count": 200,
+                "description": "Valid description with plenty of characters.",
+            }
+        )
+        self.assertFalse(invalid_book_form.is_valid())
+        self.assertIn("mrp", invalid_book_form.errors)
+
+        promos_url = reverse("dashboard:manage_promotions")
+        res = self.client.get(promos_url)
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "WELCOME15")
+
+        # Create Coupon via Admin Console
+        now = timezone.localtime().replace(second=0, microsecond=0)
+        tokens_1 = _extract_tokens(res.content.decode("utf-8"))
+        create_coupon_res = self.client.post(
+            reverse("dashboard:manage_coupon_create"),
+            {
+                "submission_token": tokens_1[-1],
+                "code": "SPRING25",
+                "description": "Spring 25% off",
+                "visibility": Coupon.Visibility.PUBLIC,
+                "target_segment": PromoTargetSegment.ALL_USERS,
+                "discount_type": PromoDiscountType.PERCENTAGE,
+                "discount_value": "25.00",
+                "min_order_amount": "300.00",
+                "per_user_limit": 1,
+                "valid_from": now.strftime("%Y-%m-%dT%H:%M"),
+                "valid_until": (now + timedelta(days=15)).strftime("%Y-%m-%dT%H:%M"),
+                "is_active": "on",
+            },
+        )
+        self.assertEqual(create_coupon_res.status_code, 302)
+        spring = Coupon.objects.get(code="SPRING25")
+        self.assertEqual(spring.discount_value, Decimal("25.00"))
+
+        # Create Offer via Admin Console
+        res_2 = self.client.get(promos_url).content.decode("utf-8")
+        create_offer_res = self.client.post(
+            reverse("dashboard:manage_offer_create"),
+            {
+                "submission_token": _extract_tokens(res_2)[0],
+                "title": "Weekend Archive Deal",
+                "badge_text": "₹50 OFF",
+                "scope": Offer.Scope.ALL_BOOKS,
+                "target_segment": PromoTargetSegment.ALL_USERS,
+                "discount_type": PromoDiscountType.FIXED,
+                "discount_value": "50.00",
+                "valid_from": now.strftime("%Y-%m-%dT%H:%M"),
+                "valid_until": (now + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M"),
+                "is_active": "on",
+            },
+        )
+        self.assertEqual(create_offer_res.status_code, 302)
+        offer = Offer.objects.get(title="Weekend Archive Deal")
+
+        # Toggle active & Delete Offer via AJAX
+        res_3 = self.client.get(promos_url).content.decode("utf-8")
+        toggle_res = self.client.post(
+            reverse("dashboard:manage_offer_toggle", kwargs={"offer_id": offer.pk}),
+            {"submission_token": _extract_tokens(res_3)[1]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(toggle_res.status_code, 200)
+        offer.refresh_from_db()
+        self.assertFalse(offer.is_active)
+
+        res_4 = self.client.get(promos_url).content.decode("utf-8")
+        delete_res = self.client.post(
+            reverse("dashboard:manage_offer_delete", kwargs={"offer_id": offer.pk}),
+            {"submission_token": _extract_tokens(res_4)[2]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(delete_res.status_code, 200)
+        self.assertFalse(Offer.objects.filter(pk=offer.pk).exists())

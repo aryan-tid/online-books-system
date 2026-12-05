@@ -1,0 +1,95 @@
+{% load core_tags %}
+<form method="post" action="{{ form_action }}" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% idempotency_token %}
+    {% include "components/_form_errors.html" with form=form %}
+
+    <div class="manage-form-columns">
+        <div class="form-field">
+            <label for="{{ form.code.id_for_label }}" class="form-label">{{ form.code.label }}</label>
+            {{ form.code }}
+            {% if form.code.errors %}<div class="field-error">{{ form.code.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.description.id_for_label }}" class="form-label">{{ form.description.label }}</label>
+            {{ form.description }}
+            {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="manage-form-columns manage-form-columns--three">
+        <div class="form-field">
+            <label for="{{ form.visibility.id_for_label }}" class="form-label">{{ form.visibility.label }}</label>
+            {{ form.visibility }}
+            {% if form.visibility.errors %}<div class="field-error">{{ form.visibility.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.target_segment.id_for_label }}" class="form-label">{{ form.target_segment.label }}</label>
+            {{ form.target_segment }}
+            {% if form.target_segment.errors %}<div class="field-error">{{ form.target_segment.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.allowed_users.id_for_label }}" class="form-label">{{ form.allowed_users.label }}</label>
+            {{ form.allowed_users }}
+            {% if form.allowed_users.errors %}<div class="field-error">{{ form.allowed_users.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="manage-form-columns manage-form-columns--two-up">
+        <div class="form-field">
+            <label for="{{ form.discount_type.id_for_label }}" class="form-label">{{ form.discount_type.label }}</label>
+            {{ form.discount_type }}
+            {% if form.discount_type.errors %}<div class="field-error">{{ form.discount_type.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.discount_value.id_for_label }}" class="form-label">{{ form.discount_value.label }}</label>
+            {{ form.discount_value }}
+            {% if form.discount_value.errors %}<div class="field-error">{{ form.discount_value.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.min_order_amount.id_for_label }}" class="form-label">{{ form.min_order_amount.label }}</label>
+            {{ form.min_order_amount }}
+            {% if form.min_order_amount.errors %}<div class="field-error">{{ form.min_order_amount.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.max_discount_amount.id_for_label }}" class="form-label">{{ form.max_discount_amount.label }}</label>
+            {{ form.max_discount_amount }}
+            {% if form.max_discount_amount.errors %}<div class="field-error">{{ form.max_discount_amount.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="manage-form-columns manage-form-columns--two-up">
+        <div class="form-field">
+            <label for="{{ form.usage_limit.id_for_label }}" class="form-label">{{ form.usage_limit.label }}</label>
+            {{ form.usage_limit }}
+            {% if form.usage_limit.errors %}<div class="field-error">{{ form.usage_limit.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.per_user_limit.id_for_label }}" class="form-label">{{ form.per_user_limit.label }}</label>
+            {{ form.per_user_limit }}
+            {% if form.per_user_limit.errors %}<div class="field-error">{{ form.per_user_limit.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.valid_from.id_for_label }}" class="form-label">{{ form.valid_from.label }}</label>
+            {{ form.valid_from }}
+            {% if form.valid_from.errors %}<div class="field-error">{{ form.valid_from.errors }}</div>{% endif %}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.valid_until.id_for_label }}" class="form-label">{{ form.valid_until.label }}</label>
+            {{ form.valid_until }}
+            {% if form.valid_until.errors %}<div class="field-error">{{ form.valid_until.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <label class="checkbox-field" for="{{ form.is_active.id_for_label }}">
+        {{ form.is_active }}
+        <span>Coupon is currently active</span>
+    </label>
+
+    <div class="btn-group">
+        <button type="submit" class="btn btn-primary btn-sm">{{ submit_label }}</button>
+        {% if cancel_url %}
+            <a href="{{ cancel_url }}" class="btn btn-secondary btn-sm">Cancel</a>
+        {% endif %}
+    </div>
+</form>

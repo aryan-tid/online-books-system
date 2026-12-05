@@ -21,7 +21,7 @@ from apps.core.validators import (
     validate_person_name,
     validate_reading_goal,
 )
-from apps.orders.models import Order, Payment
+from apps.orders.models import Coupon, Offer, Order, Payment, PromoDiscountType, PromoTargetSegment
 
 from .models import Notification
 
@@ -219,6 +219,7 @@ def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = Non
     book.publisher_name = cleaned_data.get("publisher_name", "")
     book.isbn = cleaned_data["isbn"]
     book.price = cleaned_data["price"]
+    book.mrp = cleaned_data.get("mrp")
     book.stock = cleaned_data["stock"]
     book.page_count = cleaned_data["page_count"]
     book.publication_date = cleaned_data.get("publication_date")
@@ -572,6 +573,118 @@ def delete_genre_from_admin(genre_id: int) -> str:
     return name
 
 
+def _validate_promo_business_rules(cleaned_data: dict[str, Any]) -> None:
+    """Enforce domain invariants for Offer/Coupon discount, window, and targeting."""
+    discount_value = cleaned_data.get("discount_value")
+    if discount_value is None or discount_value <= 0:
+        raise ValidationError("Discount value must be greater than zero.")
+    if cleaned_data.get("discount_type") == PromoDiscountType.PERCENTAGE and discount_value > 100:
+        raise ValidationError("Percentage discount cannot exceed 100%.")
+    if cleaned_data["valid_until"] <= cleaned_data["valid_from"]:
+        raise ValidationError("End date/time must be after start date/time.")
+    if cleaned_data.get("target_segment") == PromoTargetSegment.SPECIFIC_USERS:
+        users = cleaned_data.get("allowed_users")
+        if not users or len(list(users)) == 0:
+            raise ValidationError("Specific Users targeting requires at least one user.")
+
+
+@transaction.atomic
+def save_offer_from_admin(cleaned_data: dict[str, Any], offer_id: int | None = None) -> Offer:
+    """Create or update an Offer and its allowed_users M2M assignments atomically."""
+    _validate_promo_business_rules(cleaned_data)
+    scope = cleaned_data["scope"]
+    genre = cleaned_data.get("genre") if scope == Offer.Scope.GENRE else None
+    book = cleaned_data.get("book") if scope == Offer.Scope.BOOK else None
+    if scope == Offer.Scope.GENRE and genre is None:
+        raise ValidationError("Choose a genre for a Genre-scoped offer.")
+    if scope == Offer.Scope.BOOK and book is None:
+        raise ValidationError("Choose a book for a Book-scoped offer.")
+
+    offer = Offer.objects.select_for_update().get(pk=offer_id) if offer_id else Offer()
+    offer.title = cleaned_data["title"].strip()
+    offer.badge_text = cleaned_data["badge_text"].strip()
+    offer.scope = scope
+    offer.genre = genre
+    offer.book = book
+    offer.target_segment = cleaned_data["target_segment"]
+    offer.discount_type = cleaned_data["discount_type"]
+    offer.discount_value = cleaned_data["discount_value"]
+    offer.valid_from = cleaned_data["valid_from"]
+    offer.valid_until = cleaned_data["valid_until"]
+    offer.is_active = bool(cleaned_data.get("is_active", True))
+    offer.save()
+    allowed = cleaned_data.get("allowed_users") if offer.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
+    offer.allowed_users.set(allowed or [])
+    return offer
+
+
+@transaction.atomic
+def toggle_offer_active(offer_id: int) -> Offer:
+    """Toggle an Offer's active flag atomically."""
+    offer = Offer.objects.select_for_update().get(pk=offer_id)
+    offer.is_active = not offer.is_active
+    offer.save(update_fields=["is_active"])
+    return offer
+
+
+@transaction.atomic
+def delete_offer_from_admin(offer_id: int) -> str:
+    """Delete an Offer record atomically."""
+    offer = Offer.objects.select_for_update().get(pk=offer_id)
+    title = offer.title
+    offer.delete()
+    return title
+
+
+@transaction.atomic
+def save_coupon_from_admin(cleaned_data: dict[str, Any], coupon_id: int | None = None) -> Coupon:
+    """Create or update a Coupon and its allowed_users M2M assignments atomically."""
+    _validate_promo_business_rules(cleaned_data)
+    code = str(cleaned_data["code"]).strip().upper()
+    dup_qs = Coupon.objects.filter(code=code)
+    if coupon_id:
+        dup_qs = dup_qs.exclude(pk=coupon_id)
+    if dup_qs.exists():
+        raise ValidationError("A coupon with this code already exists.")
+
+    coupon = Coupon.objects.select_for_update().get(pk=coupon_id) if coupon_id else Coupon()
+    coupon.code = code
+    coupon.description = cleaned_data["description"].strip()
+    coupon.visibility = cleaned_data["visibility"]
+    coupon.target_segment = cleaned_data["target_segment"]
+    coupon.discount_type = cleaned_data["discount_type"]
+    coupon.discount_value = cleaned_data["discount_value"]
+    coupon.min_order_amount = cleaned_data.get("min_order_amount") or 0
+    coupon.max_discount_amount = cleaned_data.get("max_discount_amount")
+    coupon.usage_limit = cleaned_data.get("usage_limit")
+    coupon.per_user_limit = cleaned_data.get("per_user_limit") or 1
+    coupon.valid_from = cleaned_data["valid_from"]
+    coupon.valid_until = cleaned_data["valid_until"]
+    coupon.is_active = bool(cleaned_data.get("is_active", True))
+    coupon.save()
+    allowed = cleaned_data.get("allowed_users") if coupon.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
+    coupon.allowed_users.set(allowed or [])
+    return coupon
+
+
+@transaction.atomic
+def toggle_coupon_active(coupon_id: int) -> Coupon:
+    """Toggle a Coupon's active flag atomically."""
+    coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
+    coupon.is_active = not coupon.is_active
+    coupon.save(update_fields=["is_active"])
+    return coupon
+
+
+@transaction.atomic
+def delete_coupon_from_admin(coupon_id: int) -> str:
+    """Delete a Coupon atomically (historical orders preserve NULL FK via SET_NULL)."""
+    coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
+    code = coupon.code
+    coupon.delete()
+    return code
+
+
 @transaction.atomic
 def save_author_from_admin(cleaned_data: dict[str, Any], author_id: int | None = None) -> Author:
     """Create or update a catalogue Author atomically with unique name validation."""
@@ -615,3 +728,115 @@ def delete_author_from_admin(author_id: int) -> str:
             f'"{name}" cannot be deleted because books reference this author.'
         ) from exc
     return name
+
+
+def _validate_promo_business_rules(cleaned_data: dict[str, Any]) -> None:
+    """Enforce domain invariants for Offer/Coupon discount, window, and targeting."""
+    discount_value = cleaned_data.get("discount_value")
+    if discount_value is None or discount_value <= 0:
+        raise ValidationError("Discount value must be greater than zero.")
+    if cleaned_data.get("discount_type") == PromoDiscountType.PERCENTAGE and discount_value > 100:
+        raise ValidationError("Percentage discount cannot exceed 100%.")
+    if cleaned_data["valid_until"] <= cleaned_data["valid_from"]:
+        raise ValidationError("End date/time must be after start date/time.")
+    if cleaned_data.get("target_segment") == PromoTargetSegment.SPECIFIC_USERS:
+        users = cleaned_data.get("allowed_users")
+        if not users or len(list(users)) == 0:
+            raise ValidationError("Specific Users targeting requires at least one user.")
+
+
+@transaction.atomic
+def save_offer_from_admin(cleaned_data: dict[str, Any], offer_id: int | None = None) -> Offer:
+    """Create or update an Offer and its allowed_users M2M assignments atomically."""
+    _validate_promo_business_rules(cleaned_data)
+    scope = cleaned_data["scope"]
+    genre = cleaned_data.get("genre") if scope == Offer.Scope.GENRE else None
+    book = cleaned_data.get("book") if scope == Offer.Scope.BOOK else None
+    if scope == Offer.Scope.GENRE and genre is None:
+        raise ValidationError("Choose a genre for a Genre-scoped offer.")
+    if scope == Offer.Scope.BOOK and book is None:
+        raise ValidationError("Choose a book for a Book-scoped offer.")
+
+    offer = Offer.objects.select_for_update().get(pk=offer_id) if offer_id else Offer()
+    offer.title = cleaned_data["title"].strip()
+    offer.badge_text = cleaned_data["badge_text"].strip()
+    offer.scope = scope
+    offer.genre = genre
+    offer.book = book
+    offer.target_segment = cleaned_data["target_segment"]
+    offer.discount_type = cleaned_data["discount_type"]
+    offer.discount_value = cleaned_data["discount_value"]
+    offer.valid_from = cleaned_data["valid_from"]
+    offer.valid_until = cleaned_data["valid_until"]
+    offer.is_active = bool(cleaned_data.get("is_active", True))
+    offer.save()
+    allowed = cleaned_data.get("allowed_users") if offer.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
+    offer.allowed_users.set(allowed or [])
+    return offer
+
+
+@transaction.atomic
+def toggle_offer_active(offer_id: int) -> Offer:
+    """Toggle an Offer's active flag atomically."""
+    offer = Offer.objects.select_for_update().get(pk=offer_id)
+    offer.is_active = not offer.is_active
+    offer.save(update_fields=["is_active"])
+    return offer
+
+
+@transaction.atomic
+def delete_offer_from_admin(offer_id: int) -> str:
+    """Delete an Offer record atomically."""
+    offer = Offer.objects.select_for_update().get(pk=offer_id)
+    title = offer.title
+    offer.delete()
+    return title
+
+
+@transaction.atomic
+def save_coupon_from_admin(cleaned_data: dict[str, Any], coupon_id: int | None = None) -> Coupon:
+    """Create or update a Coupon and its allowed_users M2M assignments atomically."""
+    _validate_promo_business_rules(cleaned_data)
+    code = str(cleaned_data["code"]).strip().upper()
+    dup_qs = Coupon.objects.filter(code=code)
+    if coupon_id:
+        dup_qs = dup_qs.exclude(pk=coupon_id)
+    if dup_qs.exists():
+        raise ValidationError("A coupon with this code already exists.")
+
+    coupon = Coupon.objects.select_for_update().get(pk=coupon_id) if coupon_id else Coupon()
+    coupon.code = code
+    coupon.description = cleaned_data["description"].strip()
+    coupon.visibility = cleaned_data["visibility"]
+    coupon.target_segment = cleaned_data["target_segment"]
+    coupon.discount_type = cleaned_data["discount_type"]
+    coupon.discount_value = cleaned_data["discount_value"]
+    coupon.min_order_amount = cleaned_data.get("min_order_amount") or 0
+    coupon.max_discount_amount = cleaned_data.get("max_discount_amount")
+    coupon.usage_limit = cleaned_data.get("usage_limit")
+    coupon.per_user_limit = cleaned_data.get("per_user_limit") or 1
+    coupon.valid_from = cleaned_data["valid_from"]
+    coupon.valid_until = cleaned_data["valid_until"]
+    coupon.is_active = bool(cleaned_data.get("is_active", True))
+    coupon.save()
+    allowed = cleaned_data.get("allowed_users") if coupon.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
+    coupon.allowed_users.set(allowed or [])
+    return coupon
+
+
+@transaction.atomic
+def toggle_coupon_active(coupon_id: int) -> Coupon:
+    """Toggle a Coupon's active flag atomically."""
+    coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
+    coupon.is_active = not coupon.is_active
+    coupon.save(update_fields=["is_active"])
+    return coupon
+
+
+@transaction.atomic
+def delete_coupon_from_admin(coupon_id: int) -> str:
+    """Delete a Coupon atomically (historical orders preserve NULL FK via SET_NULL)."""
+    coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
+    code = coupon.code
+    coupon.delete()
+    return code
