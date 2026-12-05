@@ -153,7 +153,7 @@
     }
 }
 
-/* Genre Quick-Browse Shelf (Horizontal Scroll at 350px, Wrapped Grid on Desktop) */
+/* Genre Quick-Browse Shelf (Horizontal Scroll < 900px, 5-Column Grid on Desktop) */
 .genre-shelf-strip {
     display: flex;
     align-items: stretch;
@@ -173,7 +173,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-3);
     height: 100%;
     padding: var(--space-4);
     background-color: var(--bg-surface);
@@ -195,6 +195,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     min-width: 0;
+    min-height: 2.6em;
 }
 
 .genre-pill-name {
@@ -202,6 +203,7 @@
     font-family: var(--font-serif);
     font-size: var(--text-base);
     font-weight: 600;
+    line-height: 1.3;
     color: var(--text-primary);
 }
 
@@ -224,13 +226,13 @@
     overflow: hidden;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 900px) {
     .genre-shelf-strip {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         align-items: stretch;
         gap: var(--space-4);
-        overflow-x: visible;
+        overflow: visible;
         padding-bottom: 0;
     }
 
