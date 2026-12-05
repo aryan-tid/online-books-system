@@ -40,7 +40,6 @@
                     <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
                     <li><a href="{% url 'catalogue:home' %}#genres" class="nav-link">Genres</a></li>
-                    <li><a href="{% url 'dashboard:styleguide' %}" class="nav-link"{% if request.resolver_match.url_name == 'styleguide' %} aria-current="page"{% endif %}>Styleguide</a></li>
                     <li><a href="/admin/" class="nav-link">Admin</a></li>
                 </ul>
             </nav>
@@ -56,7 +55,7 @@
 
     <footer class="site-footer">
         <div class="container footer-inner">
-            <span>Online Books System &middot; Foundation &amp; Design System</span>
+            <span>Online Books System &mdash; Curated Editions &amp; Personal Reading Archive</span>
             <span>Warm Archival Paper &amp; Ink</span>
         </div>
     </footer>

@@ -105,6 +105,11 @@
         transform: translateY(-2px) rotate(-1.5deg);
     }
 
+    .book-title-link:hover,
+    .book-author-link:hover {
+        color: var(--accent-primary);
+    }
+
     .swatch-card:hover {
         transform: translateY(-2px);
         border-color: var(--border-strong);

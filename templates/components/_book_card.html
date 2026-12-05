@@ -34,15 +34,15 @@
             {% endif %}
         </div>
 
-        <div>
-            <h3 class="book-card-title">
+        <div class="book-card-heading">
+            <h3 class="book-card-title" title="{{ book.title }}">
                 {% if book.id %}
                     <a href="{% url 'catalogue:book_detail' book.slug %}" class="book-title-link">{{ book.title }}</a>
                 {% else %}
                     {{ book.title }}
                 {% endif %}
             </h3>
-            <p class="book-card-author">
+            <p class="book-card-author" title="by {{ book.author.name }}">
                 by
                 {% if book.author.id %}
                     <a href="{% url 'catalogue:author_detail' book.author.id %}" class="book-author-link">{{ book.author.name }}</a>

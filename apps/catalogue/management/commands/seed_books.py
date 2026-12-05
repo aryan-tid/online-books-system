@@ -62,32 +62,32 @@ def build_book_cover_data_uri(
     genre_name: str,
     isbn: str,
 ) -> str:
-    """Build a crisp 2:3 editorial SVG cover encoded as a data URI."""
+    """Build a crisp 200x300 (2:3) editorial SVG cover encoded as a data URI."""
     palette = GENRE_PALETTES.get(genre_slug, GENRE_PALETTES["programming"])
-    wrapped_lines = textwrap.wrap(title, width=16)[:4]
+    wrapped_lines = textwrap.wrap(title, width=15)[:4]
     if len(wrapped_lines) == 4 and len(" ".join(wrapped_lines)) < len(title):
-        wrapped_lines[3] = wrapped_lines[3][:13].rstrip() + "..."
+        wrapped_lines[3] = wrapped_lines[3][:12].rstrip() + "..."
 
     title_tspans = "".join(
-        f'<tspan x="28" dy="{"0" if idx == 0 else "24"}">{html.escape(line)}</tspan>'
+        f'<tspan x="24" dy="{"0" if idx == 0 else "20"}">{html.escape(line)}</tspan>'
         for idx, line in enumerate(wrapped_lines)
     )
     safe_genre = html.escape(genre_name.upper())
     safe_author = html.escape(author_name)
     safe_isbn = html.escape(f"ISBN {isbn[-4:]}")
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360" width="240" height="360" role="img" aria-label="{html.escape(title)}">
-  <rect width="240" height="360" fill="{palette['bg']}"/>
-  <rect x="0" y="0" width="16" height="360" fill="{palette['band']}"/>
-  <rect x="24" y="20" width="196" height="320" fill="none" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1.2"/>
-  <line x1="28" y1="62" x2="212" y2="62" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1"/>
-  <text x="28" y="48" fill="{palette['accent']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.4">{safe_genre[:24]}</text>
-  <text x="28" y="114" fill="{palette['text']}" font-family="Georgia, serif" font-size="20" font-weight="700">{title_tspans}</text>
-  <circle cx="124" cy="248" r="18" fill="none" stroke="{palette['accent']}" stroke-opacity="0.5" stroke-width="1.2"/>
-  <path d="M116 248h16M124 240v16" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1.2"/>
-  <line x1="28" y1="292" x2="212" y2="292" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1"/>
-  <text x="28" y="314" fill="{palette['text']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="11.5" font-weight="600">{safe_author[:26]}</text>
-  <text x="28" y="330" fill="{palette['muted']}" font-family="monospace" font-size="8.5" letter-spacing="0.8">ARCHIVAL EDITION · {safe_isbn}</text>
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300" role="img" aria-label="{html.escape(title)}">
+  <rect width="200" height="300" fill="{palette['bg']}"/>
+  <rect x="0" y="0" width="14" height="300" fill="{palette['band']}"/>
+  <rect x="20" y="16" width="164" height="268" fill="none" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1.1"/>
+  <line x1="24" y1="50" x2="178" y2="50" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1"/>
+  <text x="24" y="38" fill="{palette['accent']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="8.5" font-weight="700" letter-spacing="1.1">{safe_genre[:22]}</text>
+  <text x="24" y="92" fill="{palette['text']}" font-family="Georgia, serif" font-size="16.5" font-weight="700">{title_tspans}</text>
+  <circle cx="102" cy="204" r="15" fill="none" stroke="{palette['accent']}" stroke-opacity="0.5" stroke-width="1.1"/>
+  <path d="M95 204h14M102 197v14" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1.1"/>
+  <line x1="24" y1="244" x2="178" y2="244" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="24" y="262" fill="{palette['text']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="10" font-weight="600">{safe_author[:23]}</text>
+  <text x="24" y="276" fill="{palette['muted']}" font-family="monospace" font-size="7.5" letter-spacing="0.6">ARCHIVAL EDITION · {safe_isbn}</text>
 </svg>"""
     encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
     return f"data:image/svg+xml;base64,{encoded}"
