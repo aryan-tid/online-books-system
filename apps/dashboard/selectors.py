@@ -13,7 +13,7 @@ from django.db.models import Avg, Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 
-from apps.catalogue.models import Book, Genre
+from apps.catalogue.models import Author, Book, Genre
 from apps.orders.models import Order
 
 from .services import ALLOWED_ORDER_TRANSITIONS
@@ -303,6 +303,60 @@ def get_admin_users_context(
             role=cleaned_role if cleaned_role != "ALL" else "",
             q=cleaned_query,
         ),
+    }
+
+
+def get_admin_genre_row(genre_id: int) -> Genre:
+    """Fetch one genre annotated with assigned book count for partial swaps."""
+    return get_object_or_404(
+        Genre.objects.annotate(book_count=Count("books", distinct=True)),
+        pk=genre_id,
+    )
+
+
+def get_admin_genres_context(query: str = "", page_number: str | int = 1) -> dict[str, Any]:
+    """Return filtered, paginated genres annotated with book counts for Admin Taxonomy."""
+    cleaned_query = (query or "").strip()
+    genres = Genre.objects.annotate(book_count=Count("books", distinct=True)).order_by("name")
+    if cleaned_query:
+        genres = genres.filter(
+            Q(name__icontains=cleaned_query) | Q(description__icontains=cleaned_query)
+        )
+    paginator = Paginator(genres, ADMIN_PAGE_SIZE)
+    page_obj = paginator.get_page(page_number)
+    return {
+        "active_manage_tab": "genres",
+        "page_obj": page_obj,
+        "genres": page_obj.object_list,
+        "query": cleaned_query,
+        "base_query_string": _build_query_string(q=cleaned_query),
+    }
+
+
+def get_admin_author_row(author_id: int) -> Author:
+    """Fetch one author annotated with assigned book count for partial swaps."""
+    return get_object_or_404(
+        Author.objects.annotate(book_count=Count("books", distinct=True)),
+        pk=author_id,
+    )
+
+
+def get_admin_authors_context(query: str = "", page_number: str | int = 1) -> dict[str, Any]:
+    """Return filtered, paginated authors annotated with book counts for Admin Taxonomy."""
+    cleaned_query = (query or "").strip()
+    authors = Author.objects.annotate(book_count=Count("books", distinct=True)).order_by("name")
+    if cleaned_query:
+        authors = authors.filter(
+            Q(name__icontains=cleaned_query) | Q(bio__icontains=cleaned_query)
+        )
+    paginator = Paginator(authors, ADMIN_PAGE_SIZE)
+    page_obj = paginator.get_page(page_number)
+    return {
+        "active_manage_tab": "authors",
+        "page_obj": page_obj,
+        "authors": page_obj.object_list,
+        "query": cleaned_query,
+        "base_query_string": _build_query_string(q=cleaned_query),
     }
 
 

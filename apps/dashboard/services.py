@@ -27,6 +27,13 @@ from .models import Notification
 
 User = get_user_model()
 
+ACTIVE_ORDER_STATUSES = {
+    Order.Status.PLACED,
+    Order.Status.PROCESSING,
+    Order.Status.SHIPPED,
+    Order.Status.DELIVERED,
+}
+
 ALLOWED_ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
     Order.Status.PLACED: (
         Order.Status.PROCESSING,
@@ -37,11 +44,27 @@ ALLOWED_ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
     Order.Status.PROCESSING: (
         Order.Status.SHIPPED,
         Order.Status.DELIVERED,
+        Order.Status.PLACED,
         Order.Status.CANCELLED,
     ),
-    Order.Status.SHIPPED: (Order.Status.DELIVERED,),
-    Order.Status.DELIVERED: (),
-    Order.Status.CANCELLED: (),
+    Order.Status.SHIPPED: (
+        Order.Status.DELIVERED,
+        Order.Status.PROCESSING,
+        Order.Status.PLACED,
+        Order.Status.CANCELLED,
+    ),
+    Order.Status.DELIVERED: (
+        Order.Status.SHIPPED,
+        Order.Status.PROCESSING,
+        Order.Status.PLACED,
+        Order.Status.CANCELLED,
+    ),
+    Order.Status.CANCELLED: (
+        Order.Status.PLACED,
+        Order.Status.PROCESSING,
+        Order.Status.SHIPPED,
+        Order.Status.DELIVERED,
+    ),
 }
 
 
@@ -274,9 +297,69 @@ def delete_book_from_admin(book_id: int) -> str:
     return title
 
 
+def _deduct_stock_for_reactivated_order(order: Order) -> None:
+    """Verify stock and re-deduct Book inventory when rolling back from CANCELLED."""
+    order_items = list(order.items.order_by("book_id"))
+    book_ids = [item.book_id for item in order_items]
+    locked_books = {
+        book.pk: book
+        for book in Book.objects.select_for_update().filter(pk__in=book_ids).order_by("pk")
+    }
+    for item in order_items:
+        book = locked_books[item.book_id]
+        if book.stock < item.quantity:
+            raise ValidationError(
+                f'Cannot restore Order #{order.pk}: only {book.stock} cop{"y" if book.stock == 1 else "ies"} of "{book.title}" in stock (needs {item.quantity}).'
+            )
+    for item in order_items:
+        book = locked_books[item.book_id]
+        book.stock -= item.quantity
+        book.save(update_fields=["stock"])
+
+
+def _sync_payment_on_admin_status_change(order: Order, previous_status: str, new_status: str) -> None:
+    """Keep Payment status consistent across cancellations, rollbacks, and deliveries."""
+    payment = Payment.objects.select_for_update().filter(order=order).first()
+    if payment is None:
+        return
+
+    if previous_status == Order.Status.CANCELLED and new_status in ACTIVE_ORDER_STATUSES:
+        if payment.transaction_id.endswith(" (Refunded)"):
+            payment.transaction_id = payment.transaction_id[: -len(" (Refunded)")]
+        elif payment.transaction_id == "CANCELLED":
+            payment.transaction_id = ""
+
+        if order.payment_method in {Order.PaymentMethod.UPI, Order.PaymentMethod.CARD}:
+            payment.status = Payment.Status.COMPLETED
+            payment.paid_at = payment.paid_at or timezone.now()
+        elif new_status == Order.Status.DELIVERED:
+            payment.status = Payment.Status.COMPLETED
+            payment.paid_at = payment.paid_at or timezone.now()
+        else:
+            payment.status = Payment.Status.PENDING
+            payment.paid_at = None
+        payment.save(update_fields=["status", "transaction_id", "paid_at"])
+        return
+
+    if new_status == Order.Status.DELIVERED and payment.status == Payment.Status.PENDING:
+        payment.status = Payment.Status.COMPLETED
+        payment.paid_at = timezone.now()
+        payment.save(update_fields=["status", "paid_at"])
+    elif (
+        previous_status == Order.Status.DELIVERED
+        and new_status != Order.Status.DELIVERED
+        and order.payment_method == Order.PaymentMethod.COD
+        and payment.status == Payment.Status.COMPLETED
+        and not payment.transaction_id
+    ):
+        payment.status = Payment.Status.PENDING
+        payment.paid_at = None
+        payment.save(update_fields=["status", "paid_at"])
+
+
 @transaction.atomic
 def update_order_status(order_id: int, new_status: str) -> Order:
-    """Advance or cancel an order atomically, restoring stock on cancellation and notifying customer."""
+    """Update or roll back an order status atomically with strict stock & payment consistency."""
     from apps.orders.services import restore_order_stock_and_cancel
 
     order = Order.objects.select_for_update().get(pk=order_id)
@@ -287,7 +370,8 @@ def update_order_status(order_id: int, new_status: str) -> Order:
     if normalized == order.status:
         raise ValidationError(f"Order #{order.pk} is already in {order.get_status_display()} status.")
 
-    allowed = ALLOWED_ORDER_TRANSITIONS.get(order.status, ())
+    previous_status = order.status
+    allowed = ALLOWED_ORDER_TRANSITIONS.get(previous_status, ())
     if normalized not in allowed:
         raise ValidationError(
             f"Cannot transition Order #{order.pk} from {order.get_status_display()} to {Order.Status(normalized).label}."
@@ -296,14 +380,11 @@ def update_order_status(order_id: int, new_status: str) -> Order:
     if normalized == Order.Status.CANCELLED:
         restore_order_stock_and_cancel(order)
     else:
+        if previous_status == Order.Status.CANCELLED:
+            _deduct_stock_for_reactivated_order(order)
         order.status = normalized
         order.save(update_fields=["status"])
-        if normalized == Order.Status.DELIVERED:
-            payment = Payment.objects.select_for_update().filter(order=order).first()
-            if payment is not None and payment.status == Payment.Status.PENDING:
-                payment.status = Payment.Status.COMPLETED
-                payment.paid_at = timezone.now()
-                payment.save(update_fields=["status", "paid_at"])
+        _sync_payment_on_admin_status_change(order, previous_status, normalized)
 
     order_link = reverse("orders:order_detail", kwargs={"order_id": order.pk})
     status_label = order.get_status_display()
@@ -444,3 +525,93 @@ def delete_user_from_admin(acting_admin: Any, target_user_id: int) -> str:
             f'"{display}" is referenced by protected records and cannot be deleted.'
         ) from exc
     return f'Deleted user "{display}" (@{username}).'
+
+
+@transaction.atomic
+def save_genre_from_admin(cleaned_data: dict[str, Any], genre_id: int | None = None) -> Genre:
+    """Create or update a catalogue Genre atomically with unique name & slug validation."""
+    name = " ".join(str(cleaned_data.get("name") or "").split())
+    if len(name) < 2 or sum(ch.isalpha() for ch in name) < 2:
+        raise ValidationError("Genre name must contain at least 2 alphabetic characters.")
+    description = str(cleaned_data.get("description") or "").strip()
+
+    dup_qs = Genre.objects.filter(name__iexact=name)
+    if genre_id is not None:
+        dup_qs = dup_qs.exclude(pk=genre_id)
+    if dup_qs.exists():
+        raise ValidationError("A genre with this name already exists.")
+
+    if genre_id is not None:
+        genre = Genre.objects.select_for_update().get(pk=genre_id)
+    else:
+        genre = Genre(slug=_unique_genre_slug(name))
+
+    genre.name = name
+    genre.description = description
+    genre.save()
+    return genre
+
+
+@transaction.atomic
+def delete_genre_from_admin(genre_id: int) -> str:
+    """Delete a genre only if no books are currently assigned to it."""
+    genre = Genre.objects.select_for_update().get(pk=genre_id)
+    book_count = genre.books.count()
+    if book_count > 0:
+        unit = "book" if book_count == 1 else "books"
+        raise ValidationError(
+            f'"{genre.name}" cannot be deleted because {book_count} {unit} belong to this genre.'
+        )
+    name = genre.name
+    try:
+        genre.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            f'"{name}" cannot be deleted because books reference it.'
+        ) from exc
+    return name
+
+
+@transaction.atomic
+def save_author_from_admin(cleaned_data: dict[str, Any], author_id: int | None = None) -> Author:
+    """Create or update a catalogue Author atomically with unique name validation."""
+    name = " ".join(str(cleaned_data.get("name") or "").split())
+    if len(name) < 2 or sum(ch.isalpha() for ch in name) < 2:
+        raise ValidationError("Author name must contain at least 2 alphabetic characters.")
+    bio = str(cleaned_data.get("bio") or "").strip()
+
+    dup_qs = Author.objects.filter(name__iexact=name)
+    if author_id is not None:
+        dup_qs = dup_qs.exclude(pk=author_id)
+    if dup_qs.exists():
+        raise ValidationError("An author with this name already exists.")
+
+    if author_id is not None:
+        author = Author.objects.select_for_update().get(pk=author_id)
+    else:
+        author = Author()
+
+    author.name = name
+    author.bio = bio
+    author.save()
+    return author
+
+
+@transaction.atomic
+def delete_author_from_admin(author_id: int) -> str:
+    """Delete an author only if no books are currently assigned to them."""
+    author = Author.objects.select_for_update().get(pk=author_id)
+    book_count = author.books.count()
+    if book_count > 0:
+        unit = "book" if book_count == 1 else "books"
+        raise ValidationError(
+            f'"{author.name}" cannot be deleted because {book_count} {unit} are linked to this author.'
+        )
+    name = author.name
+    try:
+        author.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            f'"{name}" cannot be deleted because books reference this author.'
+        ) from exc
+    return name

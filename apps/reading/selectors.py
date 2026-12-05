@@ -102,6 +102,26 @@ def get_my_library_context(user: User, active_tab: str = "overview") -> dict[str
         else 0
     )
     books_remaining = max(0, annual_reading_goal - completed_this_year)
+
+    total_pages_read = sum((entry.book.page_count or 0) for entry in completed_books)
+    total_completed = len(completed_books)
+    genre_counts: dict[tuple[str, str], int] = {}
+    for entry in completed_books:
+        key = (entry.book.genre.name, entry.book.genre.slug)
+        genre_counts[key] = genre_counts.get(key, 0) + 1
+    genre_breakdown = [
+        {
+            "genre_name": name,
+            "genre_slug": slug,
+            "count": count,
+            "pct": round((count / total_completed) * 100) if total_completed else 0,
+        }
+        for (name, slug), count in sorted(
+            genre_counts.items(),
+            key=lambda item: (-item[1], item[0][0]),
+        )
+    ]
+
     recommended_books = get_personalized_recommendations(user, limit=4)
 
     return {
@@ -111,6 +131,8 @@ def get_my_library_context(user: User, active_tab: str = "overview") -> dict[str
         "annual_reading_goal": annual_reading_goal,
         "progress_pct": progress_pct,
         "books_remaining": books_remaining,
+        "total_pages_read": total_pages_read,
+        "genre_breakdown": genre_breakdown,
         "currently_reading": currently_reading,
         "want_to_read": want_to_read,
         "completed_books": completed_books,

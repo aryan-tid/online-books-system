@@ -290,9 +290,29 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         latest_notif = Notification.objects.filter(user=self.customer).first()
         self.assertIn("Cancelled", latest_notif.title)
 
-        # Cannot advance a cancelled order further
+        # Rolling back CANCELLED -> PROCESSING re-deducts stock and restores UPI payment
+        restored = update_order_status(order.pk, Order.Status.PROCESSING)
+        self.book.refresh_from_db()
+        self.assertEqual(restored.status, Order.Status.PROCESSING)
+        self.assertEqual(self.book.stock, 4)
+        self.assertEqual(restored.payment.status, Payment.Status.COMPLETED)
+        self.assertNotIn("Refunded", restored.payment.transaction_id)
+
+        # Rolling back DELIVERED -> PROCESSING keeps stock unchanged and notifies customer
+        delivered = update_order_status(order.pk, Order.Status.DELIVERED)
+        self.assertEqual(delivered.status, Order.Status.DELIVERED)
+        rolled_back = update_order_status(order.pk, Order.Status.PROCESSING)
+        self.book.refresh_from_db()
+        self.assertEqual(rolled_back.status, Order.Status.PROCESSING)
+        self.assertEqual(self.book.stock, 4)
+
+        # Cannot reactivate CANCELLED order if stock is no longer sufficient
+        update_order_status(order.pk, Order.Status.CANCELLED)
+        adjust_book_stock(self.book.pk, new_stock=1)
         with self.assertRaises(ValidationError):
-            update_order_status(order.pk, Order.Status.SHIPPED)
+            update_order_status(order.pk, Order.Status.PROCESSING)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
 
     def test_csv_report_exports_for_orders_inventory_and_sales(self) -> None:
         add_to_cart(self.customer, self.book.pk, quantity=2)
@@ -580,3 +600,129 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         overview_res = self.client.get(reverse("dashboard:manage_overview"))
         self.assertEqual(overview_res.status_code, 200)
         self.assertContains(overview_res, "star-icon--filled")
+
+    def test_admin_genre_and_author_crud_with_book_assignment_guards(self) -> None:
+        # Customer blocked from /manage/genres/ and /manage/authors/
+        self.client.login(username="reader", password="Reader@12345")
+        self.assertEqual(self.client.get(reverse("dashboard:manage_genres")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("dashboard:manage_authors")).status_code, 403)
+
+        self.client.login(username="admin", password="Admin@12345")
+
+        # Create, edit, and delete an unused Genre
+        genres_html = self.client.get(reverse("dashboard:manage_genres")).content.decode("utf-8")
+        g_token = _extract_tokens(genres_html)[0]
+        create_g = self.client.post(
+            reverse("dashboard:manage_genres"),
+            {"submission_token": g_token, "name": "Historical Essays", "description": "Long-form essays."},
+        )
+        self.assertRedirects(create_g, reverse("dashboard:manage_genres"))
+        new_genre = Genre.objects.get(name="Historical Essays")
+
+        edit_g_page = self.client.get(
+            reverse("dashboard:manage_genre_edit", kwargs={"genre_id": new_genre.pk}),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        edit_g_token = _extract_tokens(edit_g_page.content.decode("utf-8"))[0]
+        self.client.post(
+            reverse("dashboard:manage_genre_edit", kwargs={"genre_id": new_genre.pk}),
+            {"submission_token": edit_g_token, "name": "Modern Essays", "description": "Updated desc."},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        new_genre.refresh_from_db()
+        self.assertEqual(new_genre.name, "Modern Essays")
+
+        # Assigned genre cannot be deleted
+        assigned_genre = self.book.genre
+        g_page_2 = self.client.get(reverse("dashboard:manage_genres")).content.decode("utf-8")
+        g_tokens_2 = _extract_tokens(g_page_2)
+        blocked_g_del = self.client.post(
+            reverse("dashboard:manage_genre_delete", kwargs={"genre_id": assigned_genre.pk}),
+            {"submission_token": g_tokens_2[-1]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(blocked_g_del.status_code, 422)
+        self.assertTrue(Genre.objects.filter(pk=assigned_genre.pk).exists())
+
+        # Unused genre deletes cleanly
+        g_page_3 = self.client.get(reverse("dashboard:manage_genres")).content.decode("utf-8")
+        del_g_url = reverse("dashboard:manage_genre_delete", kwargs={"genre_id": new_genre.pk})
+        del_g_res = self.client.post(
+            del_g_url,
+            {"submission_token": _extract_tokens(g_page_3)[-1]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(del_g_res.status_code, 200)
+        self.assertFalse(Genre.objects.filter(pk=new_genre.pk).exists())
+
+        # Create, edit, and delete guard for Author
+        authors_html = self.client.get(reverse("dashboard:manage_authors")).content.decode("utf-8")
+        a_token = _extract_tokens(authors_html)[0]
+        create_a = self.client.post(
+            reverse("dashboard:manage_authors"),
+            {"submission_token": a_token, "name": "Vikram Seth", "bio": "Indian novelist and poet."},
+        )
+        self.assertRedirects(create_a, reverse("dashboard:manage_authors"))
+        new_author = Author.objects.get(name="Vikram Seth")
+
+        edit_a_page = self.client.get(
+            reverse("dashboard:manage_author_edit", kwargs={"author_id": new_author.pk}),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        edit_a_token = _extract_tokens(edit_a_page.content.decode("utf-8"))[0]
+        self.client.post(
+            reverse("dashboard:manage_author_edit", kwargs={"author_id": new_author.pk}),
+            {"submission_token": edit_a_token, "name": "Vikram Seth II", "bio": "Updated bio."},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        new_author.refresh_from_db()
+        self.assertEqual(new_author.name, "Vikram Seth II")
+
+        assigned_author = self.book.author
+        a_page_2 = self.client.get(reverse("dashboard:manage_authors")).content.decode("utf-8")
+        blocked_a_del = self.client.post(
+            reverse("dashboard:manage_author_delete", kwargs={"author_id": assigned_author.pk}),
+            {"submission_token": _extract_tokens(a_page_2)[-1]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(blocked_a_del.status_code, 422)
+        self.assertTrue(Author.objects.filter(pk=assigned_author.pk).exists())
+
+        a_page_3 = self.client.get(reverse("dashboard:manage_authors")).content.decode("utf-8")
+        del_a_res = self.client.post(
+            reverse("dashboard:manage_author_delete", kwargs={"author_id": new_author.pk}),
+            {"submission_token": _extract_tokens(a_page_3)[-1]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(del_a_res.status_code, 200)
+        self.assertFalse(Author.objects.filter(pk=new_author.pk).exists())
+
+    def test_admin_order_rollback_delivered_and_cancelled_via_manage_orders_view(self) -> None:
+        add_to_cart(self.customer, self.book.pk, quantity=2)
+        order = place_order(
+            self.customer,
+            shipping_address="42 Archival Road, Pune 411001",
+            payment_method=Order.PaymentMethod.COD,
+        )
+        update_order_status(order.pk, Order.Status.DELIVERED)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 4)
+        self.assertEqual(Payment.objects.get(order=order).status, Payment.Status.COMPLETED)
+
+        self.client.login(username="admin", password="Admin@12345")
+        orders_html = self.client.get(reverse("dashboard:manage_orders")).content.decode("utf-8")
+        self.assertIn('<option value="PROCESSING">Processing</option>', orders_html)
+        token = _extract_tokens(orders_html)[0]
+
+        # DELIVERED -> PROCESSING via HTTP rolls back COD payment to PENDING without changing stock
+        res = self.client.post(
+            reverse("dashboard:manage_order_status", kwargs={"order_id": order.pk}),
+            {"submission_token": token, "status": Order.Status.PROCESSING},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(res.status_code, 200)
+        order.refresh_from_db()
+        self.book.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PROCESSING)
+        self.assertEqual(self.book.stock, 4)
+        self.assertEqual(order.payment.status, Payment.Status.PENDING)

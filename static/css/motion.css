@@ -37,7 +37,7 @@
 
 [data-reveal].is-revealed {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
 }
 
 [data-reveal-delay="1"] { transition-delay: calc(1 * var(--stagger-step)); }

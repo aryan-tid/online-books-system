@@ -43,9 +43,7 @@
                     <label class="visually-hidden" for="order-status-{{ order.pk }}">Next status for Order #{{ order.pk }}</label>
                     <select id="order-status-{{ order.pk }}" name="status" class="form-control manage-status-select">
                         {% for opt in order.allowed_transitions %}
-                            {% if opt.value != "CANCELLED" %}
-                                <option value="{{ opt.value }}">{{ opt.label }}</option>
-                            {% endif %}
+                            <option value="{{ opt.value }}">{{ opt.label }}</option>
                         {% endfor %}
                     </select>
                     <button

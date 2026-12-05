@@ -16,6 +16,25 @@
         {% endif %}
     </div>
 
+    {% if total_reviews %}
+        <div class="panel-subtle reviews-rating-summary" aria-label="Rating breakdown">
+            <div class="reviews-score-hero">
+                <strong class="reviews-avg-num">{{ book.avg_rating|floatformat:1 }}</strong>
+                <span class="reviews-avg-scale">out of 5</span>
+                {% include "components/_star_rating.html" with rating=book.avg_rating review_count=book.review_count %}
+            </div>
+            <div class="rating-breakdown-list">
+                {% for row in rating_breakdown %}
+                    <div class="rating-breakdown-row">
+                        <span class="rating-breakdown-label">{{ row.stars }}&#9733;</span>
+                        <progress class="rating-bar-progress" value="{{ row.pct }}" max="100" aria-label="{{ row.stars }} star reviews: {{ row.count }}"></progress>
+                        <span class="rating-breakdown-count">{{ row.count }} ({{ row.pct }}%)</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
     {% if user.is_authenticated %}
         <form
             method="post"

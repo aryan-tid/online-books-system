@@ -6,9 +6,10 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.core.paginator import Paginator
-from django.db.models import Avg, BooleanField, Case, Count, Exists, F, OuterRef, Q, QuerySet, Value, When
+from django.db.models import Avg, BooleanField, Case, Count, Exists, F, OuterRef, Prefetch, Q, QuerySet, Value, When
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 
 from apps.orders.models import Order, OrderItem
 from apps.reading.models import ReadingList, Wishlist
@@ -183,13 +184,37 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
         )
         .order_by("-created_at")
     )
-    related_books = list(
+    more_by_author = list(
         _annotated_books_queryset()
-        .filter(genre=book.genre)
+        .filter(author=book.author)
         .exclude(pk=book.pk)
         .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")[:4]
     )
-    book_ids = [book.pk, *(related.pk for related in related_books)]
+    author_book_ids = {b.pk for b in more_by_author}
+    related_books = list(
+        _annotated_books_queryset()
+        .filter(genre=book.genre)
+        .exclude(pk__in={book.pk, *author_book_ids})
+        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")[:4]
+    )
+    rating_counts = {
+        row["rating"]: row["count"]
+        for row in book.reviews.values("rating").annotate(count=Count("id"))
+    }
+    total_reviews = sum(rating_counts.values())
+    rating_breakdown = [
+        {
+            "stars": stars,
+            "count": rating_counts.get(stars, 0),
+            "pct": round((rating_counts.get(stars, 0) / total_reviews) * 100) if total_reviews else 0,
+        }
+        for stars in (5, 4, 3, 2, 1)
+    ]
+    book_ids = [
+        book.pk,
+        *(b.pk for b in more_by_author),
+        *(related.pk for related in related_books),
+    ]
     states = get_user_book_states(user, book_ids)
     user_review = (
         book.reviews.filter(user=user).first()
@@ -199,7 +224,10 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
     return {
         "book": book,
         "reviews": reviews,
+        "more_by_author": more_by_author,
         "related_books": related_books,
+        "rating_breakdown": rating_breakdown,
+        "total_reviews": total_reviews,
         "user_review": user_review,
         "rating_choices": [5, 4, 3, 2, 1],
         "is_wishlisted": book.pk in states["wishlisted_ids"],
@@ -282,6 +310,137 @@ def get_personalized_recommendations(user: Any, limit: int = 4) -> list[Book]:
 
     scored.sort(key=lambda item: item[0])
     return [book for _, book in scored[:limit]]
+
+
+def _author_initials(name: str) -> str:
+    """Return 1-2 uppercase initials for an author's editorial monogram."""
+    parts = [p for p in str(name or "").replace(".", " ").split() if p]
+    if len(parts) >= 2:
+        return f"{parts[0][0]}{parts[-1][0]}".upper()
+    if parts:
+        return parts[0][:2].upper()
+    return "AU"
+
+
+def get_all_genres_directory(query: str | None = None) -> list[Genre]:
+    """Return genres annotated with counts, avg ratings, and top 3 prefetched books."""
+    cleaned_query = (query or "").strip()
+    top_books_qs = (
+        Book.objects.select_related("author", "genre")
+        .annotate(avg_rating=Avg("reviews__rating"))
+        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")
+    )
+    genres_qs = Genre.objects.annotate(
+        book_count=Count("books", distinct=True),
+        avg_rating=Avg("books__reviews__rating"),
+    ).prefetch_related(Prefetch("books", queryset=top_books_qs, to_attr="prefetched_books"))
+
+    if cleaned_query:
+        genres_qs = genres_qs.filter(
+            Q(name__icontains=cleaned_query) | Q(description__icontains=cleaned_query)
+        )
+
+    genres = list(genres_qs.order_by("name"))
+    for genre in genres:
+        genre.top_books = list(getattr(genre, "prefetched_books", []))[:3]
+    return genres
+
+
+def get_all_authors_directory(
+    query: str | None = None,
+    letter: str | None = None,
+) -> dict[str, Any]:
+    """Return authors annotated with book count & avg rating, filtered by query and A-Z letter."""
+    cleaned_query = (query or "").strip()
+    cleaned_letter = (letter or "").strip().upper()
+    if len(cleaned_letter) != 1 or not cleaned_letter.isalpha() or not cleaned_letter.isascii():
+        cleaned_letter = ""
+
+    authors_qs = Author.objects.annotate(
+        book_count=Count("books", distinct=True),
+        avg_rating=Avg("books__reviews__rating"),
+    )
+    if cleaned_query:
+        authors_qs = authors_qs.filter(
+            Q(name__icontains=cleaned_query) | Q(bio__icontains=cleaned_query)
+        )
+    if cleaned_letter:
+        authors_qs = authors_qs.filter(name__istartswith=cleaned_letter)
+
+    authors = list(authors_qs.order_by("name"))
+    for author in authors:
+        author.initials = _author_initials(author.name)
+
+    return {
+        "authors": authors,
+        "query": cleaned_query,
+        "selected_letter": cleaned_letter,
+        "alphabet": list("ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+    }
+
+
+def get_search_suggestions(query: str | None, limit: int = 5) -> dict[str, Any]:
+    """Return lightweight JSON autocomplete matches for books, genres, and authors."""
+    cleaned = (query or "").strip()
+    if len(cleaned) < 2:
+        return {"query": cleaned, "books": [], "genres": [], "authors": []}
+
+    bounded_limit = max(1, min(int(limit or 5), 10))
+    books_qs = (
+        Book.objects.select_related("author", "genre")
+        .filter(
+            Q(title__icontains=cleaned)
+            | Q(author__name__icontains=cleaned)
+            | Q(isbn__icontains=cleaned)
+        )
+        .order_by("-stock", "title")[:bounded_limit]
+    )
+    genres_qs = (
+        Genre.objects.filter(name__icontains=cleaned)
+        .annotate(book_count=Count("books", distinct=True))
+        .order_by("name")[:2]
+    )
+    authors_qs = (
+        Author.objects.filter(name__icontains=cleaned)
+        .annotate(book_count=Count("books", distinct=True))
+        .order_by("name")[:2]
+    )
+
+    return {
+        "query": cleaned,
+        "books": [
+            {
+                "id": book.pk,
+                "title": book.title,
+                "slug": book.slug,
+                "author_name": book.author.name,
+                "genre_name": book.genre.name,
+                "price": f"{book.price:.2f}",
+                "display_cover": book.display_cover,
+                "is_in_stock": book.is_in_stock,
+                "url": reverse("catalogue:book_detail", kwargs={"slug": book.slug}),
+            }
+            for book in books_qs
+        ],
+        "genres": [
+            {
+                "name": genre.name,
+                "slug": genre.slug,
+                "book_count": genre.book_count,
+                "url": reverse("catalogue:genre_detail", kwargs={"slug": genre.slug}),
+            }
+            for genre in genres_qs
+        ],
+        "authors": [
+            {
+                "id": author.pk,
+                "name": author.name,
+                "book_count": author.book_count,
+                "url": reverse("catalogue:author_detail", kwargs={"author_id": author.pk}),
+            }
+            for author in authors_qs
+        ],
+    }
 
 
 def get_genre_shelf(slug: str, sort_by: str = "newest", user: Any = None) -> dict[str, Any]:

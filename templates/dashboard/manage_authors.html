@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static core_tags %}
+
+{% block title %}Authors Taxonomy — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Authors Taxonomy" page_subtitle="Add, edit, or prune catalogue authors. Authors with published editions cannot be deleted." %}
+
+    <div class="manage-taxonomy-top">
+        <form method="post" action="{% url 'dashboard:manage_authors' %}" class="panel manage-taxonomy-create" novalidate>
+            {% csrf_token %}
+            {% idempotency_token %}
+            <h2>Add New Author</h2>
+            {% include "components/_form_errors.html" with form=form %}
+            <div class="form-field">
+                <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="field-error">{{ form.name.errors }}</div>{% endif %}
+            </div>
+            <div class="form-field">
+                <label for="{{ form.bio.id_for_label }}" class="form-label">{{ form.bio.label }}</label>
+                {{ form.bio }}
+                {% if form.bio.errors %}<div class="field-error">{{ form.bio.errors }}</div>{% endif %}
+            </div>
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary btn-sm">Add Author</button>
+            </div>
+        </form>
+
+        <form method="get" action="{% url 'dashboard:manage_authors' %}" class="panel-subtle manage-taxonomy-search">
+            <h2>Search Authors</h2>
+            <div class="form-field">
+                <label for="manage-authors-q" class="form-label">Keyword</label>
+                <input
+                    id="manage-authors-q"
+                    type="search"
+                    name="q"
+                    value="{{ query }}"
+                    placeholder="Filter authors by name or biography..."
+                    class="form-control"
+                >
+            </div>
+            <div class="manage-filter-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                <a href="{% url 'dashboard:manage_authors' %}" class="btn btn-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="section panel" data-reveal>
+    {% if authors %}
+        <div class="manage-table-wrap">
+            <table class="manage-table">
+                <thead>
+                    <tr>
+                        <th>Author</th>
+                        <th>Biography</th>
+                        <th class="num-col">Books</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for author in authors %}
+                        {% include "dashboard/_manage_author_row.html" with author=author %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Authors pagination" %}
+    {% else %}
+        {% include "components/_empty_state.html" with title="No authors match this filter" description="Clear your search filter or add a new author above." %}
+    {% endif %}
+</section>
+{% endblock %}

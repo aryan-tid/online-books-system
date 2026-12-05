@@ -19,18 +19,25 @@
             </p>
             <form method="get" action="{% url 'catalogue:book_list' %}" class="hero-search-form" role="search">
                 <label for="hero-search-input" class="sr-only">Search books by title, author, or ISBN</label>
-                <input
-                    id="hero-search-input"
-                    type="search"
-                    name="q"
-                    class="form-control hero-search-input"
-                    placeholder="Search by title, author, ISBN, or topic..."
-                    autocomplete="off"
-                >
+                <div class="search-suggest-wrap hero-search-suggest">
+                    <input
+                        id="hero-search-input"
+                        type="search"
+                        name="q"
+                        class="form-control hero-search-input"
+                        placeholder="Search by title, author, ISBN, or topic..."
+                        autocomplete="off"
+                        data-search-suggest="{% url 'catalogue:book_suggest' %}"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="hero-search-listbox"
+                    >
+                </div>
                 <button type="submit" class="btn btn-primary hero-search-btn">Search Catalogue</button>
             </form>
             <div class="hero-quick-links">
                 <a href="{% url 'catalogue:book_list' %}" class="hero-text-link">Browse all titles &rarr;</a>
+                <a href="{% url 'catalogue:author_list' %}" class="hero-text-link">Browse authors &rarr;</a>
                 <a href="{% url 'catalogue:book_list' %}?in_stock=1" class="hero-text-link">In-stock editions &rarr;</a>
             </div>
         </div>
@@ -140,4 +147,8 @@
         {% include "components/_empty_state.html" with title="No recent arrivals yet" description="Catalogue entries will appear here once added." %}
     {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/catalogue.js' %}" defer></script>
 {% endblock %}

@@ -84,4 +84,11 @@
 
     /* Layout */
     --container-max: 1200px;
+
+    /* Canonical Z-Index Scale */
+    --z-sticky: 20;
+    --z-header: 40;
+    --z-dropdown: 60;
+    --z-modal: 90;
+    --z-toast: 110;
 }

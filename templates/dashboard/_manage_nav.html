@@ -26,6 +26,20 @@
         Books
     </a>
     <a
+        href="{% url 'dashboard:manage_genres' %}"
+        class="manage-tab{% if active_manage_tab == 'genres' %} is-active{% endif %}"
+        {% if active_manage_tab == 'genres' %}aria-current="page"{% endif %}
+    >
+        Genres
+    </a>
+    <a
+        href="{% url 'dashboard:manage_authors' %}"
+        class="manage-tab{% if active_manage_tab == 'authors' %} is-active{% endif %}"
+        {% if active_manage_tab == 'authors' %}aria-current="page"{% endif %}
+    >
+        Authors
+    </a>
+    <a
         href="{% url 'dashboard:manage_orders' %}"
         class="manage-tab{% if active_manage_tab == 'orders' %} is-active{% endif %}"
         {% if active_manage_tab == 'orders' %}aria-current="page"{% endif %}

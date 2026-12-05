@@ -12,12 +12,15 @@ from django.urls import reverse
 
 from apps.catalogue.models import Author, Book, Genre, Review
 from apps.catalogue.selectors import (
+    get_all_authors_directory,
+    get_all_genres_directory,
     get_author_profile,
     get_book_detail_with_related,
     get_featured_books,
     get_genre_highlights,
     get_genre_shelf,
     get_personalized_recommendations,
+    get_search_suggestions,
     search_and_filter_books,
 )
 from apps.catalogue.services import submit_book_review
@@ -375,3 +378,53 @@ class VerifiedReviewsAndRecommendationsTests(TestCase):
         lib_res = self.client.get(reverse("reading:my_library"))
         self.assertContains(lib_res, "Recommended for You")
         self.assertContains(lib_res, "Matches your favorite genre: Programming")
+
+    def test_genres_directory_authors_directory_and_search_suggest(self) -> None:
+        genres = get_all_genres_directory()
+        self.assertEqual(len(genres), 5)
+        self.assertTrue(all(len(g.top_books) <= 3 for g in genres))
+
+        filtered_genres = get_all_genres_directory(query="Program")
+        self.assertEqual([g.slug for g in filtered_genres], ["programming"])
+
+        genres_res = self.client.get(reverse("catalogue:genre_list"))
+        self.assertEqual(genres_res.status_code, 200)
+        self.assertTemplateUsed(genres_res, "catalogue/genre_list.html")
+        self.assertContains(genres_res, "Explore Shelf")
+
+        authors_ctx = get_all_authors_directory(letter="M")
+        self.assertTrue(any(a.name.startswith("M") for a in authors_ctx["authors"]))
+        self.assertTrue(all(a.name.upper().startswith("M") for a in authors_ctx["authors"]))
+        self.assertTrue(all(a.initials for a in authors_ctx["authors"]))
+
+        authors_res = self.client.get(reverse("catalogue:author_list"), {"letter": "R"})
+        self.assertEqual(authors_res.status_code, 200)
+        self.assertTemplateUsed(authors_res, "catalogue/author_list.html")
+        self.assertContains(authors_res, "R. K. Narayan")
+
+        # Autocomplete ignores < 2 chars and returns books + genres + authors for >= 2 chars
+        short_payload = get_search_suggestions("a")
+        self.assertEqual(short_payload["books"], [])
+        suggest_res = self.client.get(reverse("catalogue:book_suggest"), {"q": "Python"})
+        self.assertEqual(suggest_res.status_code, 200)
+        data = suggest_res.json()
+        self.assertTrue(any("Python" in b["title"] for b in data["books"]))
+        self.assertTrue(all("url" in b and "price" in b for b in data["books"]))
+
+    def test_book_detail_split_author_genre_shelves_and_rating_breakdown(self) -> None:
+        # Indian Polity by M. Laxmikanth has sibling books by same author and same genre
+        polity = Book.objects.get(slug="indian-polity-for-civil-services")
+        detail_ctx = get_book_detail_with_related(polity.slug, user=self.user)
+        author_ids = {b.pk for b in detail_ctx["more_by_author"]}
+        related_ids = {b.pk for b in detail_ctx["related_books"]}
+        self.assertTrue(author_ids)
+        self.assertTrue(author_ids.isdisjoint(related_ids))
+        self.assertEqual([row["stars"] for row in detail_ctx["rating_breakdown"]], [5, 4, 3, 2, 1])
+        self.assertEqual(detail_ctx["rating_breakdown"][0]["count"], 1)
+        self.assertEqual(detail_ctx["rating_breakdown"][0]["pct"], 100)
+
+        res = self.client.get(reverse("catalogue:book_detail", kwargs={"slug": polity.slug}))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, f"More by {polity.author.name}")
+        self.assertContains(res, f"More in {polity.genre.name}")
+        self.assertContains(res, "rating-bar-progress")

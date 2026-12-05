@@ -207,3 +207,23 @@ class ReadingViewsAndAjaxTests(TestCase):
         self.assertEqual(payload["counts"]["reading"], 1)
         self.assertEqual(payload["counts"]["want_to_read"], 0)
         self.assertEqual(payload["counts"]["completed"], 0)
+
+    def test_my_library_reading_insights_pages_read_and_genre_breakdown(self) -> None:
+        from apps.reading.selectors import get_my_library_context
+
+        second_book = Book.objects.get(slug="malgudi-days")
+        set_reading_status(self.user, self.book.pk, ReadingList.Status.COMPLETED)
+        set_reading_status(self.user, second_book.pk, ReadingList.Status.COMPLETED)
+
+        ctx = get_my_library_context(self.user)
+        expected_pages = self.book.page_count + second_book.page_count
+        self.assertEqual(ctx["total_pages_read"], expected_pages)
+        self.assertEqual(len(ctx["genre_breakdown"]), 2)
+        self.assertTrue(all(item["pct"] == 50 for item in ctx["genre_breakdown"]))
+
+        self.client.login(username="reader", password="Reader@12345")
+        res = self.client.get(reverse("reading:my_library"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, f"{expected_pages} pages read")
+        self.assertContains(res, "Reading Taste by Genre")
+        self.assertContains(res, "genre-taste-progress")

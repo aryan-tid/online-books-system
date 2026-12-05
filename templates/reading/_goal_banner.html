@@ -20,6 +20,7 @@
                 </div>
                 <div class="goal-progress-meta">
                     <span id="goal-progress-pct">{{ progress_pct }}% of annual goal</span>
+                    <span id="goal-pages-read">{{ total_pages_read|default:0 }} pages read</span>
                     <span id="goal-books-remaining">
                         {% if books_remaining == 0 %}
                             Annual reading goal reached!

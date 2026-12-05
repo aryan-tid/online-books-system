@@ -372,3 +372,101 @@ class AdminUserEditForm(forms.ModelForm):
 
     def clean_annual_reading_goal(self) -> int:
         return validate_reading_goal(self.cleaned_data["annual_reading_goal"])
+
+
+class AdminGenreForm(forms.ModelForm):
+    """Create or edit a catalogue Genre with uniqueness and text validation."""
+
+    name = forms.CharField(
+        min_length=2,
+        max_length=120,
+        label="Genre Name",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "e.g., Philosophy & Essays",
+                "minlength": 2,
+                "maxlength": 120,
+            }
+        ),
+    )
+    description = forms.CharField(
+        max_length=1000,
+        required=False,
+        label="Shelf Description",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 2,
+                "maxlength": 1000,
+                "placeholder": "Short editorial summary of books on this shelf...",
+            }
+        ),
+    )
+
+    class Meta:
+        model = Genre
+        fields = ["name", "description"]
+
+    def clean_name(self) -> str:
+        cleaned = " ".join(str(self.cleaned_data.get("name") or "").split())
+        if len(cleaned) < 2 or sum(ch.isalpha() for ch in cleaned) < 2:
+            raise ValidationError("Genre name must contain at least 2 alphabetic characters.")
+        qs = Genre.objects.filter(name__iexact=cleaned)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("A genre with this name already exists.")
+        return cleaned
+
+    def clean_description(self) -> str:
+        return str(self.cleaned_data.get("description") or "").strip()
+
+
+class AdminAuthorForm(forms.ModelForm):
+    """Create or edit a catalogue Author with uniqueness and bio validation."""
+
+    name = forms.CharField(
+        min_length=2,
+        max_length=200,
+        label="Author Name",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "e.g., Vikram Seth",
+                "minlength": 2,
+                "maxlength": 200,
+            }
+        ),
+    )
+    bio = forms.CharField(
+        max_length=2000,
+        required=False,
+        label="Biography",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 2,
+                "maxlength": 2000,
+                "placeholder": "Brief author background and notable subjects...",
+            }
+        ),
+    )
+
+    class Meta:
+        model = Author
+        fields = ["name", "bio"]
+
+    def clean_name(self) -> str:
+        cleaned = " ".join(str(self.cleaned_data.get("name") or "").split())
+        if len(cleaned) < 2 or sum(ch.isalpha() for ch in cleaned) < 2:
+            raise ValidationError("Author name must contain at least 2 alphabetic characters.")
+        qs = Author.objects.filter(name__iexact=cleaned)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("An author with this name already exists.")
+        return cleaned
+
+    def clean_bio(self) -> str:
+        return str(self.cleaned_data.get("bio") or "").strip()

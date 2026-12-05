@@ -1,0 +1,71 @@
+{% load core_tags %}
+<tr id="manage-author-{{ author.pk }}" class="manage-table-row manage-table-row--editing">
+    <td colspan="4" data-label="Edit Author">
+        <form
+            method="post"
+            action="{% url 'dashboard:manage_author_edit' author.pk %}"
+            data-ajax-form
+            data-swap-target="#manage-author-{{ author.pk }}"
+            class="manage-user-edit-form"
+            novalidate
+        >
+            {% csrf_token %}
+            {% idempotency_token %}
+            {% include "components/_form_errors.html" with form=form %}
+
+            <div class="manage-taxonomy-edit-grid">
+                <div class="form-field">
+                    <label for="{{ form.name.id_for_label }}-row-{{ author.pk }}" class="form-label">{{ form.name.label }}</label>
+                    <input
+                        id="{{ form.name.id_for_label }}-row-{{ author.pk }}"
+                        type="text"
+                        name="name"
+                        value="{{ form.name.value|default:'' }}"
+                        class="form-control"
+                        minlength="2"
+                        maxlength="200"
+                        required
+                    >
+                    {% if form.name.errors %}<div class="field-error">{{ form.name.errors }}</div>{% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.bio.id_for_label }}-row-{{ author.pk }}" class="form-label">{{ form.bio.label }}</label>
+                    <textarea
+                        id="{{ form.bio.id_for_label }}-row-{{ author.pk }}"
+                        name="bio"
+                        rows="2"
+                        maxlength="2000"
+                        class="form-control"
+                    >{{ form.bio.value|default:'' }}</textarea>
+                    {% if form.bio.errors %}<div class="field-error">{{ form.bio.errors }}</div>{% endif %}
+                </div>
+            </div>
+
+            <div class="manage-inline-actions">
+                <button
+                    type="submit"
+                    class="btn-icon btn-icon--primary"
+                    aria-label="Save changes for {{ author.name }}"
+                    title="Save author"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                </button>
+                <a
+                    href="{% url 'dashboard:manage_author_edit' author.pk %}?cancel=1"
+                    data-ajax-link
+                    data-swap-target="#manage-author-{{ author.pk }}"
+                    class="btn-icon btn-icon--secondary"
+                    aria-label="Cancel editing {{ author.name }}"
+                    title="Cancel"
+                >
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </a>
+            </div>
+        </form>
+    </td>
+</tr>

@@ -119,6 +119,24 @@
 
 {% include "catalogue/_reviews_section.html" %}
 
+{% if more_by_author %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>More by {{ book.author.name }}</h2>
+            <p class="section-subtitle">Other editions written by {{ book.author.name }}.</p>
+        </div>
+        <a href="{% url 'catalogue:author_detail' book.author.pk %}" class="section-action-link">View Bibliography &rarr;</a>
+    </div>
+
+    <div class="book-grid">
+        {% for related in more_by_author %}
+            {% include "components/_book_card.html" with book=related reveal=True reveal_delay=forloop.counter %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
 <section class="section" data-reveal>
     <div class="section-header">
         <div>

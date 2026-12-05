@@ -556,3 +556,48 @@
         transition: none;
     }
 }
+
+/* Admin Genre & Author Taxonomy Layout */
+.manage-taxonomy-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.manage-taxonomy-top > * {
+    min-width: 0;
+}
+
+.manage-taxonomy-create,
+.manage-taxonomy-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.manage-taxonomy-create h2,
+.manage-taxonomy-search h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.manage-taxonomy-edit-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+}
+
+.manage-taxonomy-edit-grid > * {
+    min-width: 0;
+}
+
+@media (min-width: 768px) {
+    .manage-taxonomy-top {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+
+    .manage-taxonomy-edit-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+}

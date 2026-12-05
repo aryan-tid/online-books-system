@@ -32,7 +32,7 @@
                 <ul class="nav-links">
                     <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
-                    <li><a href="{% url 'catalogue:home' %}#genres" class="nav-link">Genres</a></li>
+                    <li><a href="{% url 'catalogue:genre_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'genre_list' or request.resolver_match.url_name == 'genre_detail' %} aria-current="page"{% endif %}>Genres</a></li>
                     <li><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
                     {% if user.is_authenticated %}
                         <li class="nav-mobile-account">
@@ -150,7 +150,11 @@
     <footer class="site-footer">
         <div class="container footer-inner">
             <span>Online Books System &mdash; Curated Editions &amp; Personal Reading Archive</span>
-            <span>Warm Archival Paper &amp; Ink</span>
+            <nav class="footer-links" aria-label="Directory links">
+                <a href="{% url 'catalogue:genre_list' %}">Genres</a>
+                <a href="{% url 'catalogue:author_list' %}">Authors</a>
+                <a href="{% url 'catalogue:book_list' %}">Catalogue</a>
+            </nav>
         </div>
     </footer>
 

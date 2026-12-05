@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static core_tags %}
+
+{% block title %}Genres Taxonomy — Admin Portal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    {% include "dashboard/_manage_nav.html" with page_heading="Genres Taxonomy" page_subtitle="Create, rename, or remove book genres. Genres with assigned books are protected from deletion." %}
+
+    <div class="manage-taxonomy-top">
+        <form method="post" action="{% url 'dashboard:manage_genres' %}" class="panel manage-taxonomy-create" novalidate>
+            {% csrf_token %}
+            {% idempotency_token %}
+            <h2>Add New Genre</h2>
+            {% include "components/_form_errors.html" with form=form %}
+            <div class="form-field">
+                <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="field-error">{{ form.name.errors }}</div>{% endif %}
+            </div>
+            <div class="form-field">
+                <label for="{{ form.description.id_for_label }}" class="form-label">{{ form.description.label }}</label>
+                {{ form.description }}
+                {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
+            </div>
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary btn-sm">Add Genre</button>
+            </div>
+        </form>
+
+        <form method="get" action="{% url 'dashboard:manage_genres' %}" class="panel-subtle manage-taxonomy-search">
+            <h2>Search Genres</h2>
+            <div class="form-field">
+                <label for="manage-genres-q" class="form-label">Keyword</label>
+                <input
+                    id="manage-genres-q"
+                    type="search"
+                    name="q"
+                    value="{{ query }}"
+                    placeholder="Filter genres by name or description..."
+                    class="form-control"
+                >
+            </div>
+            <div class="manage-filter-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                <a href="{% url 'dashboard:manage_genres' %}" class="btn btn-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="section panel" data-reveal>
+    {% if genres %}
+        <div class="manage-table-wrap">
+            <table class="manage-table">
+                <thead>
+                    <tr>
+                        <th>Genre</th>
+                        <th>Description</th>
+                        <th class="num-col">Books</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for genre in genres %}
+                        {% include "dashboard/_manage_genre_row.html" with genre=genre %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Genres pagination" %}
+    {% else %}
+        {% include "components/_empty_state.html" with title="No genres match this filter" description="Clear your search filter or add a new genre above." %}
+    {% endif %}
+</section>
+{% endblock %}

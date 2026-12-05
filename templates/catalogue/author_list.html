@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Authors Directory — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
+{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'catalogue:home' %}">Home</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Authors</span>
+</nav>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <span class="eyebrow">Writers &amp; Scholars</span>
+            <h1>Authors Directory</h1>
+            <p class="section-subtitle">
+                Discover authors across our shelves, jump alphabetically, or inspect complete bibliographies.
+            </p>
+        </div>
+        <div class="btn-group">
+            <a href="{% url 'catalogue:genre_list' %}" class="btn btn-secondary btn-sm">Browse Genres</a>
+            <a href="{% url 'catalogue:book_list' %}" class="btn btn-primary btn-sm">All Books</a>
+        </div>
+    </div>
+
+    <form method="get" action="{% url 'catalogue:author_list' %}" class="panel-subtle directory-search-bar" role="search">
+        {% if selected_letter %}
+            <input type="hidden" name="letter" value="{{ selected_letter }}">
+        {% endif %}
+        <div class="directory-search-field">
+            <label for="author-directory-q" class="sr-only">Search authors by name or biography</label>
+            <input
+                id="author-directory-q"
+                type="search"
+                name="q"
+                value="{{ query }}"
+                class="form-control"
+                placeholder="Search authors by name or subject..."
+            >
+        </div>
+        <div class="btn-group">
+            <button type="submit" class="btn btn-primary btn-sm">Search Authors</button>
+            {% if query or selected_letter %}
+                <a href="{% url 'catalogue:author_list' %}" class="btn btn-secondary btn-sm">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+
+    <nav class="alpha-filter-bar" aria-label="Filter authors by starting letter">
+        <a
+            href="{% url 'catalogue:author_list' %}{% if query %}?q={{ query|urlencode }}{% endif %}"
+            class="alpha-pill{% if not selected_letter %} is-active{% endif %}"
+            {% if not selected_letter %}aria-current="page"{% endif %}
+        >
+            All
+        </a>
+        {% for ch in alphabet %}
+            <a
+                href="{% url 'catalogue:author_list' %}?letter={{ ch }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"
+                class="alpha-pill{% if selected_letter == ch %} is-active{% endif %}"
+                {% if selected_letter == ch %}aria-current="page"{% endif %}
+            >
+                {{ ch }}
+            </a>
+        {% endfor %}
+    </nav>
+</section>
+
+<section class="section" data-reveal>
+    {% if authors %}
+        <div class="directory-grid">
+            {% for author in authors %}
+                <article class="panel author-directory-card" data-reveal data-reveal-delay="{{ forloop.counter }}">
+                    <div class="author-directory-top">
+                        <span class="author-monogram" aria-hidden="true">{{ author.initials }}</span>
+                        <div class="author-directory-identity">
+                            <h2 class="author-directory-name">
+                                <a href="{% url 'catalogue:author_detail' author.pk %}" class="book-title-link">{{ author.name }}</a>
+                            </h2>
+                            <div class="author-directory-meta">
+                                {% if author.book_count == 1 %}
+                                    {% include "components/_status_badge.html" with label="1 edition" variant="neutral" %}
+                                {% else %}
+                                    {% include "components/_status_badge.html" with label=author.book_count|stringformat:"d editions" variant="neutral" %}
+                                {% endif %}
+                                {% if author.avg_rating %}
+                                    {% include "components/_star_rating.html" with rating=author.avg_rating %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="author-directory-bio">
+                        {% if author.bio %}
+                            {{ author.bio|truncatewords:24 }}
+                        {% else %}
+                            Published editions available across the Archival Books catalogue.
+                        {% endif %}
+                    </p>
+
+                    <div class="genre-directory-footer">
+                        <a href="{% url 'catalogue:author_detail' author.pk %}" class="btn btn-secondary btn-sm">
+                            View Bibliography &rarr;
+                        </a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        {% url 'catalogue:author_list' as reset_url %}
+        {% include "components/_empty_state.html" with title="No matching authors found" description="Clear the letter filter or try another author name." action_label="Show All Authors" action_url=reset_url %}
+    {% endif %}
+</section>
+{% endblock %}

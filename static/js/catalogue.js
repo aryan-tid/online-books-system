@@ -1,6 +1,6 @@
 /**
  * catalogue.js — Delegated interactions for catalogue filtering, sorting,
- * and reading-list status placeholders.
+ * and live debounced search autocomplete.
  */
 
 (function () {
@@ -15,7 +15,244 @@
         trigger.setAttribute("aria-expanded", String(isOpen));
     }
 
+    function createSuggestListbox(input) {
+        const wrap = input.closest(".search-suggest-wrap");
+        if (!wrap) return null;
+        let box = wrap.querySelector(".search-suggest-dropdown");
+        if (!box) {
+            box = document.createElement("div");
+            box.className = "search-suggest-dropdown is-hidden";
+            box.id = input.getAttribute("aria-controls") || `${input.id || "search"}-listbox`;
+            box.setAttribute("role", "listbox");
+            box.setAttribute("aria-label", "Search suggestions");
+            wrap.appendChild(box);
+        }
+        return box;
+    }
+
+    function closeSuggestDropdown(input) {
+        const wrap = input ? input.closest(".search-suggest-wrap") : null;
+        const box = wrap ? wrap.querySelector(".search-suggest-dropdown") : null;
+        if (box) {
+            box.classList.add("is-hidden");
+            box.replaceChildren();
+        }
+        if (input) {
+            input.setAttribute("aria-expanded", "false");
+            delete input.dataset.activeOptionIndex;
+        }
+    }
+
+    function closeAllSuggestDropdowns() {
+        document.querySelectorAll("[data-search-suggest]").forEach((input) => {
+            closeSuggestDropdown(input);
+        });
+    }
+
+    function buildSuggestionPillSection(titleText, items, kind) {
+        const section = document.createElement("div");
+        section.className = "suggest-section";
+
+        const heading = document.createElement("div");
+        heading.className = "suggest-section-title";
+        heading.textContent = titleText;
+        section.appendChild(heading);
+
+        const row = document.createElement("div");
+        row.className = "suggest-pill-row";
+        items.forEach((item) => {
+            const link = document.createElement("a");
+            link.href = item.url;
+            link.className = "suggest-pill";
+            link.setAttribute("role", "option");
+            link.dataset.suggestOption = "true";
+            const suffix = kind === "genre" ? "Shelf" : "Author";
+            link.textContent = `${item.name} (${item.book_count}) \u00B7 ${suffix}`;
+            row.appendChild(link);
+        });
+        section.appendChild(row);
+        return section;
+    }
+
+    function buildSuggestionBookRow(book) {
+        const link = document.createElement("a");
+        link.href = book.url;
+        link.className = "suggest-book-row";
+        link.setAttribute("role", "option");
+        link.dataset.suggestOption = "true";
+
+        const thumb = document.createElement("span");
+        thumb.className = "suggest-book-thumb";
+        if (book.display_cover) {
+            const img = document.createElement("img");
+            img.src = book.display_cover;
+            img.alt = "";
+            img.className = "suggest-book-img";
+            thumb.appendChild(img);
+        } else {
+            thumb.textContent = book.title.slice(0, 2).toUpperCase();
+        }
+
+        const meta = document.createElement("span");
+        meta.className = "suggest-book-meta";
+        const titleEl = document.createElement("strong");
+        titleEl.className = "suggest-book-title";
+        titleEl.textContent = book.title;
+        const subEl = document.createElement("span");
+        subEl.className = "suggest-book-sub";
+        subEl.textContent = `${book.author_name} \u00B7 ${book.genre_name}`;
+        meta.appendChild(titleEl);
+        meta.appendChild(subEl);
+
+        const priceEl = document.createElement("span");
+        priceEl.className = "suggest-book-price";
+        priceEl.textContent = `\u20B9${book.price}`;
+
+        link.appendChild(thumb);
+        link.appendChild(meta);
+        link.appendChild(priceEl);
+        return link;
+    }
+
+    function renderSuggestions(input, data) {
+        const box = createSuggestListbox(input);
+        if (!box) return;
+        const books = Array.isArray(data.books) ? data.books : [];
+        const genres = Array.isArray(data.genres) ? data.genres : [];
+        const authors = Array.isArray(data.authors) ? data.authors : [];
+
+        box.replaceChildren();
+        if (!books.length && !genres.length && !authors.length) {
+            const empty = document.createElement("div");
+            empty.className = "suggest-empty";
+            empty.textContent = `No quick matches for "${data.query || ""}". Press Enter to search all.`;
+            box.appendChild(empty);
+            box.classList.remove("is-hidden");
+            input.setAttribute("aria-expanded", "true");
+            return;
+        }
+
+        if (genres.length) {
+            box.appendChild(buildSuggestionPillSection("Genres", genres, "genre"));
+        }
+        if (authors.length) {
+            box.appendChild(buildSuggestionPillSection("Authors", authors, "author"));
+        }
+        if (books.length) {
+            const booksWrap = document.createElement("div");
+            booksWrap.className = "suggest-section";
+            const heading = document.createElement("div");
+            heading.className = "suggest-section-title";
+            heading.textContent = "Matching Editions";
+            booksWrap.appendChild(heading);
+            books.forEach((book) => booksWrap.appendChild(buildSuggestionBookRow(book)));
+            box.appendChild(booksWrap);
+        }
+
+        box.classList.remove("is-hidden");
+        input.setAttribute("aria-expanded", "true");
+        delete input.dataset.activeOptionIndex;
+    }
+
+    const suggestTimers = new WeakMap();
+    const suggestControllers = new WeakMap();
+
+    async function fetchSuggestions(input) {
+        const endpoint = input.dataset.searchSuggest;
+        const query = (input.value || "").trim();
+        if (!endpoint || query.length < 2) {
+            closeSuggestDropdown(input);
+            return;
+        }
+
+        const prevController = suggestControllers.get(input);
+        if (prevController) prevController.abort();
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        if (controller) suggestControllers.set(input, controller);
+
+        try {
+            const url = `${endpoint}?q=${encodeURIComponent(query)}`;
+            const response = await fetch(url, {
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                signal: controller ? controller.signal : undefined,
+            });
+            if (!response.ok) return;
+            const data = await response.json();
+            if ((input.value || "").trim() === query) {
+                renderSuggestions(input, data);
+            }
+        } catch (err) {
+            if (!err || err.name !== "AbortError") {
+                closeSuggestDropdown(input);
+            }
+        }
+    }
+
+    function moveSuggestHighlight(input, delta) {
+        const wrap = input.closest(".search-suggest-wrap");
+        const box = wrap ? wrap.querySelector(".search-suggest-dropdown") : null;
+        if (!box || box.classList.contains("is-hidden")) return false;
+        const options = Array.from(box.querySelectorAll('[data-suggest-option="true"]'));
+        if (!options.length) return false;
+
+        const current = Number(input.dataset.activeOptionIndex ?? -1);
+        const next = (current + delta + options.length) % options.length;
+        options.forEach((opt, idx) => {
+            const active = idx === next;
+            opt.classList.toggle("is-active", active);
+            opt.setAttribute("aria-selected", String(active));
+        });
+        input.dataset.activeOptionIndex = String(next);
+        return true;
+    }
+
+    document.addEventListener("input", (event) => {
+        const input = event.target.closest("[data-search-suggest]");
+        if (!input) return;
+
+        const prevTimer = suggestTimers.get(input);
+        if (prevTimer) window.clearTimeout(prevTimer);
+
+        if ((input.value || "").trim().length < 2) {
+            closeSuggestDropdown(input);
+            return;
+        }
+
+        const timerId = window.setTimeout(() => {
+            fetchSuggestions(input);
+        }, 220);
+        suggestTimers.set(input, timerId);
+    });
+
+    document.addEventListener("keydown", (event) => {
+        const input = event.target.closest("[data-search-suggest]");
+        if (!input) {
+            if (event.key === "Escape") closeAllSuggestDropdowns();
+            return;
+        }
+
+        if (event.key === "Escape") {
+            closeSuggestDropdown(input);
+        } else if (event.key === "ArrowDown") {
+            if (moveSuggestHighlight(input, 1)) event.preventDefault();
+        } else if (event.key === "ArrowUp") {
+            if (moveSuggestHighlight(input, -1)) event.preventDefault();
+        } else if (event.key === "Enter") {
+            const wrap = input.closest(".search-suggest-wrap");
+            const active = wrap ? wrap.querySelector('[data-suggest-option="true"].is-active') : null;
+            if (active) {
+                event.preventDefault();
+                window.location.href = active.href;
+            }
+        }
+    });
+
     document.addEventListener("click", (event) => {
+        if (!event.target.closest(".search-suggest-wrap")) {
+            closeAllSuggestDropdowns();
+        }
+
         const trigger = event.target.closest("[data-action]");
         if (!trigger) return;
 

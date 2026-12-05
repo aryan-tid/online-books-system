@@ -15,17 +15,21 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from apps.catalogue.models import Book
+from apps.catalogue.models import Author, Book, Genre
 from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
 from apps.orders.models import Order
 
 from .context_processors import notification_bell
 from .decorators import admin_role_required
-from .forms import AdminBookForm, AdminUserEditForm
+from .forms import AdminAuthorForm, AdminBookForm, AdminGenreForm, AdminUserEditForm
 from .selectors import (
     build_csv_report,
+    get_admin_author_row,
+    get_admin_authors_context,
     get_admin_books_context,
+    get_admin_genre_row,
+    get_admin_genres_context,
     get_admin_order_row,
     get_admin_orders_context,
     get_admin_overview_context,
@@ -35,11 +39,15 @@ from .selectors import (
 )
 from .services import (
     adjust_book_stock,
+    delete_author_from_admin,
     delete_book_from_admin,
+    delete_genre_from_admin,
     delete_user_from_admin,
     mark_all_notifications_read,
     mark_notification_read,
+    save_author_from_admin,
     save_book_from_admin,
+    save_genre_from_admin,
     toggle_user_role,
     update_order_status,
     update_user_from_admin,
@@ -315,3 +323,163 @@ def manage_user_delete_view(request: HttpRequest, user_id: int) -> HttpResponse:
         return res
     messages.success(request, msg)
     return redirect("dashboard:manage_users")
+
+
+def _genre_row_response(request: HttpRequest, genre_id: int, toast: str, *, variant: str = "success", status: int = 200) -> HttpResponse:
+    """Return swapped genre row partial for AJAX or PRG redirect."""
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_genre_row.html", {"genre": get_admin_genre_row(genre_id)}, toast=toast, variant=variant, status=status)
+    if toast:
+        (messages.error if variant == "danger" else messages.info if variant == "info" else messages.success)(request, toast)
+    return redirect("dashboard:manage_genres")
+
+
+def _genre_create_post(request: HttpRequest, form: AdminGenreForm) -> HttpResponse:
+    """Handle Admin genre creation POST with idempotency and PRG redirect."""
+    if not is_submission_token_valid(request):
+        messages.info(request, "This request was already processed.")
+        return redirect("dashboard:manage_genres")
+    if form.is_valid():
+        consume_submission_token(request)
+        genre = save_genre_from_admin(form.cleaned_data)
+        messages.success(request, f'Added genre "{genre.name}".')
+        return redirect("dashboard:manage_genres")
+    messages.error(request, "Please correct the highlighted genre details.")
+    return render(request, "dashboard/manage_genres.html", {**get_admin_genres_context(), "form": form})
+
+
+def _genre_edit_post(request: HttpRequest, genre: Genre, form: AdminGenreForm) -> HttpResponse:
+    """Validate and save genre edit form with idempotency and AJAX partial support."""
+    if not is_submission_token_valid(request):
+        return _genre_row_response(request, genre.pk, "This request was already processed.", variant="info")
+    if form.is_valid():
+        consume_submission_token(request)
+        updated = save_genre_from_admin(form.cleaned_data, genre_id=genre.pk)
+        return _genre_row_response(request, updated.pk, f'Updated genre "{updated.name}".')
+    toast = "Please correct the highlighted genre details."
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_genre_edit_row.html", {"genre": genre, "form": form}, toast=toast, variant="danger", status=422)
+    messages.error(request, toast)
+    return render(request, "dashboard/manage_genre_edit.html", {"genre": genre, "form": form, "active_manage_tab": "genres"})
+
+
+@admin_role_required
+def manage_genres_view(request: HttpRequest) -> HttpResponse:
+    """List genres with book counts and create new genres in Admin Taxonomy."""
+    form = AdminGenreForm(request.POST or None)
+    if request.method == "POST":
+        return _genre_create_post(request, form)
+    ctx = get_admin_genres_context(query=request.GET.get("q", ""), page_number=request.GET.get("page", 1))
+    return render(request, "dashboard/manage_genres.html", {**ctx, "form": AdminGenreForm()})
+
+
+@admin_role_required
+def manage_genre_edit_view(request: HttpRequest, genre_id: int) -> HttpResponse:
+    """Edit a genre inline via AJAX row swap or standalone edit page."""
+    genre = get_admin_genre_row(genre_id)
+    if request.method == "GET" and request.GET.get("cancel") == "1" and is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_genre_row.html", {"genre": genre})
+    form = AdminGenreForm(request.POST or None, instance=genre)
+    if request.method == "POST":
+        return _genre_edit_post(request, genre, form)
+    template = "dashboard/_manage_genre_edit_row.html" if is_ajax_request(request) else "dashboard/manage_genre_edit.html"
+    return render(request, template, {"genre": genre, "form": form, "active_manage_tab": "genres"})
+
+
+@admin_role_required
+@require_POST
+def manage_genre_delete_view(request: HttpRequest, genre_id: int) -> HttpResponse:
+    """Delete an unused genre with idempotency and book-assignment protection."""
+    if not consume_submission_token(request):
+        return _genre_row_response(request, genre_id, "This request was already processed.", variant="info")
+    try:
+        name = delete_genre_from_admin(genre_id)
+    except Genre.DoesNotExist:
+        return HttpResponse("Genre not found.", status=404)
+    except ValidationError as exc:
+        return _genre_row_response(request, genre_id, get_validation_error_message(exc), variant="danger", status=422)
+    msg = f'Deleted genre "{name}".'
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_empty_row.html", {}, toast=msg, variant="success")
+    messages.success(request, msg)
+    return redirect("dashboard:manage_genres")
+
+
+def _author_row_response(request: HttpRequest, author_id: int, toast: str, *, variant: str = "success", status: int = 200) -> HttpResponse:
+    """Return swapped author row partial for AJAX or PRG redirect."""
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_author_row.html", {"author": get_admin_author_row(author_id)}, toast=toast, variant=variant, status=status)
+    if toast:
+        (messages.error if variant == "danger" else messages.info if variant == "info" else messages.success)(request, toast)
+    return redirect("dashboard:manage_authors")
+
+
+def _author_create_post(request: HttpRequest, form: AdminAuthorForm) -> HttpResponse:
+    """Handle Admin author creation POST with idempotency and PRG redirect."""
+    if not is_submission_token_valid(request):
+        messages.info(request, "This request was already processed.")
+        return redirect("dashboard:manage_authors")
+    if form.is_valid():
+        consume_submission_token(request)
+        author = save_author_from_admin(form.cleaned_data)
+        messages.success(request, f'Added author "{author.name}".')
+        return redirect("dashboard:manage_authors")
+    messages.error(request, "Please correct the highlighted author details.")
+    return render(request, "dashboard/manage_authors.html", {**get_admin_authors_context(), "form": form})
+
+
+def _author_edit_post(request: HttpRequest, author: Author, form: AdminAuthorForm) -> HttpResponse:
+    """Validate and save author edit form with idempotency and AJAX partial support."""
+    if not is_submission_token_valid(request):
+        return _author_row_response(request, author.pk, "This request was already processed.", variant="info")
+    if form.is_valid():
+        consume_submission_token(request)
+        updated = save_author_from_admin(form.cleaned_data, author_id=author.pk)
+        return _author_row_response(request, updated.pk, f'Updated author "{updated.name}".')
+    toast = "Please correct the highlighted author details."
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_author_edit_row.html", {"author": author, "form": form}, toast=toast, variant="danger", status=422)
+    messages.error(request, toast)
+    return render(request, "dashboard/manage_author_edit.html", {"author": author, "form": form, "active_manage_tab": "authors"})
+
+
+@admin_role_required
+def manage_authors_view(request: HttpRequest) -> HttpResponse:
+    """List authors with book counts and create new authors in Admin Taxonomy."""
+    form = AdminAuthorForm(request.POST or None)
+    if request.method == "POST":
+        return _author_create_post(request, form)
+    ctx = get_admin_authors_context(query=request.GET.get("q", ""), page_number=request.GET.get("page", 1))
+    return render(request, "dashboard/manage_authors.html", {**ctx, "form": AdminAuthorForm()})
+
+
+@admin_role_required
+def manage_author_edit_view(request: HttpRequest, author_id: int) -> HttpResponse:
+    """Edit an author inline via AJAX row swap or standalone edit page."""
+    author = get_admin_author_row(author_id)
+    if request.method == "GET" and request.GET.get("cancel") == "1" and is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_manage_author_row.html", {"author": author})
+    form = AdminAuthorForm(request.POST or None, instance=author)
+    if request.method == "POST":
+        return _author_edit_post(request, author, form)
+    template = "dashboard/_manage_author_edit_row.html" if is_ajax_request(request) else "dashboard/manage_author_edit.html"
+    return render(request, template, {"author": author, "form": form, "active_manage_tab": "authors"})
+
+
+@admin_role_required
+@require_POST
+def manage_author_delete_view(request: HttpRequest, author_id: int) -> HttpResponse:
+    """Delete an unused author with idempotency and book-assignment protection."""
+    if not consume_submission_token(request):
+        return _author_row_response(request, author_id, "This request was already processed.", variant="info")
+    try:
+        name = delete_author_from_admin(author_id)
+    except Author.DoesNotExist:
+        return HttpResponse("Author not found.", status=404)
+    except ValidationError as exc:
+        return _author_row_response(request, author_id, get_validation_error_message(exc), variant="danger", status=422)
+    msg = f'Deleted author "{name}".'
+    if is_ajax_request(request):
+        return render_partial_response(request, "dashboard/_empty_row.html", {}, toast=msg, variant="success")
+    messages.success(request, msg)
+    return redirect("dashboard:manage_authors")

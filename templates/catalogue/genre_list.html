@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Genres Directory — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
+{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'catalogue:home' %}">Home</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Genres</span>
+</nav>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <span class="eyebrow">Curated Shelves</span>
+            <h1>Genres Directory</h1>
+            <p class="section-subtitle">
+                Browse every subject shelf across our independent bookshop and preview standout editions.
+            </p>
+        </div>
+        <div class="btn-group">
+            <a href="{% url 'catalogue:author_list' %}" class="btn btn-secondary btn-sm">Browse Authors</a>
+            <a href="{% url 'catalogue:book_list' %}" class="btn btn-primary btn-sm">All Books</a>
+        </div>
+    </div>
+
+    <form method="get" action="{% url 'catalogue:genre_list' %}" class="panel-subtle directory-search-bar" role="search">
+        <div class="directory-search-field">
+            <label for="genre-directory-q" class="sr-only">Filter genres by name or description</label>
+            <input
+                id="genre-directory-q"
+                type="search"
+                name="q"
+                value="{{ query }}"
+                class="form-control"
+                placeholder="Filter shelves by genre name or topic..."
+            >
+        </div>
+        <div class="btn-group">
+            <button type="submit" class="btn btn-primary btn-sm">Filter Genres</button>
+            {% if query %}
+                <a href="{% url 'catalogue:genre_list' %}" class="btn btn-secondary btn-sm">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+</section>
+
+<section class="section" data-reveal>
+    {% if genres %}
+        <div class="directory-grid">
+            {% for genre in genres %}
+                <article class="panel genre-directory-card" data-reveal data-reveal-delay="{{ forloop.counter }}">
+                    <div class="genre-directory-head">
+                        <div class="genre-directory-title-row">
+                            <h2 class="genre-directory-title">
+                                <a href="{% url 'catalogue:genre_detail' genre.slug %}" class="book-title-link">{{ genre.name }}</a>
+                            </h2>
+                            {% if genre.book_count == 1 %}
+                                {% include "components/_status_badge.html" with label="1 edition" variant="neutral" %}
+                            {% else %}
+                                {% include "components/_status_badge.html" with label=genre.book_count|stringformat:"d editions" variant="neutral" %}
+                            {% endif %}
+                        </div>
+
+                        {% if genre.avg_rating %}
+                            {% include "components/_star_rating.html" with rating=genre.avg_rating %}
+                        {% endif %}
+                    </div>
+
+                    {% if genre.description %}
+                        <p class="genre-directory-desc">{{ genre.description }}</p>
+                    {% endif %}
+
+                    {% if genre.top_books %}
+                        <div class="genre-preview-trio" aria-label="Featured covers in {{ genre.name }}">
+                            {% for book in genre.top_books %}
+                                <div class="genre-preview-thumb">
+                                    {% include "components/_book_cover.html" with book=book link_book=True %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="genre-directory-footer">
+                        <a href="{% url 'catalogue:genre_detail' genre.slug %}" class="btn btn-secondary btn-sm">
+                            Explore Shelf &rarr;
+                        </a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        {% url 'catalogue:genre_list' as reset_url %}
+        {% include "components/_empty_state.html" with title="No matching genres found" description="Try another keyword or clear your filter to inspect all curated shelves." action_label="Show All Genres" action_url=reset_url %}
+    {% endif %}
+</section>
+{% endblock %}

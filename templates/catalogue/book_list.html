@@ -15,6 +15,10 @@
             <p class="section-subtitle">
                 Filter across genres, authors, price brackets, and current shelf availability.
             </p>
+            <div class="hero-quick-links">
+                <a href="{% url 'catalogue:genre_list' %}" class="hero-text-link">Genres Directory &rarr;</a>
+                <a href="{% url 'catalogue:author_list' %}" class="hero-text-link">Authors Directory &rarr;</a>
+            </div>
         </div>
 
         <button
@@ -35,14 +39,21 @@
 
                 <div class="form-field">
                     <label for="filter-q" class="form-label">Keyword</label>
-                    <input
-                        id="filter-q"
-                        type="search"
-                        name="q"
-                        value="{{ selected.q }}"
-                        class="form-control"
-                        placeholder="Title, author, ISBN..."
-                    >
+                    <div class="search-suggest-wrap">
+                        <input
+                            id="filter-q"
+                            type="search"
+                            name="q"
+                            value="{{ selected.q }}"
+                            class="form-control"
+                            placeholder="Title, author, ISBN..."
+                            autocomplete="off"
+                            data-search-suggest="{% url 'catalogue:book_suggest' %}"
+                            aria-autocomplete="list"
+                            aria-expanded="false"
+                            aria-controls="filter-search-listbox"
+                        >
+                    </div>
                 </div>
 
                 <div class="form-field">

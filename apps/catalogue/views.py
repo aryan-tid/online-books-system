@@ -6,7 +6,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -17,10 +17,13 @@ from apps.core.idempotency import consume_submission_token, is_submission_token_
 from .forms import BookReviewForm
 from .models import Book
 from .selectors import (
+    get_all_authors_directory,
+    get_all_genres_directory,
     get_author_profile,
     get_book_detail_with_related,
     get_book_list_context,
     get_genre_shelf,
+    get_search_suggestions,
     get_storefront_home_context,
 )
 from .services import submit_book_review
@@ -48,6 +51,28 @@ def book_detail_view(request: HttpRequest, slug: str) -> HttpResponse:
     }
     context["review_form"] = BookReviewForm(initial=initial)
     return render(request, "catalogue/book_detail.html", context)
+
+
+def book_suggest_view(request: HttpRequest) -> JsonResponse:
+    """Return lightweight live search autocomplete suggestions as JSON."""
+    payload = get_search_suggestions(request.GET.get("q", ""), limit=5)
+    return JsonResponse(payload)
+
+
+def genre_list_view(request: HttpRequest) -> HttpResponse:
+    """Render the Genres Directory page with edition previews and live filtering."""
+    query = request.GET.get("q", "").strip()
+    genres = get_all_genres_directory(query=query)
+    return render(request, "catalogue/genre_list.html", {"genres": genres, "query": query})
+
+
+def author_list_view(request: HttpRequest) -> HttpResponse:
+    """Render the Authors Directory page with A-Z quick jump and search."""
+    context = get_all_authors_directory(
+        query=request.GET.get("q", ""),
+        letter=request.GET.get("letter", ""),
+    )
+    return render(request, "catalogue/author_list.html", context)
 
 
 def genre_detail_view(request: HttpRequest, slug: str) -> HttpResponse:

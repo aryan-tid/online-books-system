@@ -78,6 +78,30 @@
     </nav>
 
     {% if active_tab == "overview" %}
+        {% if genre_breakdown %}
+            <div class="section panel reading-insights-card" data-reveal>
+                <div class="section-header">
+                    <div>
+                        <h2>Reading Taste by Genre</h2>
+                        <p class="section-subtitle">
+                            {{ total_pages_read }} pages read across {{ counts.completed }} completed edition{{ counts.completed|pluralize }}.
+                        </p>
+                    </div>
+                </div>
+                <div class="genre-taste-list">
+                    {% for item in genre_breakdown %}
+                        <div class="genre-taste-row">
+                            <div class="genre-taste-meta">
+                                <a href="{% url 'catalogue:genre_detail' item.genre_slug %}" class="genre-taste-name">{{ item.genre_name }}</a>
+                                <span class="genre-taste-count">{{ item.count }} book{{ item.count|pluralize }} ({{ item.pct }}%)</span>
+                            </div>
+                            <progress class="genre-taste-progress" value="{{ item.pct }}" max="100" aria-label="{{ item.genre_name }}: {{ item.pct }}%"></progress>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
         <div class="section">
             <div class="section-header">
                 <div>
