@@ -1,0 +1,65 @@
+<article class="book-card"{% if reveal %} data-reveal{% if reveal_delay %} data-reveal-delay="{{ reveal_delay }}"{% endif %}{% endif %}>
+    <div class="book-cover-frame">
+        {% if book.display_cover %}
+            <img src="{{ book.display_cover }}" alt="{{ book.title }} cover" class="book-cover-img">
+        {% else %}
+            <div class="book-cover-fallback">
+                <span class="book-cover-genre">{{ book.genre.name }}</span>
+                <span class="book-cover-title">{{ book.title }}</span>
+                <span class="book-cover-author">{{ book.author.name }}</span>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="book-card-body">
+        <div class="book-card-meta">
+            <span class="book-genre-label">{{ book.genre.name }}</span>
+            {% if book.is_low_stock %}
+                {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
+            {% elif book.is_in_stock %}
+                {% include "components/_status_badge.html" with label="In Stock" variant="success" %}
+            {% else %}
+                {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
+            {% endif %}
+        </div>
+
+        <div>
+            <h3 class="book-card-title">{{ book.title }}</h3>
+            <p class="book-card-author">by {{ book.author.name }}</p>
+        </div>
+
+        {% if book.avg_rating %}
+            {% include "components/_star_rating.html" with rating=book.avg_rating review_count=book.review_count %}
+        {% endif %}
+
+        <div class="book-card-footer">
+            <div class="book-price-row">
+                <span class="book-price">&#8377;{{ book.price }}</span>
+                <span class="book-stock-count">{{ book.stock }} available</span>
+            </div>
+
+            <div class="book-actions">
+                <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-action="add-to-cart"
+                    data-book-slug="{{ book.slug }}"
+                    data-book-title="{{ book.title }}"
+                    {% if not book.is_in_stock %}disabled{% endif %}
+                >
+                    {% if book.is_in_stock %}Add to Cart{% else %}Unavailable{% endif %}
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    data-action="toggle-wishlist"
+                    data-book-slug="{{ book.slug }}"
+                    data-book-title="{{ book.title }}"
+                    aria-label="Save {{ book.title }} to wishlist"
+                >
+                    Save
+                </button>
+            </div>
+        </div>
+    </div>
+</article>

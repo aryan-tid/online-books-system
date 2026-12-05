@@ -1,0 +1,68 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Online Books System{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components.css' %}">
+    <link rel="stylesheet" href="{% static 'css/motion.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="{% url 'dashboard:home' %}" class="brand">
+                <span class="brand-mark" aria-hidden="true">B</span>
+                <span>Archival Books</span>
+            </a>
+
+            <button
+                type="button"
+                class="nav-toggle"
+                data-action="toggle-mobile-nav"
+                aria-expanded="false"
+                aria-controls="primary-nav"
+                aria-label="Toggle navigation menu"
+            >
+                <svg class="nav-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+
+            <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+                <ul class="nav-links">
+                    <li><a href="{% url 'dashboard:home' %}" class="nav-link">Styleguide</a></li>
+                    <li><a href="#book-cards" class="nav-link">Book Cards</a></li>
+                    <li><a href="#motion-system" class="nav-link">Motion</a></li>
+                    <li><a href="/admin/" class="nav-link">Admin</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="site-main">
+        <div class="container">
+            {% include "components/_messages.html" %}
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <span>Online Books System &middot; Foundation &amp; Design System</span>
+            <span>Warm Archival Paper &amp; Ink</span>
+        </div>
+    </footer>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="{% static 'js/core.js' %}" defer></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

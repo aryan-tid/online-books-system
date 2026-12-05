@@ -1,0 +1,123 @@
+"""Database models for catalogue genres, authors, books, and reviews (DFD D2, D3, D4, D11)."""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+
+class Genre(models.Model):
+    """Book category / genre (DFD D3, ER GENRES)."""
+
+    name = models.CharField(max_length=120, unique=True)
+    slug = models.SlugField(max_length=140, unique=True)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Author(models.Model):
+    """Book author (DFD D4, ER AUTHORS)."""
+
+    name = models.CharField(max_length=200)
+    bio = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Book(models.Model):
+    """Book inventory record (DFD D2, ER BOOKS)."""
+
+    title = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=280, unique=True)
+    author = models.ForeignKey(
+        Author,
+        on_delete=models.PROTECT,
+        related_name="books",
+    )
+    genre = models.ForeignKey(
+        Genre,
+        on_delete=models.PROTECT,
+        related_name="books",
+    )
+    publisher_name = models.CharField(max_length=255, blank=True)
+    isbn = models.CharField(max_length=13, unique=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    stock = models.PositiveIntegerField(default=0)
+    cover_image = models.ImageField(upload_to="books/covers/", blank=True, null=True)
+    cover_url = models.URLField(blank=True)
+    publication_date = models.DateField(null=True, blank=True)
+    language = models.CharField(max_length=50, default="English")
+    page_count = models.PositiveIntegerField(default=0)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "title"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(price__gte=0),
+                name="book_price_non_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.isbn})"
+
+    @property
+    def is_in_stock(self) -> bool:
+        """Return True when at least one copy is available."""
+        return self.stock > 0
+
+    @property
+    def is_low_stock(self) -> bool:
+        """Return True when remaining inventory is between 1 and 5 copies."""
+        return 0 < self.stock <= 5
+
+    @property
+    def display_cover(self) -> str:
+        """Return uploaded cover URL or fallback external cover URL."""
+        if self.cover_image:
+            return self.cover_image.url
+        return self.cover_url
+
+
+class Review(models.Model):
+    """Customer rating and textual review for a book (DFD D11)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reviews",
+    )
+    book = models.ForeignKey(
+        Book,
+        on_delete=models.CASCADE,
+        related_name="reviews",
+    )
+    rating = models.PositiveSmallIntegerField()
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(rating__gte=1) & Q(rating__lte=5),
+                name="review_rating_between_1_and_5",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "book"],
+                name="unique_review_per_user_book",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.book.title} - {self.rating}/5 by {self.user}"

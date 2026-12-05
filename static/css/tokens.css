@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Design Tokens — Single Source of Truth (SSOT)
+   Aesthetic: Warm Archival Paper & Ink
+   ========================================================================== */
+
+:root {
+    /* Typography */
+    --font-serif: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    /* Fluid Heading & Base Type Scale (350px -> 1280px+) */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.375rem;
+    --text-2xl: 1.75rem;
+    --text-3xl: 2.25rem;
+    --text-h1: clamp(1.625rem, 1.25rem + 1.8vw, 2.5rem);
+    --text-h2: clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem);
+    --text-h3: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);
+
+    /* Surfaces & Text */
+    --bg-canvas: #FAF7F2;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F1ECE1;
+    --text-primary: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #78716C;
+    --text-on-accent: #FAF7F2;
+
+    /* Brand & Editorial Accents */
+    --accent-primary: #1E4D3B;
+    --accent-primary-hover: #163A2C;
+    --accent-secondary: #B45309;
+    --rating-star: #D97706;
+    --star-empty: #D6CCBC;
+
+    /* Semantic Status Colors */
+    --status-success-bg: #DCFCE7;
+    --status-success-text: #166534;
+    --status-warning-bg: #FEF3C7;
+    --status-warning-text: #92400E;
+    --status-danger-bg: #FEE2E2;
+    --status-danger-text: #991B1B;
+    --status-info-bg: #F1ECE1;
+    --status-info-text: #57534E;
+
+    /* Borders & Focus */
+    --border-subtle: #E6DFD3;
+    --border-strong: #D6CCBC;
+    --focus-ring: #1E4D3B;
+
+    /* Book Cover Spine & Elevation */
+    --shadow-book: -4px 4px 10px rgba(28, 25, 23, 0.12);
+    --book-spine-groove: rgba(28, 25, 23, 0.16);
+    --book-spine-highlight: rgba(250, 247, 242, 0.22);
+
+    /* Spacing Scale & Fluid Container Padding */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-8: 3rem;
+    --space-10: 4rem;
+    --container-pad: clamp(0.875rem, 3vw, 2rem);
+    --touch-target-min: 44px;
+
+    /* Radii */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 9999px;
+
+    /* Motion Tokens */
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+    --duration-tap: 100ms;
+    --duration-fast: 180ms;
+    --duration-base: 320ms;
+    --duration-slow: 550ms;
+    --stagger-step: 70ms;
+
+    /* Layout */
+    --container-max: 1200px;
+}

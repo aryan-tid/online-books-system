@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}UI Styleguide &amp; Component Preview — Online Books System{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Warm Archival Paper &amp; Ink</h1>
+            <p class="section-subtitle">
+                Thread 1 Foundation &mdash; 350px Responsive Architecture, Design Tokens &amp; Motion SSOT
+            </p>
+        </div>
+        {% include "components/_status_badge.html" with label="Thread 1 Foundation" variant="success" %}
+    </div>
+
+    <div class="panel">
+        <div class="section-header">
+            <h2>Fluid Typography Scale</h2>
+            <span class="mono-code">Fraunces (Serif) + Plus Jakarta Sans (UI)</span>
+        </div>
+        <h1>Display Heading &mdash; Curated Editions &amp; Essays</h1>
+        <h2>Section Heading &mdash; Independent Bookstore Catalogue</h2>
+        <h3>Card Title &mdash; Designing Data-Intensive Applications</h3>
+        <p>
+            Headings and container padding scale smoothly using <code>clamp()</code> from
+            <code>350px</code> mobile viewports up to <code>1280px+</code> desktops with zero horizontal overflow.
+        </p>
+        <p class="text-muted">
+            Secondary metadata and captions use muted warm stone (<code>#78716C</code>).
+        </p>
+    </div>
+</section>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <h2>Color Tokens</h2>
+        <span class="mono-code">static/css/tokens.css</span>
+    </div>
+    <div class="grid-4">
+        {% for token in color_tokens %}
+            <div class="swatch-card" data-reveal data-reveal-delay="{{ forloop.counter }}">
+                <div class="swatch-preview {{ token.swatch_class }}"></div>
+                <div class="swatch-body">
+                    <div class="mono-code">{{ token.name }}</div>
+                    <strong>{{ token.hex }}</strong>
+                    <p class="form-help">{{ token.role }}</p>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section id="motion-system" class="section" data-reveal>
+    <div class="section-header">
+        <h2>Interactive States &amp; Motion SSOT</h2>
+        <span class="mono-code">static/css/motion.css &middot; core.js</span>
+    </div>
+    <div class="panel">
+        <p>
+            Desktop pointers (<code>hover: hover</code>) receive subtle lift and underline slides;
+            coarse touch screens (<code>pointer: coarse</code>) use <code>44px</code> tap targets with
+            tactile press scaling (<code>:active</code>) and zero sticky hover states.
+        </p>
+        <div class="btn-group">
+            <button type="button" class="btn btn-primary" data-action="preview-toast" data-variant="success" data-message="Order confirmed in archival preview.">
+                Primary Action
+            </button>
+            <button type="button" class="btn btn-secondary" data-action="preview-toast" data-variant="warning" data-message="Low stock warning preview.">
+                Secondary Action
+            </button>
+            <button type="button" class="btn btn-accent-warm" data-action="preview-toast" data-variant="danger" data-message="Error notification preview.">
+                Warm Accent
+            </button>
+            <button type="button" class="btn btn-ghost">Ghost Button</button>
+        </div>
+
+        <hr>
+
+        <div class="btn-group">
+            {% include "components/_status_badge.html" with label="In Stock" variant="success" %}
+            {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
+            {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
+            {% include "components/_status_badge.html" with label="Want to Read" variant="neutral" %}
+            {% include "components/_star_rating.html" with rating=4.8 review_count=42 %}
+        </div>
+    </div>
+</section>
+
+<section id="book-cards" class="section" data-reveal>
+    <div class="section-header">
+        <h2>Responsive Book Card Grid</h2>
+        <span class="mono-code">templates/components/_book_card.html</span>
+    </div>
+    <div class="book-grid">
+        {% for book in sample_books %}
+            {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <h2>Empty State Component</h2>
+        <span class="mono-code">templates/components/_empty_state.html</span>
+    </div>
+    {% include "components/_empty_state.html" with title="Your reading shelf is waiting" description="Save titles to your wishlist or mark books as Want to Read to track your annual reading goal." action_label="Explore Styleguide" action_url="/" %}
+</section>
+{% endblock %}

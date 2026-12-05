@@ -1,0 +1,182 @@
+/* ==========================================================================
+   Motion System — Single Source of Truth (SSOT)
+   Hardware-accelerated CSS using transform & opacity only.
+   Separates cursor (:hover) and touch (:active) behaviors cleanly.
+   RULE: Zero raw color values allowed. Reference var(--token) only.
+   ========================================================================== */
+
+/* Smooth Scrolling */
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+/* Mobile Nav Drawer Reveal */
+.primary-nav {
+    transition:
+        opacity var(--duration-fast) var(--ease-editorial),
+        transform var(--duration-fast) var(--ease-editorial),
+        visibility var(--duration-fast) linear;
+}
+
+@media (min-width: 768px) {
+    .primary-nav {
+        transition: none;
+    }
+}
+
+/* Scroll-Reveal System (IntersectionObserver in core.js) */
+[data-reveal] {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+        opacity var(--duration-base) var(--ease-editorial),
+        transform var(--duration-base) var(--ease-editorial);
+}
+
+[data-reveal].is-revealed {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+[data-reveal-delay="1"] { transition-delay: calc(1 * var(--stagger-step)); }
+[data-reveal-delay="2"] { transition-delay: calc(2 * var(--stagger-step)); }
+[data-reveal-delay="3"] { transition-delay: calc(3 * var(--stagger-step)); }
+[data-reveal-delay="4"] { transition-delay: calc(4 * var(--stagger-step)); }
+[data-reveal-delay="5"] { transition-delay: calc(5 * var(--stagger-step)); }
+[data-reveal-delay="6"] { transition-delay: calc(6 * var(--stagger-step)); }
+[data-reveal-delay="7"] { transition-delay: calc(7 * var(--stagger-step)); }
+[data-reveal-delay="8"] { transition-delay: calc(8 * var(--stagger-step)); }
+
+/* Base Hardware-Accelerated Transitions for Interactive Elements */
+.book-card,
+.book-cover-frame,
+.swatch-card,
+.btn,
+.nav-toggle {
+    transition:
+        transform var(--duration-fast) var(--ease-editorial),
+        opacity var(--duration-fast) var(--ease-editorial),
+        background-color var(--duration-fast) var(--ease-editorial),
+        border-color var(--duration-fast) var(--ease-editorial),
+        color var(--duration-fast) var(--ease-editorial);
+}
+
+.nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5px;
+    background-color: var(--accent-primary);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform var(--duration-fast) var(--ease-editorial);
+}
+
+/* ==========================================================================
+   Desktop Cursor Only — Crisp Hover States & Subtle Cover Elevation
+   ========================================================================== */
+@media (hover: hover) and (pointer: fine) {
+    a:hover {
+        color: var(--accent-primary-hover);
+    }
+
+    .brand:hover {
+        color: var(--accent-primary);
+    }
+
+    .nav-link:hover {
+        color: var(--text-primary);
+    }
+
+    .nav-link:hover::after {
+        transform: scaleX(1);
+    }
+
+    .book-card:hover {
+        transform: translateY(-4px);
+        border-color: var(--border-strong);
+    }
+
+    .book-card:hover .book-cover-frame {
+        transform: translateY(-2px) rotate(-1.5deg);
+    }
+
+    .swatch-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+    }
+
+    .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-primary-hover);
+        border-color: var(--accent-primary-hover);
+        color: var(--text-on-accent);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+    }
+
+    .nav-toggle:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+    }
+}
+
+/* ==========================================================================
+   Mobile Touch Only — Zero Sticky Hover, Tactile Press Feedback (:active)
+   ========================================================================== */
+@media (hover: none) and (pointer: coarse) {
+    .nav-link::after {
+        display: none;
+    }
+
+    .btn:active:not(:disabled),
+    .book-card:active,
+    .badge:active,
+    .nav-link:active,
+    .nav-toggle:active,
+    .swatch-card:active {
+        transform: scale(0.97);
+        transition-duration: var(--duration-tap);
+    }
+}
+
+/* ==========================================================================
+   Accessibility Guardrail — Reduced Motion Fallback
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    [data-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+        transition-delay: 0ms;
+    }
+
+    .primary-nav,
+    .book-card,
+    .book-cover-frame,
+    .swatch-card,
+    .btn,
+    .nav-toggle,
+    .nav-link::after {
+        transition: none;
+    }
+}
