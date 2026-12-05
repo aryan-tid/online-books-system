@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Archival Books — Independent Online Bookshop{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section storefront-hero" data-reveal>
+    <div class="hero-card">
+        <div class="hero-copy">
+            <span class="hero-eyebrow">Independent Bookshop &amp; Reading Archive</span>
+            <h1 class="hero-title">Editions chosen for deep reading, study, and quiet rereads.</h1>
+            <p class="hero-lead">
+                Explore curated volumes across software engineering, Indian literature,
+                academic textbooks, and competitive exam companions.
+            </p>
+            <form method="get" action="{% url 'catalogue:book_list' %}" class="hero-search-form" role="search">
+                <label for="hero-search-input" class="sr-only">Search books by title, author, or ISBN</label>
+                <input
+                    id="hero-search-input"
+                    type="search"
+                    name="q"
+                    class="form-control hero-search-input"
+                    placeholder="Search by title, author, ISBN, or topic..."
+                    autocomplete="off"
+                >
+                <button type="submit" class="btn btn-primary hero-search-btn">Search Catalogue</button>
+            </form>
+            <div class="hero-quick-links">
+                <a href="{% url 'catalogue:book_list' %}" class="hero-text-link">Browse all titles &rarr;</a>
+                <a href="{% url 'catalogue:book_list' %}?in_stock=1" class="hero-text-link">In-stock editions &rarr;</a>
+            </div>
+        </div>
+
+        <aside class="hero-aside" aria-label="Curated highlights">
+            <div class="hero-stat-row">
+                <span class="hero-stat-value">{{ genres|length }}</span>
+                <span class="hero-stat-label">Curated Shelves</span>
+            </div>
+            <div class="hero-stat-row">
+                <span class="hero-stat-value">{{ featured_books|length }}</span>
+                <span class="hero-stat-label">Featured Volumes</span>
+            </div>
+            <p class="hero-aside-note">
+                Every volume includes stock visibility, verified ISBN metadata, and reader reviews.
+            </p>
+        </aside>
+    </div>
+</section>
+
+<section id="genres" class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>Browse by Genre</h2>
+            <p class="section-subtitle">Step directly into a subject shelf.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}" class="section-action-link">View Full Catalogue &rarr;</a>
+    </div>
+
+    <div class="genre-shelf-strip" role="list" aria-label="Book genres">
+        {% for genre in genres %}
+            <a
+                href="{% url 'catalogue:genre_detail' genre.slug %}"
+                class="genre-pill-card"
+                role="listitem"
+                data-reveal
+                data-reveal-delay="{{ forloop.counter }}"
+            >
+                <div class="genre-pill-top">
+                    <span class="genre-pill-name">{{ genre.name }}</span>
+                    <span class="genre-pill-count">{{ genre.book_count }} book{{ genre.book_count|pluralize }}</span>
+                </div>
+                {% if genre.description %}
+                    <p class="genre-pill-desc">{{ genre.description|truncatewords:14 }}</p>
+                {% endif %}
+            </a>
+        {% empty %}
+            {% include "components/_empty_state.html" with title="No genres catalogued yet" description="Run the database seeder to populate curated genre shelves." %}
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>Featured Editions</h2>
+            <p class="section-subtitle">Highly rated and reader-recommended books across shelves.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}?sort=rating" class="section-action-link">Top Rated &rarr;</a>
+    </div>
+
+    {% if featured_books %}
+        <div class="book-grid">
+            {% for book in featured_books %}
+                {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+            {% endfor %}
+        </div>
+    {% else %}
+        {% include "components/_empty_state.html" with title="No featured books available" description="Check back soon as new editions arrive on our shelves." action_label="Browse Catalogue" action_url="/books/" %}
+    {% endif %}
+</section>
+
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h2>Recently Added</h2>
+            <p class="section-subtitle">Fresh arrivals catalogued for immediate browsing.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}?sort=newest" class="section-action-link">All New Arrivals &rarr;</a>
+    </div>
+
+    {% if recent_books %}
+        <div class="book-grid">
+            {% for book in recent_books %}
+                {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+            {% endfor %}
+        </div>
+    {% else %}
+        {% include "components/_empty_state.html" with title="No recent arrivals yet" description="Catalogue entries will appear here once added." %}
+    {% endif %}
+</section>
+{% endblock %}

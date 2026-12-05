@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ genre.name }} Books — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
+{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'catalogue:home' %}">Home</a>
+    <span aria-hidden="true">/</span>
+    <a href="{% url 'catalogue:home' %}#genres">Genres</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ genre.name }}</span>
+</nav>
+
+<section class="section" data-reveal>
+    <div class="panel-subtle editorial-banner">
+        <div class="editorial-banner-meta">
+            <span class="hero-eyebrow">Genre Shelf</span>
+            {% if genre.book_count == 1 %}
+                {% include "components/_status_badge.html" with label="1 edition" variant="neutral" %}
+            {% else %}
+                {% include "components/_status_badge.html" with label=genre.book_count|stringformat:"d editions" variant="neutral" %}
+            {% endif %}
+        </div>
+        <h1>{{ genre.name }}</h1>
+        {% if genre.description %}
+            <p class="editorial-banner-copy">{{ genre.description }}</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section" data-reveal>
+    <div class="results-toolbar shelf-toolbar">
+        <p class="results-count">
+            Showing <strong>{{ genre.book_count }}</strong> edition{{ genre.book_count|pluralize }} in {{ genre.name }}
+        </p>
+
+        <form method="get" action="{% url 'catalogue:genre_detail' genre.slug %}" class="sort-form">
+            <label for="genre-sort-select" class="sort-label">Sort by</label>
+            <select id="genre-sort-select" name="sort" class="form-control sort-select" data-action="submit-sort">
+                {% for value, label in sort_options %}
+                    <option value="{{ value }}"{% if sort_by == value %} selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    {% if books %}
+        <div class="book-grid">
+            {% for book in books %}
+                {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+            {% endfor %}
+        </div>
+    {% else %}
+        {% url 'catalogue:book_list' as browse_url %}
+        {% include "components/_empty_state.html" with title="No books on this shelf yet" description="Explore the full catalogue to find titles across other genres." action_label="Browse All Books" action_url=browse_url %}
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/catalogue.js' %}" defer></script>
+{% endblock %}

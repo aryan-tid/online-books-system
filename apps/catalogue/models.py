@@ -52,7 +52,7 @@ class Book(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
     cover_image = models.ImageField(upload_to="books/covers/", blank=True, null=True)
-    cover_url = models.URLField(blank=True)
+    cover_url = models.TextField(blank=True)
     publication_date = models.DateField(null=True, blank=True)
     language = models.CharField(max_length=50, default="English")
     page_count = models.PositiveIntegerField(default=0)

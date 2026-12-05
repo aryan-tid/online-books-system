@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Browse Books — Archival Books{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="section" data-reveal>
+    <div class="section-header">
+        <div>
+            <h1>Catalogue &amp; Search</h1>
+            <p class="section-subtitle">
+                Filter across genres, authors, price brackets, and current shelf availability.
+            </p>
+        </div>
+
+        <button
+            type="button"
+            class="btn btn-secondary filter-mobile-toggle"
+            data-action="toggle-filters"
+            aria-expanded="false"
+            aria-controls="catalogue-filters"
+        >
+            Filter &amp; Sort{% if active_filters %} ({{ active_filters|length }}){% endif %}
+        </button>
+    </div>
+
+    <div class="catalogue-layout">
+        <aside id="catalogue-filters" class="filter-sidebar" aria-label="Catalogue filters">
+            <form id="catalogue-filter-form" method="get" action="{% url 'catalogue:book_list' %}" class="form-grid">
+                <input type="hidden" name="sort" value="{{ selected.sort }}">
+
+                <div class="form-field">
+                    <label for="filter-q" class="form-label">Keyword</label>
+                    <input
+                        id="filter-q"
+                        type="search"
+                        name="q"
+                        value="{{ selected.q }}"
+                        class="form-control"
+                        placeholder="Title, author, ISBN..."
+                    >
+                </div>
+
+                <div class="form-field">
+                    <label for="filter-genre" class="form-label">Genre</label>
+                    <select id="filter-genre" name="genre" class="form-control">
+                        <option value="">All Genres</option>
+                        {% for genre in genres %}
+                            <option value="{{ genre.slug }}"{% if selected.genre == genre.slug %} selected{% endif %}>
+                                {{ genre.name }} ({{ genre.book_count }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="filter-author" class="form-label">Author</label>
+                    <select id="filter-author" name="author" class="form-control">
+                        <option value="">All Authors</option>
+                        {% for author in authors %}
+                            <option value="{{ author.pk }}"{% if selected.author == author.pk %} selected{% endif %}>
+                                {{ author.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="price-range-row">
+                    <div class="form-field">
+                        <label for="filter-min-price" class="form-label">Min Price (&#8377;)</label>
+                        <input
+                            id="filter-min-price"
+                            type="number"
+                            name="min_price"
+                            value="{{ selected.min_price }}"
+                            min="0"
+                            step="1"
+                            class="form-control"
+                            placeholder="0"
+                        >
+                    </div>
+                    <div class="form-field">
+                        <label for="filter-max-price" class="form-label">Max Price (&#8377;)</label>
+                        <input
+                            id="filter-max-price"
+                            type="number"
+                            name="max_price"
+                            value="{{ selected.max_price }}"
+                            min="0"
+                            step="1"
+                            class="form-control"
+                            placeholder="2000"
+                        >
+                    </div>
+                </div>
+
+                <label class="checkbox-field" for="filter-in-stock">
+                    <input
+                        id="filter-in-stock"
+                        type="checkbox"
+                        name="in_stock"
+                        value="1"
+                        {% if selected.in_stock %}checked{% endif %}
+                    >
+                    <span>In stock only</span>
+                </label>
+
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary filter-apply-btn">Apply Filters</button>
+                    <a href="{% url 'catalogue:book_list' %}" class="btn btn-secondary">Clear Filters</a>
+                </div>
+            </form>
+        </aside>
+
+        <div class="catalogue-results">
+            <div class="results-toolbar">
+                <p class="results-count">
+                    <strong>{{ total_results }}</strong> book{{ total_results|pluralize }} found
+                </p>
+
+                <form method="get" action="{% url 'catalogue:book_list' %}" class="sort-form">
+                    {% if selected.q %}<input type="hidden" name="q" value="{{ selected.q }}">{% endif %}
+                    {% if selected.genre %}<input type="hidden" name="genre" value="{{ selected.genre }}">{% endif %}
+                    {% if selected.author %}<input type="hidden" name="author" value="{{ selected.author }}">{% endif %}
+                    {% if selected.min_price %}<input type="hidden" name="min_price" value="{{ selected.min_price }}">{% endif %}
+                    {% if selected.max_price %}<input type="hidden" name="max_price" value="{{ selected.max_price }}">{% endif %}
+                    {% if selected.in_stock %}<input type="hidden" name="in_stock" value="1">{% endif %}
+
+                    <label for="sort-select" class="sort-label">Sort by</label>
+                    <select id="sort-select" name="sort" class="form-control sort-select" data-action="submit-sort">
+                        {% for value, label in sort_options %}
+                            <option value="{{ value }}"{% if selected.sort == value %} selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+            {% if active_filters %}
+                <div class="active-filters" aria-label="Active filters">
+                    {% for item in active_filters %}
+                        <a href="{{ item.remove_url }}" class="filter-chip" title="Remove filter">
+                            <span>{{ item.label }}</span>
+                            <span aria-hidden="true">&times;</span>
+                        </a>
+                    {% endfor %}
+                    <a href="{% url 'catalogue:book_list' %}" class="filter-clear-link">Reset all</a>
+                </div>
+            {% endif %}
+
+            {% if books %}
+                <div class="book-grid">
+                    {% for book in books %}
+                        {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+                    {% endfor %}
+                </div>
+
+                {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string %}
+            {% else %}
+                {% url 'catalogue:book_list' as reset_url %}
+                {% include "components/_empty_state.html" with title="No matching books found" description="Try broadening your search terms, adjusting the price range, or clearing active filters." action_label="Clear All Filters" action_url=reset_url %}
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/catalogue.js' %}" defer></script>
+{% endblock %}

@@ -17,7 +17,7 @@
 <body>
     <header class="site-header">
         <div class="container navbar">
-            <a href="{% url 'dashboard:home' %}" class="brand">
+            <a href="{% url 'catalogue:home' %}" class="brand">
                 <span class="brand-mark" aria-hidden="true">B</span>
                 <span>Archival Books</span>
             </a>
@@ -37,9 +37,10 @@
 
             <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
                 <ul class="nav-links">
-                    <li><a href="{% url 'dashboard:home' %}" class="nav-link">Styleguide</a></li>
-                    <li><a href="#book-cards" class="nav-link">Book Cards</a></li>
-                    <li><a href="#motion-system" class="nav-link">Motion</a></li>
+                    <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
+                    <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
+                    <li><a href="{% url 'catalogue:home' %}#genres" class="nav-link">Genres</a></li>
+                    <li><a href="{% url 'dashboard:styleguide' %}" class="nav-link"{% if request.resolver_match.url_name == 'styleguide' %} aria-current="page"{% endif %}>Styleguide</a></li>
                     <li><a href="/admin/" class="nav-link">Admin</a></li>
                 </ul>
             </nav>

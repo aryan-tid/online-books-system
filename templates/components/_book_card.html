@@ -1,5 +1,8 @@
 <article class="book-card"{% if reveal %} data-reveal{% if reveal_delay %} data-reveal-delay="{{ reveal_delay }}"{% endif %}{% endif %}>
     <div class="book-cover-frame">
+        {% if book.id %}
+            <a href="{% url 'catalogue:book_detail' book.slug %}" class="book-cover-link" aria-label="View {{ book.title }}">
+        {% endif %}
         {% if book.display_cover %}
             <img src="{{ book.display_cover }}" alt="{{ book.title }} cover" class="book-cover-img">
         {% else %}
@@ -9,11 +12,19 @@
                 <span class="book-cover-author">{{ book.author.name }}</span>
             </div>
         {% endif %}
+        {% if book.id %}
+            </a>
+        {% endif %}
     </div>
 
     <div class="book-card-body">
         <div class="book-card-meta">
-            <span class="book-genre-label">{{ book.genre.name }}</span>
+            {% if book.genre.slug %}
+                <a href="{% url 'catalogue:genre_detail' book.genre.slug %}" class="book-genre-label">{{ book.genre.name }}</a>
+            {% else %}
+                <span class="book-genre-label">{{ book.genre.name }}</span>
+            {% endif %}
+
             {% if book.is_low_stock %}
                 {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
             {% elif book.is_in_stock %}
@@ -24,8 +35,21 @@
         </div>
 
         <div>
-            <h3 class="book-card-title">{{ book.title }}</h3>
-            <p class="book-card-author">by {{ book.author.name }}</p>
+            <h3 class="book-card-title">
+                {% if book.id %}
+                    <a href="{% url 'catalogue:book_detail' book.slug %}" class="book-title-link">{{ book.title }}</a>
+                {% else %}
+                    {{ book.title }}
+                {% endif %}
+            </h3>
+            <p class="book-card-author">
+                by
+                {% if book.author.id %}
+                    <a href="{% url 'catalogue:author_detail' book.author.id %}" class="book-author-link">{{ book.author.name }}</a>
+                {% else %}
+                    {{ book.author.name }}
+                {% endif %}
+            </p>
         </div>
 
         {% if book.avg_rating %}
