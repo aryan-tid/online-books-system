@@ -1,0 +1,138 @@
+[
+  {
+    "name": "Martin Kleppmann",
+    "bio": "Distributed systems researcher at the University of Cambridge and software engineer known for bridging academic theory with real-world database and data-pipeline design."
+  },
+  {
+    "name": "Robert C. Martin",
+    "bio": "Veteran software engineer and educator specializing in clean object-oriented design, solid component boundaries, and disciplined developer craftsmanship."
+  },
+  {
+    "name": "Luciano Ramalho",
+    "bio": "Principal Python consultant and educator focused on Python's data model, protocols, iterators, and expressive library architecture."
+  },
+  {
+    "name": "Martin Fowler",
+    "bio": "Chief Scientist at Thoughtworks and prolific author on refactoring, enterprise architecture patterns, and evolutionary software design."
+  },
+  {
+    "name": "R. K. Narayan",
+    "bio": "Pioneering Indian novelist celebrated for the fictional town of Malgudi, humane wit, and luminous, unhurried English prose."
+  },
+  {
+    "name": "Arundhati Roy",
+    "bio": "Booker Prize-winning Indian novelist and essayist recognized for lyrical storytelling, intricate family memory, and sharp social observation."
+  },
+  {
+    "name": "Jhumpa Lahiri",
+    "bio": "Pulitzer Prize-winning fiction writer exploring cultural inheritance, diaspora, belonging, and quiet emotional turning points."
+  },
+  {
+    "name": "Amitav Ghosh",
+    "bio": "Historian-novelist whose sweeping narratives trace maritime trade, migration, ecology, and interconnected South Asian histories."
+  },
+  {
+    "name": "M. Laxmikanth",
+    "bio": "Political science educator whose structured works on Indian Polity and governance serve as standard reference companions for civil services aspirants."
+  },
+  {
+    "name": "R. S. Aggarwal",
+    "bio": "Veteran Indian mathematics author trusted by generations of students for clear quantitative aptitude and logical reasoning workbooks."
+  },
+  {
+    "name": "Nitin Singhania",
+    "bio": "Civil servant and author of widely adopted UPSC preparation manuals covering Indian heritage, art, culture, and economic policy."
+  },
+  {
+    "name": "James Clear",
+    "bio": "Writer and researcher focused on behavioral psychology, compounding habits, and practical daily systems for sustained personal improvement."
+  },
+  {
+    "name": "Cal Newport",
+    "bio": "Computer science professor at Georgetown University and essayist writing on deep work, digital minimalism, and unhurried intellectual craftsmanship."
+  },
+  {
+    "name": "Morgan Housel",
+    "bio": "Financial essayist and partner at Collaborative Fund examining the timeless human behaviors behind saving, risk, greed, and long-term compounding."
+  },
+  {
+    "name": "Ramachandra Guha",
+    "bio": "Indian historian and biographer widely admired for chronicle histories of independent India, environmental movements, and Mahatma Gandhi."
+  },
+  {
+    "name": "William Dalrymple",
+    "bio": "Scottish historian and writer based in India whose deeply archival books illuminate Mughal Delhi, the East India Company, and South Asian cultural crossroads."
+  },
+  {
+    "name": "Walter Isaacson",
+    "bio": "Biographer and historian known for vivid, extensively researched portraits of innovators at the intersection of science, art, and technology."
+  },
+  {
+    "name": "Yuval Noah Harari",
+    "bio": "Historian and professor at the Hebrew University of Jerusalem exploring macro-historical transitions across human cognition, agriculture, and technology."
+  },
+  {
+    "name": "Carl Sagan",
+    "bio": "Planetary scientist, astrophysicist, and Pulitzer Prize-winning author who inspired millions with poetic reflections on the cosmos and scientific inquiry."
+  },
+  {
+    "name": "Stephen Hawking",
+    "bio": "Theoretical physicist and Lucasian Professor of Mathematics at Cambridge renowned for groundbreaking work on black holes, cosmology, and accessible science writing."
+  },
+  {
+    "name": "Siddhartha Mukherjee",
+    "bio": "Physician-scientist and Pulitzer Prize-winning author weaving laboratory discovery with human stories across oncology, genetics, and cellular biology."
+  },
+  {
+    "name": "Raghuram Rajan",
+    "bio": "Economist, University of Chicago professor, and former Governor of the Reserve Bank of India writing on financial crises, institutions, and inclusive growth."
+  },
+  {
+    "name": "Daniel Kahneman",
+    "bio": "Nobel Prize-winning psychologist whose pioneering research with Amos Tversky reshaped modern behavioral economics and judgment under uncertainty."
+  },
+  {
+    "name": "Abhijit V. Banerjee",
+    "bio": "Nobel Laureate economist at MIT whose empirical field research has transformed global development policy and poverty alleviation."
+  },
+  {
+    "name": "Marcus Aurelius",
+    "bio": "Roman emperor and Stoic philosopher whose private notebooks offer enduring reflections on self-discipline, mortality, and principled leadership."
+  },
+  {
+    "name": "Viktor E. Frankl",
+    "bio": "Viennese neurologist, psychiatrist, and Holocaust survivor who founded logotherapy around humanity's enduring search for meaning."
+  },
+  {
+    "name": "Ryan Holiday",
+    "bio": "Author and modern Stoic interpreter translating ancient Greek and Roman ethical frameworks into actionable habits for resilience and clarity."
+  },
+  {
+    "name": "Seneca",
+    "bio": "Roman Stoic philosopher, dramatist, and statesman whose epistles on time, grief, and equanimity remain remarkably modern two millennia later."
+  },
+  {
+    "name": "Agatha Christie",
+    "bio": "The Queen of Mystery, creator of Hercule Poirot and Miss Marple, celebrated worldwide for ingenious puzzle plots and razor-sharp psychological twists."
+  },
+  {
+    "name": "Arthur Conan Doyle",
+    "bio": "British physician and writer who introduced Sherlock Holmes and Dr. Watson, defining deductive detective fiction for generations of readers."
+  },
+  {
+    "name": "Stieg Larsson",
+    "bio": "Swedish investigative journalist and novelist behind the Millennium trilogy, blending forensic reporting with taut modern suspense."
+  },
+  {
+    "name": "Don Norman",
+    "bio": "Cognitive scientist and usability pioneer who coined user experience design and championed intuitive, human-centered everyday products."
+  },
+  {
+    "name": "Austin Kleon",
+    "bio": "Writer and visual artist celebrated for concise, illustrated manifestos on creative influence, sharing unfinished work, and staying resilient."
+  },
+  {
+    "name": "Steve Krug",
+    "bio": "Web usability consultant whose plainspoken principles on intuitive navigation and lightweight testing transformed digital product design."
+  }
+]

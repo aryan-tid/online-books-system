@@ -465,3 +465,96 @@ class VerifiedReviewsAndRecommendationsTests(TestCase):
         self.assertContains(anon_home, "WELCOME15")
         self.assertNotContains(anon_home, "VIPREADER20")
         self.assertNotContains(anon_home, "SECRET50")
+
+
+class DemoDataCommandsTests(TestCase):
+    """Verify fetch_and_build_demo_data and idempotent load_demo_data pipeline."""
+
+    def test_load_demo_data_is_idempotent_and_populates_full_ecosystem(self) -> None:
+        from django.db.models import Count
+        from apps.accounts.models import UserAddress
+        from apps.dashboard.models import Notification
+        from apps.orders.models import Coupon, Offer, Order, Payment
+        from apps.reading.models import ReadingList, Wishlist
+
+        out = StringIO()
+        call_command("load_demo_data", stdout=out)
+        call_command("load_demo_data", stdout=out)
+
+        self.assertEqual(Genre.objects.count(), 10)
+        self.assertEqual(Author.objects.count(), 34)
+        self.assertEqual(Book.objects.count(), 70)
+        self.assertEqual(User.objects.count(), 11)
+        self.assertGreaterEqual(UserAddress.objects.count(), 14)
+        self.assertEqual(Review.objects.count(), 243)
+        self.assertEqual(ReadingList.objects.count(), 135)
+        self.assertEqual(Wishlist.objects.count(), 41)
+        self.assertEqual(Order.objects.count(), 22)
+        self.assertEqual(Payment.objects.count(), 22)
+        self.assertEqual(Offer.objects.count(), 5)
+        self.assertEqual(Coupon.objects.count(), 6)
+        self.assertGreaterEqual(Notification.objects.count(), 14)
+
+        # Every book has 2-5 reviews and an offline-safe local or SVG cover_url
+        from pathlib import Path
+        from django.conf import settings
+
+        review_counts = list(
+            Book.objects.annotate(cnt=Count("reviews")).values_list("cnt", flat=True)
+        )
+        self.assertTrue(all(2 <= c <= 5 for c in review_counts))
+        local_covers = 0
+        svg_covers = 0
+        for book in Book.objects.all():
+            self.assertTrue(bool(book.cover_url))
+            self.assertFalse(book.cover_url.startswith(("http://", "https://")))
+            if book.cover_url.startswith("/static/images/covers/"):
+                rel_path = book.cover_url.removeprefix("/static/")
+                self.assertTrue((Path(settings.BASE_DIR) / "static" / rel_path).exists())
+                local_covers += 1
+            else:
+                self.assertTrue(book.cover_url.startswith("data:image/svg+xml;base64,"))
+                svg_covers += 1
+        self.assertGreaterEqual(local_covers, 50)
+        self.assertEqual(local_covers + svg_covers, 70)
+
+        # Low-stock & out-of-stock alerts exist
+        self.assertGreaterEqual(Book.objects.filter(stock__gt=0, stock__lte=4).count(), 4)
+        self.assertGreaterEqual(Book.objects.filter(stock=0).count(), 2)
+
+        # Primary reader & admin logins and reading goal progress work
+        admin_user = User.objects.get(email="admin@booksystem.local")
+        self.assertTrue(admin_user.is_admin_role)
+        self.assertTrue(admin_user.check_password("Admin@12345"))
+
+        reader_user = User.objects.get(email="reader@booksystem.local")
+        self.assertTrue(reader_user.check_password("Reader@12345"))
+        self.assertGreater(
+            ReadingList.objects.filter(
+                user=reader_user,
+                status=ReadingList.Status.COMPLETED,
+            ).count(),
+            0,
+        )
+
+    def test_fetch_and_build_demo_data_offline_builds_valid_json_files(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out = StringIO()
+            call_command(
+                "fetch_and_build_demo_data",
+                output_dir=tmpdir,
+                skip_network=True,
+                stdout=out,
+            )
+            tmp_path = Path(tmpdir)
+            for fname in ("genres.json", "authors.json", "books.json", "users_and_activity.json"):
+                self.assertTrue((tmp_path / fname).exists())
+            books = json.loads((tmp_path / "books.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(books), 70)
+            self.assertTrue(
+                all(b["cover_url"].startswith("data:image/svg+xml;base64,") for b in books)
+            )

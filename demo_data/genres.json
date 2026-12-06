@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Software Engineering",
+    "slug": "software-engineering",
+    "description": "Foundational works on distributed systems, clean architecture, refactoring, and Python craftsmanship. Curated for practicing engineers, students, and technical leads."
+  },
+  {
+    "name": "Indian Literature",
+    "slug": "indian-literature",
+    "description": "Enduring novels and short-story collections tracing small-town life, family memory, migration, and postcolonial history across the Indian subcontinent."
+  },
+  {
+    "name": "Competitive Examinations",
+    "slug": "competitive-examinations",
+    "description": "Authoritative Polity, Indian Economy, Art & Culture, and quantitative aptitude manuals trusted by UPSC Civil Services, GATE, SSC, and banking aspirants."
+  },
+  {
+    "name": "Self-Help & Productivity",
+    "slug": "self-help-productivity",
+    "description": "Research-backed guides on compounding habits, deep focus, calm craftsmanship, and thoughtful personal finance without empty hustle slogans."
+  },
+  {
+    "name": "History & Biography",
+    "slug": "history-biography",
+    "description": "Magisterial histories of modern India, South Asian empires, and deeply researched biographies of scientists, artists, and builders."
+  },
+  {
+    "name": "Science & Cosmos",
+    "slug": "science-cosmos",
+    "description": "Illuminating explorations of astrophysics, genetics, medical history, and scientific skepticism written with clarity for curious general readers."
+  },
+  {
+    "name": "Business & Economics",
+    "slug": "business-economics",
+    "description": "Rigorous analysis of global finance, development economics, behavioral decision-making, and Indian macroeconomic policy."
+  },
+  {
+    "name": "Philosophy & Stoicism",
+    "slug": "philosophy-stoicism",
+    "description": "Classical Stoic texts and modern existential essays examining resilience, civic duty, inner stillness, and purpose under adversity."
+  },
+  {
+    "name": "Mystery & Thrillers",
+    "slug": "mystery-thrillers",
+    "description": "Classic golden-age whodunits, Victorian detective mysteries, and atmospheric Nordic investigative thrillers crafted with tight plotting."
+  },
+  {
+    "name": "Design & Creativity",
+    "slug": "design-creativity",
+    "description": "Essential studies on human-centered usability, everyday industrial design, web clarity, and sustainable creative practice."
+  }
+]

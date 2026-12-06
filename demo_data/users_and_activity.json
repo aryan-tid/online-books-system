@@ -1,0 +1,4216 @@
+{
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@booksystem.local",
+      "password": "Admin@12345",
+      "first_name": "Archival",
+      "last_name": "Admin",
+      "role": "ADMIN",
+      "is_staff": true,
+      "is_superuser": true,
+      "annual_reading_goal": 24,
+      "favorite_genres": [
+        "software-engineering",
+        "history-biography",
+        "design-creativity"
+      ],
+      "addresses": [
+        {
+          "label": "Office",
+          "recipient_name": "Archival Admin",
+          "phone_number": "9820011223",
+          "address_line": "14 Church Street Bookshop Annex, Indiranagar",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "pincode": "560038",
+          "is_default": true
+        }
+      ]
+    },
+    {
+      "username": "reader",
+      "email": "reader@booksystem.local",
+      "password": "Reader@12345",
+      "first_name": "Aarav",
+      "last_name": "Kulkarni",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 24,
+      "favorite_genres": [
+        "software-engineering",
+        "indian-literature",
+        "science-cosmos"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Aarav Kulkarni",
+          "phone_number": "9845012345",
+          "address_line": "42 Maple Residency, 12th Main Road, Koramangala",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "pincode": "560034",
+          "is_default": true
+        },
+        {
+          "label": "Office",
+          "recipient_name": "Aarav Kulkarni",
+          "phone_number": "9845012345",
+          "address_line": "Floor 5, Banyan Tech Park, Outer Ring Road",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "pincode": "560103",
+          "is_default": false
+        },
+        {
+          "label": "Parents Home",
+          "recipient_name": "Suhas Kulkarni",
+          "phone_number": "9822045678",
+          "address_line": "18 Bhandarkar Road, Deccan Gymkhana",
+          "city": "Pune",
+          "state": "Maharashtra",
+          "pincode": "411004",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "username": "priya_sharma",
+      "email": "priya.sharma@example.in",
+      "password": "Reader@12345",
+      "first_name": "Priya",
+      "last_name": "Sharma",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 30,
+      "favorite_genres": [
+        "indian-literature",
+        "history-biography",
+        "mystery-thrillers"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Priya Sharma",
+          "phone_number": "9819023456",
+          "address_line": "704 Sea Breeze Apartments, Pali Hill, Bandra West",
+          "city": "Mumbai",
+          "state": "Maharashtra",
+          "pincode": "400050",
+          "is_default": true
+        },
+        {
+          "label": "Office",
+          "recipient_name": "Priya Sharma",
+          "phone_number": "9819023456",
+          "address_line": "Unit 12B, Peninsula Corporate Park, Lower Parel",
+          "city": "Mumbai",
+          "state": "Maharashtra",
+          "pincode": "400013",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "username": "rohan_iyer",
+      "email": "rohan.iyer@example.in",
+      "password": "Reader@12345",
+      "first_name": "Rohan",
+      "last_name": "Iyer",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 18,
+      "favorite_genres": [
+        "software-engineering",
+        "design-creativity",
+        "self-help-productivity"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Rohan Iyer",
+          "phone_number": "9880134567",
+          "address_line": "29 Sandalwood Lane, Malleshwaram",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "pincode": "560003",
+          "is_default": true
+        }
+      ]
+    },
+    {
+      "username": "ananya_nair",
+      "email": "ananya.nair@example.in",
+      "password": "Reader@12345",
+      "first_name": "Ananya",
+      "last_name": "Nair",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 36,
+      "favorite_genres": [
+        "science-cosmos",
+        "philosophy-stoicism",
+        "indian-literature"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Ananya Nair",
+          "phone_number": "9847045678",
+          "address_line": "11 Panampilly Nagar Avenue, Near Central Park",
+          "city": "Kochi",
+          "state": "Kerala",
+          "pincode": "682036",
+          "is_default": true
+        },
+        {
+          "label": "Hostel",
+          "recipient_name": "Ananya Nair",
+          "phone_number": "9847045678",
+          "address_line": "Room 214, Godavari Hostel, IIT Madras Campus",
+          "city": "Chennai",
+          "state": "Tamil Nadu",
+          "pincode": "600036",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "username": "vikram_deshmukh",
+      "email": "vikram.deshmukh@example.in",
+      "password": "Reader@12345",
+      "first_name": "Vikram",
+      "last_name": "Deshmukh",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 15,
+      "favorite_genres": [
+        "competitive-examinations",
+        "history-biography",
+        "business-economics"
+      ],
+      "addresses": [
+        {
+          "label": "Hostel",
+          "recipient_name": "Vikram Deshmukh",
+          "phone_number": "9823056789",
+          "address_line": "Room 18, Sadashiv Peth Study Residence",
+          "city": "Pune",
+          "state": "Maharashtra",
+          "pincode": "411030",
+          "is_default": true
+        }
+      ]
+    },
+    {
+      "username": "meera_joshi",
+      "email": "meera.joshi@example.in",
+      "password": "Reader@12345",
+      "first_name": "Meera",
+      "last_name": "Joshi",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 42,
+      "favorite_genres": [
+        "competitive-examinations",
+        "indian-literature",
+        "philosophy-stoicism"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Meera Joshi",
+          "phone_number": "9811067890",
+          "address_line": "B 44 Old Rajinder Nagar, Near Metro Gate",
+          "city": "New Delhi",
+          "state": "Delhi",
+          "pincode": "110060",
+          "is_default": true
+        },
+        {
+          "label": "Office",
+          "recipient_name": "Meera Joshi",
+          "phone_number": "9811067890",
+          "address_line": "3rd Floor, Sansad Marg Research Wing",
+          "city": "New Delhi",
+          "state": "Delhi",
+          "pincode": "110001",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "username": "kabir_mehta",
+      "email": "kabir.mehta@example.in",
+      "password": "Reader@12345",
+      "first_name": "Kabir",
+      "last_name": "Mehta",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 20,
+      "favorite_genres": [
+        "business-economics",
+        "self-help-productivity",
+        "software-engineering"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Kabir Mehta",
+          "phone_number": "9825078901",
+          "address_line": "24 Gulmohar Park Society, Satellite Road",
+          "city": "Ahmedabad",
+          "state": "Gujarat",
+          "pincode": "380015",
+          "is_default": true
+        }
+      ]
+    },
+    {
+      "username": "divya_krishnan",
+      "email": "divya.krishnan@example.in",
+      "password": "Reader@12345",
+      "first_name": "Divya",
+      "last_name": "Krishnan",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 28,
+      "favorite_genres": [
+        "design-creativity",
+        "mystery-thrillers",
+        "science-cosmos"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Divya Krishnan",
+          "phone_number": "9840089012",
+          "address_line": "8 Besant Avenue, Adyar",
+          "city": "Chennai",
+          "state": "Tamil Nadu",
+          "pincode": "600020",
+          "is_default": true
+        }
+      ]
+    },
+    {
+      "username": "siddharth_verma",
+      "email": "siddharth.verma@example.in",
+      "password": "Reader@12345",
+      "first_name": "Siddharth",
+      "last_name": "Verma",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 12,
+      "favorite_genres": [
+        "mystery-thrillers",
+        "history-biography",
+        "business-economics"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Siddharth Verma",
+          "phone_number": "9849090123",
+          "address_line": "Plot 76 Jubilee Hills Road No 10",
+          "city": "Hyderabad",
+          "state": "Telangana",
+          "pincode": "500033",
+          "is_default": true
+        }
+      ]
+    },
+    {
+      "username": "tanvi_bhat",
+      "email": "tanvi.bhat@example.in",
+      "password": "Reader@12345",
+      "first_name": "Tanvi",
+      "last_name": "Bhat",
+      "role": "CUSTOMER",
+      "is_staff": false,
+      "is_superuser": false,
+      "annual_reading_goal": 50,
+      "favorite_genres": [
+        "philosophy-stoicism",
+        "indian-literature",
+        "self-help-productivity"
+      ],
+      "addresses": [
+        {
+          "label": "Home",
+          "recipient_name": "Tanvi Bhat",
+          "phone_number": "9830091234",
+          "address_line": "51 Southern Avenue, Lake Gardens",
+          "city": "Kolkata",
+          "state": "West Bengal",
+          "pincode": "700029",
+          "is_default": true
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "designing-data-intensive-applications",
+      "rating": 5,
+      "comment": "Every chapter in Designing Data-Intensive Applications clarifies trade-offs that usually take years of production incidents to learn.",
+      "days_ago": 3
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "designing-data-intensive-applications",
+      "rating": 5,
+      "comment": "Kept a notebook beside Designing Data-Intensive Applications all week; Martin Kleppmann's concrete examples apply directly to our backend services.",
+      "days_ago": 8
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "clean-code",
+      "rating": 5,
+      "comment": "Kept a notebook beside Clean Code all week; Robert C. Martin's concrete examples apply directly to our backend services.",
+      "days_ago": 6
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "clean-code",
+      "rating": 4,
+      "comment": "Dense, rigorous engineering craft. Clean Code stays permanently within arm's reach on my desk.",
+      "days_ago": 11
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "clean-code",
+      "rating": 5,
+      "comment": "Recommended Clean Code to our whole team after finishing chapter three—clear patterns without fluff.",
+      "days_ago": 16
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "clean-architecture",
+      "rating": 4,
+      "comment": "Dense, rigorous engineering craft. Clean Architecture stays permanently within arm's reach on my desk.",
+      "days_ago": 9
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "clean-architecture",
+      "rating": 5,
+      "comment": "Recommended Clean Architecture to our whole team after finishing chapter three—clear patterns without fluff.",
+      "days_ago": 14
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "clean-architecture",
+      "rating": 4,
+      "comment": "Thoughtful systems perspective by Robert C. Martin; well worth rereading before designing a new service.",
+      "days_ago": 19
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "clean-architecture",
+      "rating": 5,
+      "comment": "Every chapter in Clean Architecture clarifies trade-offs that usually take years of production incidents to learn.",
+      "days_ago": 24
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-clean-coder",
+      "rating": 5,
+      "comment": "Recommended The Clean Coder to our whole team after finishing chapter three—clear patterns without fluff.",
+      "days_ago": 12
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-clean-coder",
+      "rating": 4,
+      "comment": "Thoughtful systems perspective by Robert C. Martin; well worth rereading before designing a new service.",
+      "days_ago": 17
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-clean-coder",
+      "rating": 5,
+      "comment": "Every chapter in The Clean Coder clarifies trade-offs that usually take years of production incidents to learn.",
+      "days_ago": 22
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "the-clean-coder",
+      "rating": 5,
+      "comment": "Kept a notebook beside The Clean Coder all week; Robert C. Martin's concrete examples apply directly to our backend services.",
+      "days_ago": 27
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-clean-coder",
+      "rating": 4,
+      "comment": "Dense, rigorous engineering craft. The Clean Coder stays permanently within arm's reach on my desk.",
+      "days_ago": 32
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "fluent-python",
+      "rating": 4,
+      "comment": "Thoughtful systems perspective by Luciano Ramalho; well worth rereading before designing a new service.",
+      "days_ago": 15
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "fluent-python",
+      "rating": 3,
+      "comment": "Every chapter in Fluent Python clarifies trade-offs that usually take years of production incidents to learn.",
+      "days_ago": 20
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "refactoring-fowler",
+      "rating": 5,
+      "comment": "Every chapter in Refactoring clarifies trade-offs that usually take years of production incidents to learn.",
+      "days_ago": 18
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "refactoring-fowler",
+      "rating": 5,
+      "comment": "Kept a notebook beside Refactoring all week; Martin Fowler's concrete examples apply directly to our backend services.",
+      "days_ago": 23
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "refactoring-fowler",
+      "rating": 4,
+      "comment": "Dense, rigorous engineering craft. Refactoring stays permanently within arm's reach on my desk.",
+      "days_ago": 28
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "patterns-of-enterprise-application-architecture",
+      "rating": 5,
+      "comment": "Kept a notebook beside Patterns of Enterprise Application Architecture all week; Martin Fowler's concrete examples apply directly to our backend services.",
+      "days_ago": 21
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "patterns-of-enterprise-application-architecture",
+      "rating": 4,
+      "comment": "Dense, rigorous engineering craft. Patterns of Enterprise Application Architecture stays permanently within arm's reach on my desk.",
+      "days_ago": 26
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "patterns-of-enterprise-application-architecture",
+      "rating": 5,
+      "comment": "Recommended Patterns of Enterprise Application Architecture to our whole team after finishing chapter three—clear patterns without fluff.",
+      "days_ago": 31
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "patterns-of-enterprise-application-architecture",
+      "rating": 4,
+      "comment": "Thoughtful systems perspective by Martin Fowler; well worth rereading before designing a new service.",
+      "days_ago": 36
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "malgudi-days",
+      "rating": 4,
+      "comment": "Rich characters and subtle emotional shifts make Malgudi Days a rewarding weekend reread.",
+      "days_ago": 24
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "malgudi-days",
+      "rating": 5,
+      "comment": "A remarkable portrait of family and memory; Malgudi Days belongs on every Indian fiction shelf.",
+      "days_ago": 29
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "malgudi-days",
+      "rating": 4,
+      "comment": "Lyrical pacing and memorable dialogue throughout Malgudi Days. Truly enjoyed every chapter.",
+      "days_ago": 34
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "malgudi-days",
+      "rating": 5,
+      "comment": "Warm, unhurried storytelling. Malgudi Days feels like stepping into a quiet verandah after monsoon rain.",
+      "days_ago": 39
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "malgudi-days",
+      "rating": 5,
+      "comment": "R. K. Narayan's prose in Malgudi Days lingers long after the final page—humane, vivid, and deeply moving.",
+      "days_ago": 44
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-guide",
+      "rating": 5,
+      "comment": "A remarkable portrait of family and memory; The Guide belongs on every Indian fiction shelf.",
+      "days_ago": 27
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-guide",
+      "rating": 4,
+      "comment": "Lyrical pacing and memorable dialogue throughout The Guide. Truly enjoyed every chapter.",
+      "days_ago": 32
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "swami-and-friends",
+      "rating": 4,
+      "comment": "Lyrical pacing and memorable dialogue throughout Swami and Friends. Truly enjoyed every chapter.",
+      "days_ago": 30
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "swami-and-friends",
+      "rating": 5,
+      "comment": "Warm, unhurried storytelling. Swami and Friends feels like stepping into a quiet verandah after monsoon rain.",
+      "days_ago": 35
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "swami-and-friends",
+      "rating": 5,
+      "comment": "R. K. Narayan's prose in Swami and Friends lingers long after the final page—humane, vivid, and deeply moving.",
+      "days_ago": 40
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-god-of-small-things",
+      "rating": 5,
+      "comment": "Warm, unhurried storytelling. The God of Small Things feels like stepping into a quiet verandah after monsoon rain.",
+      "days_ago": 33
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-god-of-small-things",
+      "rating": 5,
+      "comment": "Arundhati Roy's prose in The God of Small Things lingers long after the final page—humane, vivid, and deeply moving.",
+      "days_ago": 38
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-god-of-small-things",
+      "rating": 4,
+      "comment": "Rich characters and subtle emotional shifts make The God of Small Things a rewarding weekend reread.",
+      "days_ago": 43
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-god-of-small-things",
+      "rating": 5,
+      "comment": "A remarkable portrait of family and memory; The God of Small Things belongs on every Indian fiction shelf.",
+      "days_ago": 48
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "rating": 5,
+      "comment": "Arundhati Roy's prose in The Ministry of Utmost Happiness lingers long after the final page—humane, vivid, and deeply moving.",
+      "days_ago": 36
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "rating": 4,
+      "comment": "Rich characters and subtle emotional shifts make The Ministry of Utmost Happiness a rewarding weekend reread.",
+      "days_ago": 41
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "rating": 5,
+      "comment": "A remarkable portrait of family and memory; The Ministry of Utmost Happiness belongs on every Indian fiction shelf.",
+      "days_ago": 46
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "rating": 4,
+      "comment": "Lyrical pacing and memorable dialogue throughout The Ministry of Utmost Happiness. Truly enjoyed every chapter.",
+      "days_ago": 51
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "rating": 5,
+      "comment": "Warm, unhurried storytelling. The Ministry of Utmost Happiness feels like stepping into a quiet verandah after monsoon rain.",
+      "days_ago": 56
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-namesake",
+      "rating": 4,
+      "comment": "Rich characters and subtle emotional shifts make The Namesake a rewarding weekend reread.",
+      "days_ago": 39
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-namesake",
+      "rating": 5,
+      "comment": "A remarkable portrait of family and memory; The Namesake belongs on every Indian fiction shelf.",
+      "days_ago": 44
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "sea-of-poppies",
+      "rating": 5,
+      "comment": "A remarkable portrait of family and memory; Sea of Poppies belongs on every Indian fiction shelf.",
+      "days_ago": 42
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "sea-of-poppies",
+      "rating": 4,
+      "comment": "Lyrical pacing and memorable dialogue throughout Sea of Poppies. Truly enjoyed every chapter.",
+      "days_ago": 47
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "sea-of-poppies",
+      "rating": 3,
+      "comment": "Warm, unhurried storytelling. Sea of Poppies feels like stepping into a quiet verandah after monsoon rain.",
+      "days_ago": 52
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "indian-polity-for-civil-services",
+      "rating": 4,
+      "comment": "Solid practice foundation for UPSC and state PSC aspirants—best revised in focused weekly blocks.",
+      "days_ago": 45
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "indian-polity-for-civil-services",
+      "rating": 5,
+      "comment": "Well-structured chapters and crisp revision tables make Indian Polity for Civil Services indispensable for daily exam prep.",
+      "days_ago": 50
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "indian-polity-for-civil-services",
+      "rating": 5,
+      "comment": "Used Indian Polity for Civil Services alongside mock tests for three months—helped sharpen accuracy and conceptual clarity.",
+      "days_ago": 55
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "indian-polity-for-civil-services",
+      "rating": 4,
+      "comment": "Comprehensive syllabus coverage by M. Laxmikanth; highlight key articles on your second pass.",
+      "days_ago": 60
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "objective-indian-polity",
+      "rating": 5,
+      "comment": "Well-structured chapters and crisp revision tables make Objective Indian Polity indispensable for daily exam prep.",
+      "days_ago": 48
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "objective-indian-polity",
+      "rating": 5,
+      "comment": "Used Objective Indian Polity alongside mock tests for three months—helped sharpen accuracy and conceptual clarity.",
+      "days_ago": 53
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "objective-indian-polity",
+      "rating": 4,
+      "comment": "Comprehensive syllabus coverage by M. Laxmikanth; highlight key articles on your second pass.",
+      "days_ago": 58
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "objective-indian-polity",
+      "rating": 5,
+      "comment": "Clean layout and reliable explanations. Objective Indian Polity saves hours of hunting across scattered notes.",
+      "days_ago": 63
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "objective-indian-polity",
+      "rating": 4,
+      "comment": "Solid practice foundation for UPSC and state PSC aspirants—best revised in focused weekly blocks.",
+      "days_ago": 68
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "governance-in-india",
+      "rating": 5,
+      "comment": "Used Governance in India alongside mock tests for three months—helped sharpen accuracy and conceptual clarity.",
+      "days_ago": 51
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "governance-in-india",
+      "rating": 4,
+      "comment": "Comprehensive syllabus coverage by M. Laxmikanth; highlight key articles on your second pass.",
+      "days_ago": 56
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "quantitative-aptitude-for-competitive-examinations",
+      "rating": 4,
+      "comment": "Comprehensive syllabus coverage by R. S. Aggarwal; highlight key articles on your second pass.",
+      "days_ago": 54
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "quantitative-aptitude-for-competitive-examinations",
+      "rating": 5,
+      "comment": "Clean layout and reliable explanations. Quantitative Aptitude for Competitive Examinations saves hours of hunting across scattered notes.",
+      "days_ago": 59
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "quantitative-aptitude-for-competitive-examinations",
+      "rating": 4,
+      "comment": "Solid practice foundation for UPSC and state PSC aspirants—best revised in focused weekly blocks.",
+      "days_ago": 64
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "modern-approach-verbal-non-verbal-reasoning",
+      "rating": 5,
+      "comment": "Clean layout and reliable explanations. A Modern Approach to Verbal & Non-Verbal Reasoning saves hours of hunting across scattered notes.",
+      "days_ago": 57
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "modern-approach-verbal-non-verbal-reasoning",
+      "rating": 4,
+      "comment": "Solid practice foundation for UPSC and state PSC aspirants—best revised in focused weekly blocks.",
+      "days_ago": 62
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "modern-approach-verbal-non-verbal-reasoning",
+      "rating": 5,
+      "comment": "Well-structured chapters and crisp revision tables make A Modern Approach to Verbal & Non-Verbal Reasoning indispensable for daily exam prep.",
+      "days_ago": 67
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "modern-approach-verbal-non-verbal-reasoning",
+      "rating": 5,
+      "comment": "Used A Modern Approach to Verbal & Non-Verbal Reasoning alongside mock tests for three months—helped sharpen accuracy and conceptual clarity.",
+      "days_ago": 72
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "indian-art-and-culture",
+      "rating": 4,
+      "comment": "Solid practice foundation for UPSC and state PSC aspirants—best revised in focused weekly blocks.",
+      "days_ago": 60
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "indian-art-and-culture",
+      "rating": 5,
+      "comment": "Well-structured chapters and crisp revision tables make Indian Art and Culture indispensable for daily exam prep.",
+      "days_ago": 65
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "indian-art-and-culture",
+      "rating": 5,
+      "comment": "Used Indian Art and Culture alongside mock tests for three months—helped sharpen accuracy and conceptual clarity.",
+      "days_ago": 70
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "indian-art-and-culture",
+      "rating": 4,
+      "comment": "Comprehensive syllabus coverage by Nitin Singhania; highlight key articles on your second pass.",
+      "days_ago": 75
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "indian-art-and-culture",
+      "rating": 5,
+      "comment": "Clean layout and reliable explanations. Indian Art and Culture saves hours of hunting across scattered notes.",
+      "days_ago": 80
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "indian-economy-for-civil-services",
+      "rating": 5,
+      "comment": "Well-structured chapters and crisp revision tables make Indian Economy for Civil Services indispensable for daily exam prep.",
+      "days_ago": 63
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "indian-economy-for-civil-services",
+      "rating": 5,
+      "comment": "Used Indian Economy for Civil Services alongside mock tests for three months—helped sharpen accuracy and conceptual clarity.",
+      "days_ago": 68
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "atomic-habits",
+      "rating": 4,
+      "comment": "James Clear backs every habit principle in Atomic Habits with grounded examples rather than empty slogans.",
+      "days_ago": 66
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "atomic-habits",
+      "rating": 5,
+      "comment": "Helped me carve out uninterrupted morning reading hours within the very first week.",
+      "days_ago": 71
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "atomic-habits",
+      "rating": 4,
+      "comment": "Concise chapters and memorable takeaways. Atomic Habits pairs neatly with my annual reading tracker.",
+      "days_ago": 76
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "deep-work",
+      "rating": 5,
+      "comment": "Helped me carve out uninterrupted morning reading hours within the very first week.",
+      "days_ago": 69
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "deep-work",
+      "rating": 4,
+      "comment": "Concise chapters and memorable takeaways. Deep Work pairs neatly with my annual reading tracker.",
+      "days_ago": 74
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "deep-work",
+      "rating": 5,
+      "comment": "Clear, calm writing by Cal Newport that makes you rethink how you spend attention each day.",
+      "days_ago": 79
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "deep-work",
+      "rating": 3,
+      "comment": "Actionable without hype. The practical frameworks in Deep Work actually stick in a busy workweek.",
+      "days_ago": 84
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "digital-minimalism",
+      "rating": 4,
+      "comment": "Concise chapters and memorable takeaways. Digital Minimalism pairs neatly with my annual reading tracker.",
+      "days_ago": 72
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "digital-minimalism",
+      "rating": 5,
+      "comment": "Clear, calm writing by Cal Newport that makes you rethink how you spend attention each day.",
+      "days_ago": 77
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "digital-minimalism",
+      "rating": 5,
+      "comment": "Actionable without hype. The practical frameworks in Digital Minimalism actually stick in a busy workweek.",
+      "days_ago": 82
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "digital-minimalism",
+      "rating": 4,
+      "comment": "Cal Newport backs every habit principle in Digital Minimalism with grounded examples rather than empty slogans.",
+      "days_ago": 87
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "digital-minimalism",
+      "rating": 5,
+      "comment": "Helped me carve out uninterrupted morning reading hours within the very first week.",
+      "days_ago": 7
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "slow-productivity",
+      "rating": 5,
+      "comment": "Clear, calm writing by Cal Newport that makes you rethink how you spend attention each day.",
+      "days_ago": 75
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "slow-productivity",
+      "rating": 5,
+      "comment": "Actionable without hype. The practical frameworks in Slow Productivity actually stick in a busy workweek.",
+      "days_ago": 80
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "so-good-they-cant-ignore-you",
+      "rating": 5,
+      "comment": "Actionable without hype. The practical frameworks in So Good They Can't Ignore You actually stick in a busy workweek.",
+      "days_ago": 78
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "so-good-they-cant-ignore-you",
+      "rating": 4,
+      "comment": "Cal Newport backs every habit principle in So Good They Can't Ignore You with grounded examples rather than empty slogans.",
+      "days_ago": 83
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "so-good-they-cant-ignore-you",
+      "rating": 5,
+      "comment": "Helped me carve out uninterrupted morning reading hours within the very first week.",
+      "days_ago": 3
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "the-psychology-of-money",
+      "rating": 4,
+      "comment": "Morgan Housel backs every habit principle in The Psychology of Money with grounded examples rather than empty slogans.",
+      "days_ago": 81
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-psychology-of-money",
+      "rating": 5,
+      "comment": "Helped me carve out uninterrupted morning reading hours within the very first week.",
+      "days_ago": 86
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-psychology-of-money",
+      "rating": 4,
+      "comment": "Concise chapters and memorable takeaways. The Psychology of Money pairs neatly with my annual reading tracker.",
+      "days_ago": 6
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-psychology-of-money",
+      "rating": 5,
+      "comment": "Clear, calm writing by Morgan Housel that makes you rethink how you spend attention each day.",
+      "days_ago": 11
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "same-as-ever",
+      "rating": 5,
+      "comment": "Helped me carve out uninterrupted morning reading hours within the very first week.",
+      "days_ago": 84
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "same-as-ever",
+      "rating": 4,
+      "comment": "Concise chapters and memorable takeaways. Same as Ever pairs neatly with my annual reading tracker.",
+      "days_ago": 4
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "same-as-ever",
+      "rating": 5,
+      "comment": "Clear, calm writing by Morgan Housel that makes you rethink how you spend attention each day.",
+      "days_ago": 9
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "same-as-ever",
+      "rating": 5,
+      "comment": "Actionable without hype. The practical frameworks in Same as Ever actually stick in a busy workweek.",
+      "days_ago": 14
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "same-as-ever",
+      "rating": 4,
+      "comment": "Morgan Housel backs every habit principle in Same as Ever with grounded examples rather than empty slogans.",
+      "days_ago": 19
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "india-after-gandhi",
+      "rating": 5,
+      "comment": "Changed how I understand the era completely. India After Gandhi is narrative history at its finest.",
+      "days_ago": 87
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "india-after-gandhi",
+      "rating": 4,
+      "comment": "Engaging pacing from start to finish—an absorbing biography I kept recommending to friends.",
+      "days_ago": 7
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "gandhi-before-india",
+      "rating": 4,
+      "comment": "Engaging pacing from start to finish—an absorbing biography I kept recommending to friends.",
+      "days_ago": 5
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "gandhi-before-india",
+      "rating": 5,
+      "comment": "Meticulously researched yet reads like gripping fiction. Gandhi Before India brings archival details alive.",
+      "days_ago": 10
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "gandhi-before-india",
+      "rating": 5,
+      "comment": "Ramachandra Guha balances sweeping historical context with vivid human portraits throughout Gandhi Before India.",
+      "days_ago": 15
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-anarchy",
+      "rating": 5,
+      "comment": "Meticulously researched yet reads like gripping fiction. The Anarchy brings archival details alive.",
+      "days_ago": 8
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-anarchy",
+      "rating": 5,
+      "comment": "William Dalrymple balances sweeping historical context with vivid human portraits throughout The Anarchy.",
+      "days_ago": 13
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-anarchy",
+      "rating": 4,
+      "comment": "Substantial volume worth savoring slowly; the footnotes and primary sources in The Anarchy are stellar.",
+      "days_ago": 18
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-anarchy",
+      "rating": 5,
+      "comment": "Changed how I understand the era completely. The Anarchy is narrative history at its finest.",
+      "days_ago": 23
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "white-mughals",
+      "rating": 5,
+      "comment": "William Dalrymple balances sweeping historical context with vivid human portraits throughout White Mughals.",
+      "days_ago": 11
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "white-mughals",
+      "rating": 4,
+      "comment": "Substantial volume worth savoring slowly; the footnotes and primary sources in White Mughals are stellar.",
+      "days_ago": 16
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "white-mughals",
+      "rating": 5,
+      "comment": "Changed how I understand the era completely. White Mughals is narrative history at its finest.",
+      "days_ago": 21
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "white-mughals",
+      "rating": 4,
+      "comment": "Engaging pacing from start to finish—an absorbing biography I kept recommending to friends.",
+      "days_ago": 26
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "white-mughals",
+      "rating": 3,
+      "comment": "Meticulously researched yet reads like gripping fiction. White Mughals brings archival details alive.",
+      "days_ago": 31
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "steve-jobs",
+      "rating": 4,
+      "comment": "Substantial volume worth savoring slowly; the footnotes and primary sources in Steve Jobs are stellar.",
+      "days_ago": 14
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "steve-jobs",
+      "rating": 5,
+      "comment": "Changed how I understand the era completely. Steve Jobs is narrative history at its finest.",
+      "days_ago": 19
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "leonardo-da-vinci",
+      "rating": 5,
+      "comment": "Changed how I understand the era completely. Leonardo da Vinci is narrative history at its finest.",
+      "days_ago": 17
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "leonardo-da-vinci",
+      "rating": 4,
+      "comment": "Engaging pacing from start to finish—an absorbing biography I kept recommending to friends.",
+      "days_ago": 22
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "leonardo-da-vinci",
+      "rating": 5,
+      "comment": "Meticulously researched yet reads like gripping fiction. Leonardo da Vinci brings archival details alive.",
+      "days_ago": 27
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind",
+      "rating": 4,
+      "comment": "Engaging pacing from start to finish—an absorbing biography I kept recommending to friends.",
+      "days_ago": 20
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind",
+      "rating": 5,
+      "comment": "Meticulously researched yet reads like gripping fiction. Sapiens: A Brief History of Humankind brings archival details alive.",
+      "days_ago": 25
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind",
+      "rating": 5,
+      "comment": "Yuval Noah Harari balances sweeping historical context with vivid human portraits throughout Sapiens: A Brief History of Humankind.",
+      "days_ago": 30
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind",
+      "rating": 4,
+      "comment": "Substantial volume worth savoring slowly; the footnotes and primary sources in Sapiens: A Brief History of Humankind are stellar.",
+      "days_ago": 35
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "cosmos",
+      "rating": 5,
+      "comment": "Turns intricate physics and biology into pure wonder. Cosmos makes complex ideas crystal clear.",
+      "days_ago": 23
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "cosmos",
+      "rating": 5,
+      "comment": "Carl Sagan's gift for analogy shines in Cosmos; deeply inspiring for curious readers.",
+      "days_ago": 28
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "cosmos",
+      "rating": 4,
+      "comment": "Rewarding balance of scientific rigor and storytelling. Finished Cosmos in four late-night sittings.",
+      "days_ago": 33
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "cosmos",
+      "rating": 5,
+      "comment": "Made me look up at the night sky differently—Cosmos is timeless popular science writing.",
+      "days_ago": 38
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "cosmos",
+      "rating": 4,
+      "comment": "Thought-provoking chapters that invite slow reading and plenty of margin notes.",
+      "days_ago": 43
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "pale-blue-dot",
+      "rating": 5,
+      "comment": "Carl Sagan's gift for analogy shines in Pale Blue Dot; deeply inspiring for curious readers.",
+      "days_ago": 26
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "pale-blue-dot",
+      "rating": 4,
+      "comment": "Rewarding balance of scientific rigor and storytelling. Finished Pale Blue Dot in four late-night sittings.",
+      "days_ago": 31
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-demon-haunted-world",
+      "rating": 4,
+      "comment": "Rewarding balance of scientific rigor and storytelling. Finished The Demon-Haunted World in four late-night sittings.",
+      "days_ago": 29
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-demon-haunted-world",
+      "rating": 5,
+      "comment": "Made me look up at the night sky differently—The Demon-Haunted World is timeless popular science writing.",
+      "days_ago": 34
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-demon-haunted-world",
+      "rating": 4,
+      "comment": "Thought-provoking chapters that invite slow reading and plenty of margin notes.",
+      "days_ago": 39
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "a-brief-history-of-time",
+      "rating": 5,
+      "comment": "Made me look up at the night sky differently—A Brief History of Time is timeless popular science writing.",
+      "days_ago": 32
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "a-brief-history-of-time",
+      "rating": 4,
+      "comment": "Thought-provoking chapters that invite slow reading and plenty of margin notes.",
+      "days_ago": 37
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "a-brief-history-of-time",
+      "rating": 5,
+      "comment": "Turns intricate physics and biology into pure wonder. A Brief History of Time makes complex ideas crystal clear.",
+      "days_ago": 42
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "a-brief-history-of-time",
+      "rating": 5,
+      "comment": "Stephen Hawking's gift for analogy shines in A Brief History of Time; deeply inspiring for curious readers.",
+      "days_ago": 47
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "brief-answers-to-the-big-questions",
+      "rating": 4,
+      "comment": "Thought-provoking chapters that invite slow reading and plenty of margin notes.",
+      "days_ago": 35
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "brief-answers-to-the-big-questions",
+      "rating": 5,
+      "comment": "Turns intricate physics and biology into pure wonder. Brief Answers to the Big Questions makes complex ideas crystal clear.",
+      "days_ago": 40
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "brief-answers-to-the-big-questions",
+      "rating": 5,
+      "comment": "Stephen Hawking's gift for analogy shines in Brief Answers to the Big Questions; deeply inspiring for curious readers.",
+      "days_ago": 45
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "brief-answers-to-the-big-questions",
+      "rating": 4,
+      "comment": "Rewarding balance of scientific rigor and storytelling. Finished Brief Answers to the Big Questions in four late-night sittings.",
+      "days_ago": 50
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "brief-answers-to-the-big-questions",
+      "rating": 5,
+      "comment": "Made me look up at the night sky differently—Brief Answers to the Big Questions is timeless popular science writing.",
+      "days_ago": 55
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-emperor-of-all-maladies",
+      "rating": 5,
+      "comment": "Turns intricate physics and biology into pure wonder. The Emperor of All Maladies makes complex ideas crystal clear.",
+      "days_ago": 38
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-emperor-of-all-maladies",
+      "rating": 3,
+      "comment": "Siddhartha Mukherjee's gift for analogy shines in The Emperor of All Maladies; deeply inspiring for curious readers.",
+      "days_ago": 43
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-gene-an-intimate-history",
+      "rating": 5,
+      "comment": "Siddhartha Mukherjee's gift for analogy shines in The Gene: An Intimate History; deeply inspiring for curious readers.",
+      "days_ago": 41
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-gene-an-intimate-history",
+      "rating": 4,
+      "comment": "Rewarding balance of scientific rigor and storytelling. Finished The Gene: An Intimate History in four late-night sittings.",
+      "days_ago": 46
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-gene-an-intimate-history",
+      "rating": 5,
+      "comment": "Made me look up at the night sky differently—The Gene: An Intimate History is timeless popular science writing.",
+      "days_ago": 51
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "fault-lines",
+      "rating": 5,
+      "comment": "Raghuram Rajan challenges conventional wisdom in Fault Lines using clear evidence and balanced reasoning.",
+      "days_ago": 44
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "fault-lines",
+      "rating": 4,
+      "comment": "Insightful framework for spotting hidden biases in markets, hiring, and everyday planning.",
+      "days_ago": 49
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "fault-lines",
+      "rating": 5,
+      "comment": "One of the clearest economics books I have read—practical lessons on every second page.",
+      "days_ago": 54
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "fault-lines",
+      "rating": 5,
+      "comment": "Sharp empirical analysis without jargon. Fault Lines explains real-world policy with remarkable clarity.",
+      "days_ago": 59
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-third-pillar",
+      "rating": 4,
+      "comment": "Insightful framework for spotting hidden biases in markets, hiring, and everyday planning.",
+      "days_ago": 47
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-third-pillar",
+      "rating": 5,
+      "comment": "One of the clearest economics books I have read—practical lessons on every second page.",
+      "days_ago": 52
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-third-pillar",
+      "rating": 5,
+      "comment": "Sharp empirical analysis without jargon. The Third Pillar explains real-world policy with remarkable clarity.",
+      "days_ago": 57
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "the-third-pillar",
+      "rating": 4,
+      "comment": "Rich data and memorable case studies make The Third Pillar essential reading for decision-makers.",
+      "days_ago": 62
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-third-pillar",
+      "rating": 5,
+      "comment": "Raghuram Rajan challenges conventional wisdom in The Third Pillar using clear evidence and balanced reasoning.",
+      "days_ago": 67
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "i-do-what-i-do",
+      "rating": 5,
+      "comment": "One of the clearest economics books I have read—practical lessons on every second page.",
+      "days_ago": 50
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "i-do-what-i-do",
+      "rating": 5,
+      "comment": "Sharp empirical analysis without jargon. I Do What I Do explains real-world policy with remarkable clarity.",
+      "days_ago": 55
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "thinking-fast-and-slow",
+      "rating": 5,
+      "comment": "Sharp empirical analysis without jargon. Thinking, Fast and Slow explains real-world policy with remarkable clarity.",
+      "days_ago": 53
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "thinking-fast-and-slow",
+      "rating": 4,
+      "comment": "Rich data and memorable case studies make Thinking, Fast and Slow essential reading for decision-makers.",
+      "days_ago": 58
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "thinking-fast-and-slow",
+      "rating": 5,
+      "comment": "Daniel Kahneman challenges conventional wisdom in Thinking, Fast and Slow using clear evidence and balanced reasoning.",
+      "days_ago": 63
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "noise-a-flaw-in-human-judgment",
+      "rating": 4,
+      "comment": "Rich data and memorable case studies make Noise: A Flaw in Human Judgment essential reading for decision-makers.",
+      "days_ago": 56
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "noise-a-flaw-in-human-judgment",
+      "rating": 5,
+      "comment": "Daniel Kahneman challenges conventional wisdom in Noise: A Flaw in Human Judgment using clear evidence and balanced reasoning.",
+      "days_ago": 61
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "noise-a-flaw-in-human-judgment",
+      "rating": 4,
+      "comment": "Insightful framework for spotting hidden biases in markets, hiring, and everyday planning.",
+      "days_ago": 66
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "noise-a-flaw-in-human-judgment",
+      "rating": 5,
+      "comment": "One of the clearest economics books I have read—practical lessons on every second page.",
+      "days_ago": 71
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "good-economics-for-hard-times",
+      "rating": 5,
+      "comment": "Abhijit V. Banerjee challenges conventional wisdom in Good Economics for Hard Times using clear evidence and balanced reasoning.",
+      "days_ago": 59
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "good-economics-for-hard-times",
+      "rating": 4,
+      "comment": "Insightful framework for spotting hidden biases in markets, hiring, and everyday planning.",
+      "days_ago": 64
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "good-economics-for-hard-times",
+      "rating": 5,
+      "comment": "One of the clearest economics books I have read—practical lessons on every second page.",
+      "days_ago": 69
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "good-economics-for-hard-times",
+      "rating": 5,
+      "comment": "Sharp empirical analysis without jargon. Good Economics for Hard Times explains real-world policy with remarkable clarity.",
+      "days_ago": 74
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "good-economics-for-hard-times",
+      "rating": 4,
+      "comment": "Rich data and memorable case studies make Good Economics for Hard Times essential reading for decision-makers.",
+      "days_ago": 79
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "poor-economics",
+      "rating": 4,
+      "comment": "Insightful framework for spotting hidden biases in markets, hiring, and everyday planning.",
+      "days_ago": 62
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "poor-economics",
+      "rating": 5,
+      "comment": "One of the clearest economics books I have read—practical lessons on every second page.",
+      "days_ago": 67
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "meditations-marcus-aurelius",
+      "rating": 4,
+      "comment": "Clear, steady prose without preachiness. Worth keeping on the nightstand year-round.",
+      "days_ago": 65
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "meditations-marcus-aurelius",
+      "rating": 5,
+      "comment": "Short, luminous passages in Meditations offer calm perspective whenever the week feels overwhelming.",
+      "days_ago": 70
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "meditations-marcus-aurelius",
+      "rating": 3,
+      "comment": "A bedside companion I revisit often. Marcus Aurelius's reflections on resilience feel remarkably modern.",
+      "days_ago": 75
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "mans-search-for-meaning",
+      "rating": 5,
+      "comment": "Short, luminous passages in Man's Search for Meaning offer calm perspective whenever the week feels overwhelming.",
+      "days_ago": 68
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "mans-search-for-meaning",
+      "rating": 5,
+      "comment": "A bedside companion I revisit often. Viktor E. Frankl's reflections on resilience feel remarkably modern.",
+      "days_ago": 73
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "mans-search-for-meaning",
+      "rating": 4,
+      "comment": "Grounds ancient ethical thought in ordinary daily dilemmas—concise and deeply reassuring.",
+      "days_ago": 78
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "mans-search-for-meaning",
+      "rating": 5,
+      "comment": "Man's Search for Meaning rewards slow morning reading; a single page sparks reflection for the entire day.",
+      "days_ago": 83
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "rating": 5,
+      "comment": "A bedside companion I revisit often. Ryan Holiday's reflections on resilience feel remarkably modern.",
+      "days_ago": 71
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "rating": 4,
+      "comment": "Grounds ancient ethical thought in ordinary daily dilemmas—concise and deeply reassuring.",
+      "days_ago": 76
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "rating": 5,
+      "comment": "The Obstacle Is the Way rewards slow morning reading; a single page sparks reflection for the entire day.",
+      "days_ago": 81
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "rating": 4,
+      "comment": "Clear, steady prose without preachiness. Worth keeping on the nightstand year-round.",
+      "days_ago": 86
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "rating": 5,
+      "comment": "Short, luminous passages in The Obstacle Is the Way offer calm perspective whenever the week feels overwhelming.",
+      "days_ago": 6
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "ego-is-the-enemy",
+      "rating": 4,
+      "comment": "Grounds ancient ethical thought in ordinary daily dilemmas—concise and deeply reassuring.",
+      "days_ago": 74
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "ego-is-the-enemy",
+      "rating": 5,
+      "comment": "Ego Is the Enemy rewards slow morning reading; a single page sparks reflection for the entire day.",
+      "days_ago": 79
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "stillness-is-the-key",
+      "rating": 5,
+      "comment": "Stillness Is the Key rewards slow morning reading; a single page sparks reflection for the entire day.",
+      "days_ago": 77
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "stillness-is-the-key",
+      "rating": 4,
+      "comment": "Clear, steady prose without preachiness. Worth keeping on the nightstand year-round.",
+      "days_ago": 82
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "stillness-is-the-key",
+      "rating": 5,
+      "comment": "Short, luminous passages in Stillness Is the Key offer calm perspective whenever the week feels overwhelming.",
+      "days_ago": 87
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "courage-is-calling",
+      "rating": 4,
+      "comment": "Clear, steady prose without preachiness. Worth keeping on the nightstand year-round.",
+      "days_ago": 80
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "courage-is-calling",
+      "rating": 5,
+      "comment": "Short, luminous passages in Courage Is Calling offer calm perspective whenever the week feels overwhelming.",
+      "days_ago": 85
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "courage-is-calling",
+      "rating": 5,
+      "comment": "A bedside companion I revisit often. Ryan Holiday's reflections on resilience feel remarkably modern.",
+      "days_ago": 5
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "courage-is-calling",
+      "rating": 4,
+      "comment": "Grounds ancient ethical thought in ordinary daily dilemmas—concise and deeply reassuring.",
+      "days_ago": 10
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "rating": 5,
+      "comment": "Short, luminous passages in Letters from a Stoic offer calm perspective whenever the week feels overwhelming.",
+      "days_ago": 83
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "rating": 5,
+      "comment": "A bedside companion I revisit often. Seneca's reflections on resilience feel remarkably modern.",
+      "days_ago": 3
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "rating": 4,
+      "comment": "Grounds ancient ethical thought in ordinary daily dilemmas—concise and deeply reassuring.",
+      "days_ago": 8
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "rating": 5,
+      "comment": "Letters from a Stoic rewards slow morning reading; a single page sparks reflection for the entire day.",
+      "days_ago": 13
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "rating": 4,
+      "comment": "Clear, steady prose without preachiness. Worth keeping on the nightstand year-round.",
+      "days_ago": 18
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "murder-on-the-orient-express",
+      "rating": 4,
+      "comment": "Crisp dialogue, atmospheric clues, and classic detective pacing—finished Murder on the Orient Express in one sitting.",
+      "days_ago": 86
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "murder-on-the-orient-express",
+      "rating": 5,
+      "comment": "Agatha Christie plants every clue fairly in plain sight yet the ending still caught me off guard.",
+      "days_ago": 6
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "and-then-there-were-none",
+      "rating": 5,
+      "comment": "Agatha Christie plants every clue fairly in plain sight yet the ending still caught me off guard.",
+      "days_ago": 4
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "and-then-there-were-none",
+      "rating": 5,
+      "comment": "Tense, sharp, and endlessly entertaining. And Then There Were None is pure page-turning craftsmanship.",
+      "days_ago": 9
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "and-then-there-were-none",
+      "rating": 4,
+      "comment": "Gripping mystery with memorable suspects and tight pacing throughout.",
+      "days_ago": 14
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-murder-of-roger-ackroyd",
+      "rating": 5,
+      "comment": "Tense, sharp, and endlessly entertaining. The Murder of Roger Ackroyd is pure page-turning craftsmanship.",
+      "days_ago": 7
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-murder-of-roger-ackroyd",
+      "rating": 4,
+      "comment": "Gripping mystery with memorable suspects and tight pacing throughout.",
+      "days_ago": 12
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-murder-of-roger-ackroyd",
+      "rating": 5,
+      "comment": "Ingenious plotting right to the final reveal. The Murder of Roger Ackroyd kept me guessing until the last chapter.",
+      "days_ago": 17
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-murder-of-roger-ackroyd",
+      "rating": 3,
+      "comment": "Crisp dialogue, atmospheric clues, and classic detective pacing—finished The Murder of Roger Ackroyd in one sitting.",
+      "days_ago": 22
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "rating": 4,
+      "comment": "Gripping mystery with memorable suspects and tight pacing throughout.",
+      "days_ago": 10
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "rating": 5,
+      "comment": "Ingenious plotting right to the final reveal. The Adventures of Sherlock Holmes kept me guessing until the last chapter.",
+      "days_ago": 15
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "rating": 4,
+      "comment": "Crisp dialogue, atmospheric clues, and classic detective pacing—finished The Adventures of Sherlock Holmes in one sitting.",
+      "days_ago": 20
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "rating": 5,
+      "comment": "Arthur Conan Doyle plants every clue fairly in plain sight yet the ending still caught me off guard.",
+      "days_ago": 25
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "rating": 5,
+      "comment": "Tense, sharp, and endlessly entertaining. The Adventures of Sherlock Holmes is pure page-turning craftsmanship.",
+      "days_ago": 30
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-hound-of-the-baskervilles",
+      "rating": 5,
+      "comment": "Ingenious plotting right to the final reveal. The Hound of the Baskervilles kept me guessing until the last chapter.",
+      "days_ago": 13
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-hound-of-the-baskervilles",
+      "rating": 4,
+      "comment": "Crisp dialogue, atmospheric clues, and classic detective pacing—finished The Hound of the Baskervilles in one sitting.",
+      "days_ago": 18
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-girl-with-the-dragon-tattoo",
+      "rating": 4,
+      "comment": "Crisp dialogue, atmospheric clues, and classic detective pacing—finished The Girl with the Dragon Tattoo in one sitting.",
+      "days_ago": 16
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-girl-with-the-dragon-tattoo",
+      "rating": 5,
+      "comment": "Stieg Larsson plants every clue fairly in plain sight yet the ending still caught me off guard.",
+      "days_ago": 21
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-girl-with-the-dragon-tattoo",
+      "rating": 5,
+      "comment": "Tense, sharp, and endlessly entertaining. The Girl with the Dragon Tattoo is pure page-turning craftsmanship.",
+      "days_ago": 26
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-girl-who-played-with-fire",
+      "rating": 5,
+      "comment": "Stieg Larsson plants every clue fairly in plain sight yet the ending still caught me off guard.",
+      "days_ago": 19
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-girl-who-played-with-fire",
+      "rating": 5,
+      "comment": "Tense, sharp, and endlessly entertaining. The Girl Who Played with Fire is pure page-turning craftsmanship.",
+      "days_ago": 24
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-girl-who-played-with-fire",
+      "rating": 4,
+      "comment": "Gripping mystery with memorable suspects and tight pacing throughout.",
+      "days_ago": 29
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-girl-who-played-with-fire",
+      "rating": 5,
+      "comment": "Ingenious plotting right to the final reveal. The Girl Who Played with Fire kept me guessing until the last chapter.",
+      "days_ago": 34
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "rating": 5,
+      "comment": "Keep The Design of Everyday Things nearby whenever creative block hits; refreshing, grounded, and generous.",
+      "days_ago": 22
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "rating": 4,
+      "comment": "Clever examples that stay with you long after closing The Design of Everyday Things. Great gift for makers.",
+      "days_ago": 27
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "rating": 5,
+      "comment": "Transformed how I spot usability friction in everyday apps and spaces. The Design of Everyday Things is timeless.",
+      "days_ago": 32
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "rating": 5,
+      "comment": "Quick, inspiring read packed with sharp visual lessons—Don Norman cuts straight to the craft.",
+      "days_ago": 37
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "rating": 4,
+      "comment": "Practical principles you notice immediately when sketching interfaces or organizing workflows.",
+      "days_ago": 42
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "emotional-design",
+      "rating": 4,
+      "comment": "Clever examples that stay with you long after closing Emotional Design. Great gift for makers.",
+      "days_ago": 25
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "emotional-design",
+      "rating": 5,
+      "comment": "Transformed how I spot usability friction in everyday apps and spaces. Emotional Design is timeless.",
+      "days_ago": 30
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "living-with-complexity",
+      "rating": 5,
+      "comment": "Transformed how I spot usability friction in everyday apps and spaces. Living with Complexity is timeless.",
+      "days_ago": 28
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "living-with-complexity",
+      "rating": 5,
+      "comment": "Quick, inspiring read packed with sharp visual lessons—Don Norman cuts straight to the craft.",
+      "days_ago": 33
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "living-with-complexity",
+      "rating": 4,
+      "comment": "Practical principles you notice immediately when sketching interfaces or organizing workflows.",
+      "days_ago": 38
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "steal-like-an-artist",
+      "rating": 5,
+      "comment": "Quick, inspiring read packed with sharp visual lessons—Austin Kleon cuts straight to the craft.",
+      "days_ago": 31
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "steal-like-an-artist",
+      "rating": 4,
+      "comment": "Practical principles you notice immediately when sketching interfaces or organizing workflows.",
+      "days_ago": 36
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "steal-like-an-artist",
+      "rating": 5,
+      "comment": "Keep Steal Like an Artist nearby whenever creative block hits; refreshing, grounded, and generous.",
+      "days_ago": 41
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "steal-like-an-artist",
+      "rating": 4,
+      "comment": "Clever examples that stay with you long after closing Steal Like an Artist. Great gift for makers.",
+      "days_ago": 46
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "show-your-work",
+      "rating": 4,
+      "comment": "Practical principles you notice immediately when sketching interfaces or organizing workflows.",
+      "days_ago": 34
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "show-your-work",
+      "rating": 5,
+      "comment": "Keep Show Your Work! nearby whenever creative block hits; refreshing, grounded, and generous.",
+      "days_ago": 39
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "show-your-work",
+      "rating": 4,
+      "comment": "Clever examples that stay with you long after closing Show Your Work!. Great gift for makers.",
+      "days_ago": 44
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "show-your-work",
+      "rating": 5,
+      "comment": "Transformed how I spot usability friction in everyday apps and spaces. Show Your Work! is timeless.",
+      "days_ago": 49
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "show-your-work",
+      "rating": 3,
+      "comment": "Quick, inspiring read packed with sharp visual lessons—Austin Kleon cuts straight to the craft.",
+      "days_ago": 54
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "keep-going",
+      "rating": 5,
+      "comment": "Keep Keep Going nearby whenever creative block hits; refreshing, grounded, and generous.",
+      "days_ago": 37
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "keep-going",
+      "rating": 4,
+      "comment": "Clever examples that stay with you long after closing Keep Going. Great gift for makers.",
+      "days_ago": 42
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "dont-make-me-think",
+      "rating": 4,
+      "comment": "Clever examples that stay with you long after closing Don't Make Me Think. Great gift for makers.",
+      "days_ago": 40
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "dont-make-me-think",
+      "rating": 5,
+      "comment": "Transformed how I spot usability friction in everyday apps and spaces. Don't Make Me Think is timeless.",
+      "days_ago": 45
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "dont-make-me-think",
+      "rating": 5,
+      "comment": "Quick, inspiring read packed with sharp visual lessons—Steve Krug cuts straight to the craft.",
+      "days_ago": 50
+    }
+  ],
+  "reading_lists": [
+    {
+      "user_email": "admin@booksystem.local",
+      "book_slug": "designing-data-intensive-applications",
+      "status": "COMPLETED",
+      "completed_month": 2,
+      "completed_day": 14
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "book_slug": "india-after-gandhi",
+      "status": "COMPLETED",
+      "completed_month": 5,
+      "completed_day": 14
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "book_slug": "the-design-of-everyday-things",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "book_slug": "cosmos",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "designing-data-intensive-applications",
+      "status": "COMPLETED",
+      "completed_month": 2,
+      "completed_day": 7
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "clean-code",
+      "status": "COMPLETED",
+      "completed_month": 3,
+      "completed_day": 14
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "clean-architecture",
+      "status": "COMPLETED",
+      "completed_month": 4,
+      "completed_day": 21
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-clean-coder",
+      "status": "COMPLETED",
+      "completed_month": 5,
+      "completed_day": 4
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "fluent-python",
+      "status": "COMPLETED",
+      "completed_month": 6,
+      "completed_day": 11
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "refactoring-fowler",
+      "status": "COMPLETED",
+      "completed_month": 7,
+      "completed_day": 18
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "patterns-of-enterprise-application-architecture",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 25
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "malgudi-days",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 8
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-guide",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 15
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "swami-and-friends",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 22
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-god-of-small-things",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-namesake",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "sea-of-poppies",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "cosmos",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "pale-blue-dot",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-demon-haunted-world",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "a-brief-history-of-time",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "malgudi-days",
+      "status": "COMPLETED",
+      "completed_month": 3,
+      "completed_day": 10
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-guide",
+      "status": "COMPLETED",
+      "completed_month": 4,
+      "completed_day": 17
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "swami-and-friends",
+      "status": "COMPLETED",
+      "completed_month": 5,
+      "completed_day": 24
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-god-of-small-things",
+      "status": "COMPLETED",
+      "completed_month": 6,
+      "completed_day": 7
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness",
+      "status": "COMPLETED",
+      "completed_month": 7,
+      "completed_day": 14
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-namesake",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 21
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "sea-of-poppies",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "india-after-gandhi",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "gandhi-before-india",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-anarchy",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "white-mughals",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "steve-jobs",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "leonardo-da-vinci",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "designing-data-intensive-applications",
+      "status": "COMPLETED",
+      "completed_month": 4,
+      "completed_day": 13
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "clean-code",
+      "status": "COMPLETED",
+      "completed_month": 5,
+      "completed_day": 20
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "clean-architecture",
+      "status": "COMPLETED",
+      "completed_month": 6,
+      "completed_day": 27
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-clean-coder",
+      "status": "COMPLETED",
+      "completed_month": 7,
+      "completed_day": 10
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "fluent-python",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 17
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "refactoring-fowler",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 24
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "patterns-of-enterprise-application-architecture",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 7
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "emotional-design",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "living-with-complexity",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "steal-like-an-artist",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "show-your-work",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "keep-going",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "cosmos",
+      "status": "COMPLETED",
+      "completed_month": 5,
+      "completed_day": 16
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "pale-blue-dot",
+      "status": "COMPLETED",
+      "completed_month": 6,
+      "completed_day": 23
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-demon-haunted-world",
+      "status": "COMPLETED",
+      "completed_month": 7,
+      "completed_day": 6
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "a-brief-history-of-time",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 13
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "brief-answers-to-the-big-questions",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 20
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-emperor-of-all-maladies",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 27
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-gene-an-intimate-history",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 10
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "meditations-marcus-aurelius",
+      "status": "COMPLETED",
+      "completed_month": 1,
+      "completed_day": 17
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "mans-search-for-meaning",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "ego-is-the-enemy",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "stillness-is-the-key",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "courage-is-calling",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "indian-polity-for-civil-services",
+      "status": "COMPLETED",
+      "completed_month": 6,
+      "completed_day": 19
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "objective-indian-polity",
+      "status": "COMPLETED",
+      "completed_month": 7,
+      "completed_day": 26
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "governance-in-india",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 9
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "quantitative-aptitude-for-competitive-examinations",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 16
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "modern-approach-verbal-non-verbal-reasoning",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "indian-art-and-culture",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "indian-economy-for-civil-services",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "india-after-gandhi",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "gandhi-before-india",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-anarchy",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "white-mughals",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "steve-jobs",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "indian-polity-for-civil-services",
+      "status": "COMPLETED",
+      "completed_month": 7,
+      "completed_day": 22
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "objective-indian-polity",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 5
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "governance-in-india",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 12
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "quantitative-aptitude-for-competitive-examinations",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 19
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "modern-approach-verbal-non-verbal-reasoning",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 26
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "indian-art-and-culture",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "indian-economy-for-civil-services",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "malgudi-days",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-guide",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "swami-and-friends",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "fault-lines",
+      "status": "COMPLETED",
+      "completed_month": 8,
+      "completed_day": 25
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "the-third-pillar",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 8
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "i-do-what-i-do",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 15
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "thinking-fast-and-slow",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 22
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "noise-a-flaw-in-human-judgment",
+      "status": "COMPLETED",
+      "completed_month": 1,
+      "completed_day": 5
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "good-economics-for-hard-times",
+      "status": "COMPLETED",
+      "completed_month": 2,
+      "completed_day": 12
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "poor-economics",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "atomic-habits",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "deep-work",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "digital-minimalism",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "slow-productivity",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "so-good-they-cant-ignore-you",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "the-psychology-of-money",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-design-of-everyday-things",
+      "status": "COMPLETED",
+      "completed_month": 9,
+      "completed_day": 4
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "emotional-design",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 11
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "living-with-complexity",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 18
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "steal-like-an-artist",
+      "status": "COMPLETED",
+      "completed_month": 1,
+      "completed_day": 25
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "show-your-work",
+      "status": "COMPLETED",
+      "completed_month": 2,
+      "completed_day": 8
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "keep-going",
+      "status": "COMPLETED",
+      "completed_month": 3,
+      "completed_day": 15
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "dont-make-me-think",
+      "status": "COMPLETED",
+      "completed_month": 4,
+      "completed_day": 22
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "murder-on-the-orient-express",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "and-then-there-were-none",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-murder-of-roger-ackroyd",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-hound-of-the-baskervilles",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-girl-with-the-dragon-tattoo",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-girl-who-played-with-fire",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "murder-on-the-orient-express",
+      "status": "COMPLETED",
+      "completed_month": 10,
+      "completed_day": 7
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "and-then-there-were-none",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 14
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-murder-of-roger-ackroyd",
+      "status": "COMPLETED",
+      "completed_month": 1,
+      "completed_day": 21
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes",
+      "status": "COMPLETED",
+      "completed_month": 2,
+      "completed_day": 4
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-hound-of-the-baskervilles",
+      "status": "COMPLETED",
+      "completed_month": 3,
+      "completed_day": 11
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-girl-with-the-dragon-tattoo",
+      "status": "COMPLETED",
+      "completed_month": 4,
+      "completed_day": 18
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-girl-who-played-with-fire",
+      "status": "COMPLETED",
+      "completed_month": 5,
+      "completed_day": 25
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "india-after-gandhi",
+      "status": "COMPLETED",
+      "completed_month": 6,
+      "completed_day": 8
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "gandhi-before-india",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-anarchy",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "white-mughals",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "steve-jobs",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "leonardo-da-vinci",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "meditations-marcus-aurelius",
+      "status": "COMPLETED",
+      "completed_month": 11,
+      "completed_day": 10
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "mans-search-for-meaning",
+      "status": "COMPLETED",
+      "completed_month": 1,
+      "completed_day": 17
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-obstacle-is-the-way",
+      "status": "COMPLETED",
+      "completed_month": 2,
+      "completed_day": 24
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "ego-is-the-enemy",
+      "status": "COMPLETED",
+      "completed_month": 3,
+      "completed_day": 7
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "stillness-is-the-key",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "courage-is-calling",
+      "status": "READING",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "letters-from-a-stoic",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "malgudi-days",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-guide",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "swami-and-friends",
+      "status": "WANT_TO_READ",
+      "completed_month": null,
+      "completed_day": null
+    }
+  ],
+  "wishlists": [
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "brief-answers-to-the-big-questions"
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-emperor-of-all-maladies"
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "the-gene-an-intimate-history"
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "governance-in-india"
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "book_slug": "quantitative-aptitude-for-competitive-examinations"
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind"
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "murder-on-the-orient-express"
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "and-then-there-were-none"
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-murder-of-roger-ackroyd"
+    },
+    {
+      "user_email": "priya.sharma@example.in",
+      "book_slug": "the-adventures-of-sherlock-holmes"
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "dont-make-me-think"
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "atomic-habits"
+    },
+    {
+      "user_email": "rohan.iyer@example.in",
+      "book_slug": "deep-work"
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "malgudi-days"
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-guide"
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "swami-and-friends"
+    },
+    {
+      "user_email": "ananya.nair@example.in",
+      "book_slug": "the-god-of-small-things"
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "leonardo-da-vinci"
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "sapiens-a-brief-history-of-humankind"
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "fault-lines"
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "the-third-pillar"
+    },
+    {
+      "user_email": "vikram.deshmukh@example.in",
+      "book_slug": "i-do-what-i-do"
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-god-of-small-things"
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness"
+    },
+    {
+      "user_email": "meera.joshi@example.in",
+      "book_slug": "the-namesake"
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "same-as-ever"
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "designing-data-intensive-applications"
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "clean-code"
+    },
+    {
+      "user_email": "kabir.mehta@example.in",
+      "book_slug": "clean-architecture"
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "cosmos"
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "pale-blue-dot"
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "the-demon-haunted-world"
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "a-brief-history-of-time"
+    },
+    {
+      "user_email": "divya.krishnan@example.in",
+      "book_slug": "brief-answers-to-the-big-questions"
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "fault-lines"
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "the-third-pillar"
+    },
+    {
+      "user_email": "siddharth.verma@example.in",
+      "book_slug": "i-do-what-i-do"
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-god-of-small-things"
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-ministry-of-utmost-happiness"
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "the-namesake"
+    },
+    {
+      "user_email": "tanvi.bhat@example.in",
+      "book_slug": "sea-of-poppies"
+    }
+  ],
+  "offers": [
+    {
+      "title": "Software Engineering Builder Week",
+      "badge_text": "10% OFF",
+      "scope": "GENRE",
+      "genre_slug": "software-engineering",
+      "book_slug": null,
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "10.00",
+      "valid_from_offset_days": -3,
+      "valid_until_offset_days": 90,
+      "is_active": true
+    },
+    {
+      "title": "Indian Literature Heritage Spotlight",
+      "badge_text": "15% OFF",
+      "scope": "GENRE",
+      "genre_slug": "indian-literature",
+      "book_slug": null,
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "15.00",
+      "valid_from_offset_days": -2,
+      "valid_until_offset_days": 75,
+      "is_active": true
+    },
+    {
+      "title": "Exam Prep Season Saver",
+      "badge_text": "₹75 OFF",
+      "scope": "GENRE",
+      "genre_slug": "competitive-examinations",
+      "book_slug": null,
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "FIXED",
+      "discount_value": "75.00",
+      "valid_from_offset_days": -5,
+      "valid_until_offset_days": 60,
+      "is_active": true
+    },
+    {
+      "title": "Repeat Reader Pick: Designing Data-Intensive Applications",
+      "badge_text": "12% VIP",
+      "scope": "BOOK",
+      "genre_slug": null,
+      "book_slug": "designing-data-intensive-applications",
+      "target_segment": "REPEAT_READERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "12.00",
+      "valid_from_offset_days": -1,
+      "valid_until_offset_days": 60,
+      "is_active": true
+    },
+    {
+      "title": "Curated Design Studio Shelf",
+      "badge_text": "10% OFF",
+      "scope": "GENRE",
+      "genre_slug": "design-creativity",
+      "book_slug": null,
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "10.00",
+      "valid_from_offset_days": -1,
+      "valid_until_offset_days": 45,
+      "is_active": true
+    }
+  ],
+  "coupons": [
+    {
+      "code": "WELCOME15",
+      "description": "15% off on orders above ₹499 (up to ₹200)",
+      "visibility": "PUBLIC",
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "15.00",
+      "min_order_amount": "499.00",
+      "max_discount_amount": "200.00",
+      "usage_limit": null,
+      "per_user_limit": 2,
+      "valid_from_offset_days": -10,
+      "valid_until_offset_days": 120,
+      "is_active": true
+    },
+    {
+      "code": "BOOKFEST100",
+      "description": "Flat ₹100 off on curated book hauls above ₹899",
+      "visibility": "PUBLIC",
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "FIXED",
+      "discount_value": "100.00",
+      "min_order_amount": "899.00",
+      "max_discount_amount": null,
+      "usage_limit": 200,
+      "per_user_limit": 2,
+      "valid_from_offset_days": -7,
+      "valid_until_offset_days": 90,
+      "is_active": true
+    },
+    {
+      "code": "NEWREADER10",
+      "description": "10% welcome discount for first-time bookshop orders",
+      "visibility": "PUBLIC",
+      "target_segment": "NEW_CUSTOMERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "10.00",
+      "min_order_amount": "299.00",
+      "max_discount_amount": "150.00",
+      "usage_limit": null,
+      "per_user_limit": 1,
+      "valid_from_offset_days": -15,
+      "valid_until_offset_days": 120,
+      "is_active": true
+    },
+    {
+      "code": "SECRET50",
+      "description": "Unlisted ₹50 reward on orders above ₹299",
+      "visibility": "UNLISTED",
+      "target_segment": "ALL_USERS",
+      "allowed_user_emails": [],
+      "discount_type": "FIXED",
+      "discount_value": "50.00",
+      "min_order_amount": "299.00",
+      "max_discount_amount": null,
+      "usage_limit": null,
+      "per_user_limit": 1,
+      "valid_from_offset_days": -10,
+      "valid_until_offset_days": 120,
+      "is_active": true
+    },
+    {
+      "code": "VIPREADER20",
+      "description": "Exclusive 20% VIP reward for Aarav Kulkarni & invited readers",
+      "visibility": "TARGETED",
+      "target_segment": "SPECIFIC_USERS",
+      "allowed_user_emails": [
+        "reader@booksystem.local",
+        "priya.sharma@example.in",
+        "ananya.nair@example.in"
+      ],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "20.00",
+      "min_order_amount": "499.00",
+      "max_discount_amount": "250.00",
+      "usage_limit": null,
+      "per_user_limit": 2,
+      "valid_from_offset_days": -5,
+      "valid_until_offset_days": 90,
+      "is_active": true
+    },
+    {
+      "code": "LOYALREADER12",
+      "description": "12% Repeat Reader reward for active bookshop patrons",
+      "visibility": "TARGETED",
+      "target_segment": "REPEAT_READERS",
+      "allowed_user_emails": [],
+      "discount_type": "PERCENTAGE",
+      "discount_value": "12.00",
+      "min_order_amount": "599.00",
+      "max_discount_amount": "180.00",
+      "usage_limit": null,
+      "per_user_limit": 2,
+      "valid_from_offset_days": -5,
+      "valid_until_offset_days": 90,
+      "is_active": true
+    }
+  ],
+  "orders": [
+    {
+      "ref": "ORD-DEMO-001",
+      "user_email": "reader@booksystem.local",
+      "days_ago": 58,
+      "subtotal_amount": "1848.00",
+      "discount_amount": "200.00",
+      "delivery_fee": "0.00",
+      "total_amount": "1648.00",
+      "coupon_code": "WELCOME15",
+      "status": "DELIVERED",
+      "payment_method": "UPI",
+      "shipping_address": "Aarav Kulkarni (Home)\n42 Maple Residency, 12th Main Road, Koramangala\nBengaluru, Karnataka - 560034\nPhone: 9845012345",
+      "items": [
+        {
+          "book_slug": "designing-data-intensive-applications",
+          "quantity": 1,
+          "unit_price": "1249.00",
+          "sub_total": "1249.00"
+        },
+        {
+          "book_slug": "clean-code",
+          "quantity": 1,
+          "unit_price": "599.00",
+          "sub_total": "599.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0001A1",
+        "amount": "1648.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-002",
+      "user_email": "reader@booksystem.local",
+      "days_ago": 41,
+      "subtotal_amount": "1490.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "1490.00",
+      "coupon_code": null,
+      "status": "DELIVERED",
+      "payment_method": "CARD",
+      "shipping_address": "Aarav Kulkarni (Office)\nFloor 5, Banyan Tech Park, Outer Ring Road\nBengaluru, Karnataka - 560103\nPhone: 9845012345",
+      "items": [
+        {
+          "book_slug": "fluent-python",
+          "quantity": 1,
+          "unit_price": "1195.00",
+          "sub_total": "1195.00"
+        },
+        {
+          "book_slug": "malgudi-days",
+          "quantity": 1,
+          "unit_price": "295.00",
+          "sub_total": "295.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0002A2",
+        "amount": "1490.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-003",
+      "user_email": "reader@booksystem.local",
+      "days_ago": 6,
+      "subtotal_amount": "828.00",
+      "discount_amount": "165.60",
+      "delivery_fee": "0.00",
+      "total_amount": "662.40",
+      "coupon_code": "VIPREADER20",
+      "status": "SHIPPED",
+      "payment_method": "UPI",
+      "shipping_address": "Aarav Kulkarni (Home)\n42 Maple Residency, 12th Main Road, Koramangala\nBengaluru, Karnataka - 560034\nPhone: 9845012345",
+      "items": [
+        {
+          "book_slug": "cosmos",
+          "quantity": 1,
+          "unit_price": "449.00",
+          "sub_total": "449.00"
+        },
+        {
+          "book_slug": "a-brief-history-of-time",
+          "quantity": 1,
+          "unit_price": "379.00",
+          "sub_total": "379.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0003A3",
+        "amount": "662.40",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-004",
+      "user_email": "reader@booksystem.local",
+      "days_ago": 2,
+      "subtotal_amount": "325.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "49.00",
+      "total_amount": "374.00",
+      "coupon_code": null,
+      "status": "PROCESSING",
+      "payment_method": "COD",
+      "shipping_address": "Suhas Kulkarni (Parents Home)\n18 Bhandarkar Road, Deccan Gymkhana\nPune, Maharashtra - 411004\nPhone: 9822045678",
+      "items": [
+        {
+          "book_slug": "the-guide",
+          "quantity": 1,
+          "unit_price": "325.00",
+          "sub_total": "325.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "",
+        "amount": "374.00",
+        "status": "PENDING",
+        "paid": false
+      }
+    },
+    {
+      "ref": "ORD-DEMO-005",
+      "user_email": "reader@booksystem.local",
+      "days_ago": 24,
+      "subtotal_amount": "949.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "949.00",
+      "coupon_code": null,
+      "status": "CANCELLED",
+      "payment_method": "CARD",
+      "shipping_address": "Aarav Kulkarni (Home)\n42 Maple Residency, 12th Main Road, Koramangala\nBengaluru, Karnataka - 560034\nPhone: 9845012345",
+      "items": [
+        {
+          "book_slug": "refactoring-fowler",
+          "quantity": 1,
+          "unit_price": "949.00",
+          "sub_total": "949.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0005A5 (Refunded)",
+        "amount": "949.00",
+        "status": "FAILED",
+        "paid": false
+      }
+    },
+    {
+      "ref": "ORD-DEMO-006",
+      "user_email": "priya.sharma@example.in",
+      "days_ago": 47,
+      "subtotal_amount": "1049.00",
+      "discount_amount": "157.35",
+      "delivery_fee": "0.00",
+      "total_amount": "891.65",
+      "coupon_code": "WELCOME15",
+      "status": "DELIVERED",
+      "payment_method": "UPI",
+      "shipping_address": "Priya Sharma (Home)\n704 Sea Breeze Apartments, Pali Hill, Bandra West\nMumbai, Maharashtra - 400050\nPhone: 9819023456",
+      "items": [
+        {
+          "book_slug": "the-namesake",
+          "quantity": 1,
+          "unit_price": "350.00",
+          "sub_total": "350.00"
+        },
+        {
+          "book_slug": "india-after-gandhi",
+          "quantity": 1,
+          "unit_price": "699.00",
+          "sub_total": "699.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0006A6",
+        "amount": "891.65",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-007",
+      "user_email": "priya.sharma@example.in",
+      "days_ago": 19,
+      "subtotal_amount": "924.00",
+      "discount_amount": "100.00",
+      "delivery_fee": "0.00",
+      "total_amount": "824.00",
+      "coupon_code": "BOOKFEST100",
+      "status": "DELIVERED",
+      "payment_method": "CARD",
+      "shipping_address": "Priya Sharma (Office)\nUnit 12B, Peninsula Corporate Park, Lower Parel\nMumbai, Maharashtra - 400013\nPhone: 9819023456",
+      "items": [
+        {
+          "book_slug": "the-anarchy",
+          "quantity": 1,
+          "unit_price": "625.00",
+          "sub_total": "625.00"
+        },
+        {
+          "book_slug": "murder-on-the-orient-express",
+          "quantity": 1,
+          "unit_price": "299.00",
+          "sub_total": "299.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0007A7",
+        "amount": "824.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-008",
+      "user_email": "priya.sharma@example.in",
+      "days_ago": 1,
+      "subtotal_amount": "499.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "499.00",
+      "coupon_code": null,
+      "status": "PLACED",
+      "payment_method": "UPI",
+      "shipping_address": "Priya Sharma (Home)\n704 Sea Breeze Apartments, Pali Hill, Bandra West\nMumbai, Maharashtra - 400050\nPhone: 9819023456",
+      "items": [
+        {
+          "book_slug": "the-ministry-of-utmost-happiness",
+          "quantity": 1,
+          "unit_price": "499.00",
+          "sub_total": "499.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0008A8",
+        "amount": "499.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-009",
+      "user_email": "rohan.iyer@example.in",
+      "days_ago": 35,
+      "subtotal_amount": "878.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "878.00",
+      "coupon_code": null,
+      "status": "DELIVERED",
+      "payment_method": "UPI",
+      "shipping_address": "Rohan Iyer (Home)\n29 Sandalwood Lane, Malleshwaram\nBengaluru, Karnataka - 560003\nPhone: 9880134567",
+      "items": [
+        {
+          "book_slug": "the-design-of-everyday-things",
+          "quantity": 1,
+          "unit_price": "549.00",
+          "sub_total": "549.00"
+        },
+        {
+          "book_slug": "steal-like-an-artist",
+          "quantity": 1,
+          "unit_price": "329.00",
+          "sub_total": "329.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0009A0",
+        "amount": "878.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-010",
+      "user_email": "rohan.iyer@example.in",
+      "days_ago": 4,
+      "subtotal_amount": "1348.00",
+      "discount_amount": "50.00",
+      "delivery_fee": "0.00",
+      "total_amount": "1298.00",
+      "coupon_code": "SECRET50",
+      "status": "SHIPPED",
+      "payment_method": "CARD",
+      "shipping_address": "Rohan Iyer (Home)\n29 Sandalwood Lane, Malleshwaram\nBengaluru, Karnataka - 560003\nPhone: 9880134567",
+      "items": [
+        {
+          "book_slug": "clean-architecture",
+          "quantity": 1,
+          "unit_price": "649.00",
+          "sub_total": "649.00"
+        },
+        {
+          "book_slug": "dont-make-me-think",
+          "quantity": 1,
+          "unit_price": "699.00",
+          "sub_total": "699.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0010A1",
+        "amount": "1298.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-011",
+      "user_email": "ananya.nair@example.in",
+      "days_ago": 51,
+      "subtotal_amount": "888.00",
+      "discount_amount": "133.20",
+      "delivery_fee": "0.00",
+      "total_amount": "754.80",
+      "coupon_code": "WELCOME15",
+      "status": "DELIVERED",
+      "payment_method": "CARD",
+      "shipping_address": "Ananya Nair (Home)\n11 Panampilly Nagar Avenue, Near Central Park\nKochi, Kerala - 682036\nPhone: 9847045678",
+      "items": [
+        {
+          "book_slug": "the-emperor-of-all-maladies",
+          "quantity": 1,
+          "unit_price": "599.00",
+          "sub_total": "599.00"
+        },
+        {
+          "book_slug": "meditations-marcus-aurelius",
+          "quantity": 1,
+          "unit_price": "289.00",
+          "sub_total": "289.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0011A2",
+        "amount": "754.80",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-012",
+      "user_email": "ananya.nair@example.in",
+      "days_ago": 16,
+      "subtotal_amount": "938.00",
+      "discount_amount": "112.56",
+      "delivery_fee": "0.00",
+      "total_amount": "825.44",
+      "coupon_code": "LOYALREADER12",
+      "status": "DELIVERED",
+      "payment_method": "UPI",
+      "shipping_address": "Ananya Nair (Hostel)\nRoom 214, Godavari Hostel, IIT Madras Campus\nChennai, Tamil Nadu - 600036\nPhone: 9847045678",
+      "items": [
+        {
+          "book_slug": "the-gene-an-intimate-history",
+          "quantity": 1,
+          "unit_price": "619.00",
+          "sub_total": "619.00"
+        },
+        {
+          "book_slug": "letters-from-a-stoic",
+          "quantity": 1,
+          "unit_price": "319.00",
+          "sub_total": "319.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0012A3",
+        "amount": "825.44",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-013",
+      "user_email": "ananya.nair@example.in",
+      "days_ago": 0,
+      "subtotal_amount": "489.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "49.00",
+      "total_amount": "538.00",
+      "coupon_code": null,
+      "status": "PLACED",
+      "payment_method": "COD",
+      "shipping_address": "Ananya Nair (Hostel)\nRoom 214, Godavari Hostel, IIT Madras Campus\nChennai, Tamil Nadu - 600036\nPhone: 9847045678",
+      "items": [
+        {
+          "book_slug": "pale-blue-dot",
+          "quantity": 1,
+          "unit_price": "489.00",
+          "sub_total": "489.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "",
+        "amount": "538.00",
+        "status": "PENDING",
+        "paid": false
+      }
+    },
+    {
+      "ref": "ORD-DEMO-014",
+      "user_email": "vikram.deshmukh@example.in",
+      "days_ago": 39,
+      "subtotal_amount": "1390.00",
+      "discount_amount": "100.00",
+      "delivery_fee": "0.00",
+      "total_amount": "1290.00",
+      "coupon_code": "BOOKFEST100",
+      "status": "DELIVERED",
+      "payment_method": "COD",
+      "shipping_address": "Vikram Deshmukh (Hostel)\nRoom 18, Sadashiv Peth Study Residence\nPune, Maharashtra - 411030\nPhone: 9823056789",
+      "items": [
+        {
+          "book_slug": "indian-polity-for-civil-services",
+          "quantity": 1,
+          "unit_price": "765.00",
+          "sub_total": "765.00"
+        },
+        {
+          "book_slug": "quantitative-aptitude-for-competitive-examinations",
+          "quantity": 1,
+          "unit_price": "625.00",
+          "sub_total": "625.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "COD-DEMO0014",
+        "amount": "1290.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-015",
+      "user_email": "vikram.deshmukh@example.in",
+      "days_ago": 3,
+      "subtotal_amount": "650.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "650.00",
+      "coupon_code": null,
+      "status": "PROCESSING",
+      "payment_method": "UPI",
+      "shipping_address": "Vikram Deshmukh (Hostel)\nRoom 18, Sadashiv Peth Study Residence\nPune, Maharashtra - 411030\nPhone: 9823056789",
+      "items": [
+        {
+          "book_slug": "indian-art-and-culture",
+          "quantity": 1,
+          "unit_price": "650.00",
+          "sub_total": "650.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0015A6",
+        "amount": "650.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-016",
+      "user_email": "meera.joshi@example.in",
+      "days_ago": 31,
+      "subtotal_amount": "940.00",
+      "discount_amount": "141.00",
+      "delivery_fee": "0.00",
+      "total_amount": "799.00",
+      "coupon_code": "WELCOME15",
+      "status": "DELIVERED",
+      "payment_method": "UPI",
+      "shipping_address": "Meera Joshi (Home)\nB 44 Old Rajinder Nagar, Near Metro Gate\nNew Delhi, Delhi - 110060\nPhone: 9811067890",
+      "items": [
+        {
+          "book_slug": "governance-in-india",
+          "quantity": 1,
+          "unit_price": "510.00",
+          "sub_total": "510.00"
+        },
+        {
+          "book_slug": "objective-indian-polity",
+          "quantity": 1,
+          "unit_price": "430.00",
+          "sub_total": "430.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0016A7",
+        "amount": "799.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-017",
+      "user_email": "meera.joshi@example.in",
+      "days_ago": 5,
+      "subtotal_amount": "870.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "870.00",
+      "coupon_code": null,
+      "status": "SHIPPED",
+      "payment_method": "CARD",
+      "shipping_address": "Meera Joshi (Office)\n3rd Floor, Sansad Marg Research Wing\nNew Delhi, Delhi - 110001\nPhone: 9811067890",
+      "items": [
+        {
+          "book_slug": "indian-economy-for-civil-services",
+          "quantity": 1,
+          "unit_price": "595.00",
+          "sub_total": "595.00"
+        },
+        {
+          "book_slug": "mans-search-for-meaning",
+          "quantity": 1,
+          "unit_price": "275.00",
+          "sub_total": "275.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0017A8",
+        "amount": "870.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-018",
+      "user_email": "kabir.mehta@example.in",
+      "days_ago": 27,
+      "subtotal_amount": "1347.00",
+      "discount_amount": "100.00",
+      "delivery_fee": "0.00",
+      "total_amount": "1247.00",
+      "coupon_code": "BOOKFEST100",
+      "status": "DELIVERED",
+      "payment_method": "CARD",
+      "shipping_address": "Kabir Mehta (Home)\n24 Gulmohar Park Society, Satellite Road\nAhmedabad, Gujarat - 380015\nPhone: 9825078901",
+      "items": [
+        {
+          "book_slug": "thinking-fast-and-slow",
+          "quantity": 1,
+          "unit_price": "499.00",
+          "sub_total": "499.00"
+        },
+        {
+          "book_slug": "the-psychology-of-money",
+          "quantity": 1,
+          "unit_price": "349.00",
+          "sub_total": "349.00"
+        },
+        {
+          "book_slug": "atomic-habits",
+          "quantity": 1,
+          "unit_price": "499.00",
+          "sub_total": "499.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0018A0",
+        "amount": "1247.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-019",
+      "user_email": "kabir.mehta@example.in",
+      "days_ago": 14,
+      "subtotal_amount": "579.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "0.00",
+      "total_amount": "579.00",
+      "coupon_code": null,
+      "status": "CANCELLED",
+      "payment_method": "UPI",
+      "shipping_address": "Kabir Mehta (Home)\n24 Gulmohar Park Society, Satellite Road\nAhmedabad, Gujarat - 380015\nPhone: 9825078901",
+      "items": [
+        {
+          "book_slug": "fault-lines",
+          "quantity": 1,
+          "unit_price": "579.00",
+          "sub_total": "579.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0019A1 (Refunded)",
+        "amount": "579.00",
+        "status": "FAILED",
+        "paid": false
+      }
+    },
+    {
+      "ref": "ORD-DEMO-020",
+      "user_email": "divya.krishnan@example.in",
+      "days_ago": 7,
+      "subtotal_amount": "788.00",
+      "discount_amount": "118.20",
+      "delivery_fee": "0.00",
+      "total_amount": "669.80",
+      "coupon_code": "WELCOME15",
+      "status": "SHIPPED",
+      "payment_method": "UPI",
+      "shipping_address": "Divya Krishnan (Home)\n8 Besant Avenue, Adyar\nChennai, Tamil Nadu - 600020\nPhone: 9840089012",
+      "items": [
+        {
+          "book_slug": "and-then-there-were-none",
+          "quantity": 1,
+          "unit_price": "289.00",
+          "sub_total": "289.00"
+        },
+        {
+          "book_slug": "emotional-design",
+          "quantity": 1,
+          "unit_price": "499.00",
+          "sub_total": "499.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0020A2",
+        "amount": "669.80",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-021",
+      "user_email": "divya.krishnan@example.in",
+      "days_ago": 1,
+      "subtotal_amount": "449.00",
+      "discount_amount": "0.00",
+      "delivery_fee": "49.00",
+      "total_amount": "498.00",
+      "coupon_code": null,
+      "status": "PLACED",
+      "payment_method": "CARD",
+      "shipping_address": "Divya Krishnan (Home)\n8 Besant Avenue, Adyar\nChennai, Tamil Nadu - 600020\nPhone: 9840089012",
+      "items": [
+        {
+          "book_slug": "the-girl-with-the-dragon-tattoo",
+          "quantity": 1,
+          "unit_price": "449.00",
+          "sub_total": "449.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0021A3",
+        "amount": "498.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    },
+    {
+      "ref": "ORD-DEMO-022",
+      "user_email": "tanvi.bhat@example.in",
+      "days_ago": 2,
+      "subtotal_amount": "668.00",
+      "discount_amount": "50.00",
+      "delivery_fee": "0.00",
+      "total_amount": "618.00",
+      "coupon_code": "SECRET50",
+      "status": "PROCESSING",
+      "payment_method": "UPI",
+      "shipping_address": "Tanvi Bhat (Home)\n51 Southern Avenue, Lake Gardens\nKolkata, West Bengal - 700029\nPhone: 9830091234",
+      "items": [
+        {
+          "book_slug": "stillness-is-the-key",
+          "quantity": 1,
+          "unit_price": "419.00",
+          "sub_total": "419.00"
+        },
+        {
+          "book_slug": "swami-and-friends",
+          "quantity": 1,
+          "unit_price": "249.00",
+          "sub_total": "249.00"
+        }
+      ],
+      "payment": {
+        "transaction_id": "TXN-DEMO0022A4",
+        "amount": "618.00",
+        "status": "COMPLETED",
+        "paid": true
+      }
+    }
+  ],
+  "notifications": [
+    {
+      "user_email": "reader@booksystem.local",
+      "title": "Order ORD-DEMO-001 · Delivered",
+      "message": "Your order totaling ₹1648.00 is currently delivered.",
+      "link_type": "order",
+      "link_ref": "ORD-DEMO-001",
+      "category": "ORDER",
+      "is_read": true,
+      "days_ago": 58
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "title": "Order ORD-DEMO-002 · Delivered",
+      "message": "Your order totaling ₹1490.00 is currently delivered.",
+      "link_type": "order",
+      "link_ref": "ORD-DEMO-002",
+      "category": "ORDER",
+      "is_read": true,
+      "days_ago": 41
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "title": "Order ORD-DEMO-003 · Shipped",
+      "message": "Your order totaling ₹662.40 is currently shipped.",
+      "link_type": "order",
+      "link_ref": "ORD-DEMO-003",
+      "category": "ORDER",
+      "is_read": false,
+      "days_ago": 6
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "title": "Order ORD-DEMO-004 · Processing",
+      "message": "Your order totaling ₹374.00 is currently processing.",
+      "link_type": "order",
+      "link_ref": "ORD-DEMO-004",
+      "category": "ORDER",
+      "is_read": false,
+      "days_ago": 2
+    },
+    {
+      "user_email": "reader@booksystem.local",
+      "title": "Order ORD-DEMO-005 · Cancelled",
+      "message": "Your order totaling ₹949.00 is currently cancelled.",
+      "link_type": "order",
+      "link_ref": "ORD-DEMO-005",
+      "category": "ORDER",
+      "is_read": true,
+      "days_ago": 24
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Low stock alert: Designing Data-Intensive Applications",
+      "message": "Only 3 copies left of \"Designing Data-Intensive Applications\".",
+      "link_type": "book_edit",
+      "link_ref": "designing-data-intensive-applications",
+      "category": "STOCK",
+      "is_read": true,
+      "days_ago": 2
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Out of stock: The God of Small Things",
+      "message": "\"The God of Small Things\" has reached 0 copies and needs restocking.",
+      "link_type": "book_edit",
+      "link_ref": "the-god-of-small-things",
+      "category": "STOCK",
+      "is_read": false,
+      "days_ago": 2
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Low stock alert: Sea of Poppies",
+      "message": "Only 4 copies left of \"Sea of Poppies\".",
+      "link_type": "book_edit",
+      "link_ref": "sea-of-poppies",
+      "category": "STOCK",
+      "is_read": false,
+      "days_ago": 5
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Low stock alert: Indian Economy for Civil Services",
+      "message": "Only 2 copies left of \"Indian Economy for Civil Services\".",
+      "link_type": "book_edit",
+      "link_ref": "indian-economy-for-civil-services",
+      "category": "STOCK",
+      "is_read": true,
+      "days_ago": 2
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Out of stock: Digital Minimalism",
+      "message": "\"Digital Minimalism\" has reached 0 copies and needs restocking.",
+      "link_type": "book_edit",
+      "link_ref": "digital-minimalism",
+      "category": "STOCK",
+      "is_read": false,
+      "days_ago": 3
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Low stock alert: Pale Blue Dot",
+      "message": "Only 3 copies left of \"Pale Blue Dot\".",
+      "link_type": "book_edit",
+      "link_ref": "pale-blue-dot",
+      "category": "STOCK",
+      "is_read": true,
+      "days_ago": 3
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Low stock alert: Courage Is Calling",
+      "message": "Only 4 copies left of \"Courage Is Calling\".",
+      "link_type": "book_edit",
+      "link_ref": "courage-is-calling",
+      "category": "STOCK",
+      "is_read": true,
+      "days_ago": 6
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Low stock alert: Living with Complexity",
+      "message": "Only 3 copies left of \"Living with Complexity\".",
+      "link_type": "book_edit",
+      "link_ref": "living-with-complexity",
+      "category": "STOCK",
+      "is_read": false,
+      "days_ago": 2
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Order ORD-DEMO-001 (Delivered)",
+      "message": "reader@booksystem.local placed ORD-DEMO-001 for ₹1648.00.",
+      "link_type": "manage_orders",
+      "link_ref": "",
+      "category": "ORDER",
+      "is_read": true,
+      "days_ago": 58
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Order ORD-DEMO-002 (Delivered)",
+      "message": "reader@booksystem.local placed ORD-DEMO-002 for ₹1490.00.",
+      "link_type": "manage_orders",
+      "link_ref": "",
+      "category": "ORDER",
+      "is_read": true,
+      "days_ago": 41
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Order ORD-DEMO-003 (Shipped)",
+      "message": "reader@booksystem.local placed ORD-DEMO-003 for ₹662.40.",
+      "link_type": "manage_orders",
+      "link_ref": "",
+      "category": "ORDER",
+      "is_read": false,
+      "days_ago": 6
+    },
+    {
+      "user_email": "admin@booksystem.local",
+      "title": "Order ORD-DEMO-004 (Processing)",
+      "message": "reader@booksystem.local placed ORD-DEMO-004 for ₹374.00.",
+      "link_type": "manage_orders",
+      "link_ref": "",
+      "category": "ORDER",
+      "is_read": false,
+      "days_ago": 2
+    }
+  ]
+}

@@ -1,23 +1,60 @@
 # Python & Virtualenv
 .venv/
 venv/
+env/
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Environment & Local DB
 .env
+.env.*
+!.env.example
 db.sqlite3
 db.sqlite3-journal
+*.sqlite3
+*.db
+*.log
 
 # Media & Collected Static
 media/
 staticfiles/
+
+# Documents, Archives & Non-Runtime Artifacts
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.xls
+*.xlsx
+*.bak
+*.orig
+*.tmp
+*.swp
+*~
+*.zip
+*.tar.gz
+.cache/
+node_modules/
+dist/
+build/
 
 # IDE & OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Reproducible demo fixtures, cover images & deployment scripts (explicitly tracked)
+!demo_data/
+!demo_data/*.json
+!scripts/
+!static/images/covers/
+!static/images/covers/*
