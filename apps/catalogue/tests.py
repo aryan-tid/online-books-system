@@ -558,3 +558,34 @@ class DemoDataCommandsTests(TestCase):
             self.assertTrue(
                 all(b["cover_url"].startswith("data:image/svg+xml;base64,") for b in books)
             )
+
+    def test_load_demo_data_respects_custom_admin_credentials(self) -> None:
+        import os
+        from unittest.mock import patch
+        from apps.dashboard.models import Notification
+
+        env_overrides = {
+            "OBS_ADMIN_EMAIL": "owner@leafandspine.in",
+            "OBS_ADMIN_USERNAME": "owner_admin",
+            "OBS_ADMIN_FIRST_NAME": "Aryan",
+            "OBS_ADMIN_LAST_NAME": "Patel",
+            "OBS_ADMIN_PASSWORD": "StrongAdminPassword#2026",
+        }
+        with patch.dict(os.environ, env_overrides):
+            call_command("load_demo_data", stdout=StringIO())
+
+        self.assertFalse(User.objects.filter(email="admin@booksystem.local").exists())
+        custom_admin = User.objects.get(email="owner@leafandspine.in")
+        self.assertEqual(custom_admin.username, "owner_admin")
+        self.assertEqual(custom_admin.first_name, "Aryan")
+        self.assertEqual(custom_admin.last_name, "Patel")
+        self.assertTrue(custom_admin.is_admin_role)
+        self.assertTrue(custom_admin.is_superuser)
+        self.assertTrue(custom_admin.check_password("StrongAdminPassword#2026"))
+        self.assertGreater(Notification.objects.filter(user=custom_admin).count(), 0)
+
+        # Re-running without OBS_ADMIN_* preserves the custom admin & password
+        call_command("load_demo_data", stdout=StringIO())
+        self.assertFalse(User.objects.filter(email="admin@booksystem.local").exists())
+        custom_admin.refresh_from_db()
+        self.assertTrue(custom_admin.check_password("StrongAdminPassword#2026"))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import os
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,8 +12,11 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
+from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import Q
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
@@ -80,9 +84,127 @@ class Command(BaseCommand):
             default=str(Path(settings.BASE_DIR) / "demo_data"),
             help="Directory containing genres.json, authors.json, books.json, users_and_activity.json.",
         )
+        parser.add_argument(
+            "--admin-email",
+            default="",
+            help="Override administrator email (or set OBS_ADMIN_EMAIL).",
+        )
+        parser.add_argument(
+            "--admin-username",
+            default="",
+            help="Override administrator username (or set OBS_ADMIN_USERNAME).",
+        )
+        parser.add_argument(
+            "--admin-first-name",
+            default="",
+            help="Override administrator first name (or set OBS_ADMIN_FIRST_NAME).",
+        )
+        parser.add_argument(
+            "--admin-last-name",
+            default="",
+            help="Override administrator last name (or set OBS_ADMIN_LAST_NAME).",
+        )
+        parser.add_argument(
+            "--admin-only",
+            action="store_true",
+            help="Create/update only the administrator account without loading demo fixtures.",
+        )
+
+    def _resolve_admin_override(self, options: dict[str, Any]) -> dict[str, str] | None:
+        """Read and validate custom admin details from CLI flags or OBS_ADMIN_* env vars."""
+        email = (options.get("admin_email") or os.getenv("OBS_ADMIN_EMAIL", "")).strip().lower()
+        username = (options.get("admin_username") or os.getenv("OBS_ADMIN_USERNAME", "")).strip()
+        first_name = (
+            options.get("admin_first_name") or os.getenv("OBS_ADMIN_FIRST_NAME", "")
+        ).strip()
+        last_name = (
+            options.get("admin_last_name") or os.getenv("OBS_ADMIN_LAST_NAME", "")
+        ).strip()
+        password = os.getenv("OBS_ADMIN_PASSWORD", "")
+
+        if not any([email, username, first_name, last_name, password]):
+            return None
+
+        if not email:
+            raise CommandError("Admin email is required when configuring a custom administrator.")
+        try:
+            validate_email(email)
+            validated_username = validate_username(username or "admin")
+            validated_first = validate_person_name(first_name or "Store")
+            validated_last = validate_person_name(last_name) if last_name else ""
+        except ValidationError as exc:
+            raise CommandError("; ".join(exc.messages)) from exc
+
+        if password and len(password) < 8:
+            raise CommandError("Admin password must be at least 8 characters.")
+
+        return {
+            "email": email,
+            "username": validated_username,
+            "first_name": validated_first,
+            "last_name": validated_last,
+            "password": password,
+        }
+
+    def _upsert_custom_admin(self, override: dict[str, str]) -> Any:
+        """Create or update the administrator account using deployer-provided credentials."""
+        existing = (
+            User.objects.filter(email=override["email"]).first()
+            or User.objects.filter(username=override["username"]).first()
+        )
+        if existing is None and not override["password"]:
+            raise CommandError(
+                "OBS_ADMIN_PASSWORD must be provided when creating a new administrator account."
+            )
+
+        if existing is not None:
+            admin_user = existing
+            admin_user.email = override["email"]
+            admin_user.username = override["username"]
+            admin_user.first_name = override["first_name"]
+            admin_user.last_name = override["last_name"]
+            admin_user.role = User.Role.ADMIN
+            admin_user.is_staff = True
+            admin_user.is_superuser = True
+            admin_user.is_active = True
+            admin_user.save()
+        else:
+            admin_user = User.objects.create_user(
+                username=override["username"],
+                email=override["email"],
+                password=override["password"],
+                first_name=override["first_name"],
+                last_name=override["last_name"],
+                role=User.Role.ADMIN,
+                is_staff=True,
+                is_superuser=True,
+                is_active=True,
+                annual_reading_goal=24,
+            )
+
+        if override["password"]:
+            admin_user.set_password(override["password"])
+            admin_user.save(update_fields=["password"])
+
+        Cart.objects.get_or_create(user=admin_user)
+        return admin_user
 
     @transaction.atomic
     def handle(self, *args, **options) -> None:
+        admin_override = self._resolve_admin_override(options)
+        if options.get("admin_only"):
+            if admin_override is None:
+                raise CommandError(
+                    "Pass --admin-email (and OBS_ADMIN_PASSWORD) when using --admin-only."
+                )
+            admin_user = self._upsert_custom_admin(admin_override)
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Configured administrator account: {admin_user.email} (@{admin_user.username})"
+                )
+            )
+            return
+
         data_dir = Path(options["data_dir"])
         genres_data: list[dict[str, Any]] = _read_json(data_dir / "genres.json")
         authors_data: list[dict[str, Any]] = _read_json(data_dir / "authors.json")
@@ -171,9 +293,42 @@ class Command(BaseCommand):
 
         # 4. Users & Addresses
         users_by_email: dict[str, Any] = {}
+        existing_custom_admin = (
+            User.objects.filter(Q(role=User.Role.ADMIN) | Q(is_superuser=True))
+            .exclude(email="admin@booksystem.local")
+            .order_by("id")
+            .first()
+        )
+        active_admin_email = "admin@booksystem.local"
+        custom_admin_mode = False
         address_count = 0
+
         for u in activity["users"]:
-            email = u["email"].strip().lower()
+            template_email = u["email"].strip().lower()
+            if u["role"] == "ADMIN":
+                if admin_override is not None:
+                    admin_user = self._upsert_custom_admin(admin_override)
+                    admin_user.favorite_genres.set(
+                        [
+                            genres_by_slug[slug]
+                            for slug in u.get("favorite_genres", [])
+                            if slug in genres_by_slug
+                        ]
+                    )
+                    users_by_email[admin_user.email] = admin_user
+                    users_by_email[template_email] = admin_user
+                    active_admin_email = admin_user.email
+                    custom_admin_mode = True
+                    continue
+                if existing_custom_admin is not None:
+                    Cart.objects.get_or_create(user=existing_custom_admin)
+                    users_by_email[existing_custom_admin.email] = existing_custom_admin
+                    users_by_email[template_email] = existing_custom_admin
+                    active_admin_email = existing_custom_admin.email
+                    custom_admin_mode = True
+                    continue
+
+            email = template_email
             username = validate_username(u["username"])
             first_name = validate_person_name(u["first_name"])
             last_name = validate_person_name(u["last_name"])
@@ -441,9 +596,17 @@ class Command(BaseCommand):
             target_created = _resolve_anchor_dt(anchor_dt, n.get("days_ago", 1), idx % 30)
             Notification.objects.filter(pk=notif.pk).update(created_at=target_created)
 
-        self._print_summary_table()
+        self._print_summary_table(
+            admin_email=active_admin_email,
+            custom_admin_mode=custom_admin_mode,
+        )
 
-    def _print_summary_table(self) -> None:
+    def _print_summary_table(
+        self,
+        *,
+        admin_email: str = "admin@booksystem.local",
+        custom_admin_mode: bool = False,
+    ) -> None:
         rows = [
             ("Genres", Genre.objects.count()),
             ("Authors", Author.objects.count()),
@@ -467,9 +630,11 @@ class Command(BaseCommand):
         for label, count in rows:
             self.stdout.write(f"| {label:<20} | {count:>8} |")
         self.stdout.write(border)
-        self.stdout.write(
-            self.style.SUCCESS(
+        if custom_admin_mode:
+            summary_msg = f"Demo dataset loaded successfully. Admin account: {admin_email}"
+        else:
+            summary_msg = (
                 "Demo dataset loaded successfully. "
                 "Logins: admin@booksystem.local / Admin@12345, reader@booksystem.local / Reader@12345"
             )
-        )
+        self.stdout.write(self.style.SUCCESS(summary_msg))

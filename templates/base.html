@@ -4,7 +4,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Online Books System{% endblock %}</title>
+    <title>{% block title %}Leaf &amp; Spine — Independent Bookshop{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'images/logo.svg' %}">
     <script src="{% static 'js/theme-init.js' %}"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,8 +29,8 @@
     <header class="site-header">
         <div class="container navbar">
             <a href="{% url 'catalogue:home' %}" class="brand">
-                <span class="brand-mark" aria-hidden="true">B</span>
-                <span>Archival Books</span>
+                {% include "components/_brand_logo.html" %}
+                <span>Leaf &amp; Spine</span>
             </a>
 
             <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
@@ -202,7 +203,7 @@
 
     <footer class="site-footer">
         <div class="container footer-inner">
-            <span>Online Books System &mdash; Curated Editions &amp; Personal Reading Archive</span>
+            <span>Leaf &amp; Spine &mdash; Curated Editions &amp; Personal Reading Archive</span>
             <nav class="footer-links" aria-label="Directory links">
                 <a href="{% url 'catalogue:genre_list' %}">Genres</a>
                 <a href="{% url 'catalogue:author_list' %}">Authors</a>

@@ -261,13 +261,40 @@ code {
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.85rem;
+    height: 1.85rem;
     border-radius: var(--radius-sm);
     background-color: var(--accent-primary);
     color: var(--accent-on-primary);
     font-family: var(--font-serif);
     font-size: var(--text-sm);
+}
+
+.brand-mark--lg {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-md);
+}
+
+.brand-logo-svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    display: block;
+}
+
+.brand-mark--lg .brand-logo-svg {
+    width: 1.65rem;
+    height: 1.65rem;
+}
+
+.brand-logo-leaf {
+    color: var(--rating-star);
+}
+
+.invoice-brand-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
 
 @media (min-width: 481px) {
@@ -276,9 +303,14 @@ code {
     }
 
     .brand-mark {
-        width: 2rem;
-        height: 2rem;
+        width: 2.1rem;
+        height: 2.1rem;
         font-size: var(--text-base);
+    }
+
+    .brand-logo-svg {
+        width: 1.35rem;
+        height: 1.35rem;
     }
 }
 

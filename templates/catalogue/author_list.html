@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Authors Directory — Archival Books{% endblock %}
+{% block title %}Authors Directory — Leaf &amp; Spine{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
@@ -100,7 +100,7 @@
                         {% if author.bio %}
                             {{ author.bio|truncatewords:24 }}
                         {% else %}
-                            Published editions available across the Archival Books catalogue.
+                            Published editions available across the Leaf &amp; Spine catalogue.
                         {% endif %}
                     </p>
 

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Invoice #{{ order.pk }} — Archival Books{% endblock %}
+{% block title %}Invoice #{{ order.pk }} — Leaf &amp; Spine{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/orders.css' %}">
@@ -16,10 +16,13 @@
 
     <article class="invoice-sheet" aria-label="Order receipt">
         <header class="invoice-header">
-            <div>
-                <span class="invoice-eyebrow">Official Archival Receipt</span>
-                <h1>Archival Books</h1>
-                <p class="section-subtitle">Online Books System &middot; Curated Editions</p>
+            <div class="invoice-brand-row">
+                {% include "components/_brand_logo.html" with large=True %}
+                <div>
+                    <span class="invoice-eyebrow">Official Order Receipt</span>
+                    <h1>Leaf &amp; Spine</h1>
+                    <p class="section-subtitle">Independent Bookshop &middot; Curated Editions</p>
+                </div>
             </div>
             <div>
                 <strong>Invoice #OBS-{{ order.pk|stringformat:"05d" }}</strong>

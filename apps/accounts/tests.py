@@ -155,13 +155,14 @@ class AccountsViewTests(TestCase):
         self.assertTrue(Cart.objects.filter(user=user).exists())
         self.assertIn("_auth_user_id", self.client.session)
 
-    def test_login_supports_email_and_username_and_shows_demo_box(self) -> None:
+    def test_login_supports_email_and_username_without_exposing_demo_credentials(self) -> None:
         login_page = self.client.get(reverse("accounts:login"))
         self.assertEqual(login_page.status_code, 200)
-        self.assertContains(login_page, "reader@booksystem.local")
-        self.assertContains(login_page, "Reader@12345")
-        self.assertContains(login_page, "admin@booksystem.local")
-        self.assertContains(login_page, "Admin@12345")
+        self.assertNotContains(login_page, "reader@booksystem.local")
+        self.assertNotContains(login_page, "Reader@12345")
+        self.assertNotContains(login_page, "admin@booksystem.local")
+        self.assertNotContains(login_page, "Admin@12345")
+        self.assertNotContains(login_page, "fill-demo-credentials")
 
         # Email login
         res_email = self.client.post(

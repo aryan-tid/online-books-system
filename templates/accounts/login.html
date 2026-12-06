@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Log In — Archival Books{% endblock %}
+{% block title %}Log In — Leaf &amp; Spine{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/accounts.css' %}">
@@ -51,53 +51,12 @@
             </a>
         </div>
 
-        <aside class="demo-credentials-box" aria-label="Demo credentials for viva">
-            <h2 class="demo-credentials-title">Demo Credentials</h2>
-            <div class="demo-credentials-list">
-                <div class="demo-credential-row">
-                    <div class="demo-credential-meta">
-                        <span class="demo-credential-role">Customer Reader</span>
-                        <span class="demo-credential-code">reader@booksystem.local / Reader@12345</span>
-                    </div>
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm"
-                        data-action="fill-demo-credentials"
-                        data-demo-email="reader@booksystem.local"
-                        data-demo-password="Reader@12345"
-                    >
-                        Use Reader
-                    </button>
-                </div>
-
-                <div class="demo-credential-row">
-                    <div class="demo-credential-meta">
-                        <span class="demo-credential-role">Store Administrator</span>
-                        <span class="demo-credential-code">admin@booksystem.local / Admin@12345</span>
-                    </div>
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm"
-                        data-action="fill-demo-credentials"
-                        data-demo-email="admin@booksystem.local"
-                        data-demo-password="Admin@12345"
-                    >
-                        Use Admin
-                    </button>
-                </div>
-            </div>
-        </aside>
-
         <footer class="auth-footer">
             <p>
-                New to Archival Books?
+                New to Leaf &amp; Spine?
                 <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="auth-footer-link">Create an account</a>
             </p>
         </footer>
     </div>
 </section>
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/accounts.js' %}" defer></script>
 {% endblock %}

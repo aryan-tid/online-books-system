@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{{ author.name }} — Author Profile — Archival Books{% endblock %}
+{% block title %}{{ author.name }} — Author Profile — Leaf &amp; Spine{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
@@ -30,7 +30,7 @@
         {% if author.bio %}
             <p class="editorial-banner-copy">{{ author.bio }}</p>
         {% else %}
-            <p class="editorial-banner-copy">Author editions available in the Archival Books catalogue.</p>
+            <p class="editorial-banner-copy">Author editions available in the Leaf &amp; Spine catalogue.</p>
         {% endif %}
     </div>
 </section>

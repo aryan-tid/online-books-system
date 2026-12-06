@@ -20,18 +20,30 @@ SSL_EMAIL=""
 SKIP_SSL="false"
 SKIP_DEMO="false"
 AUTO_YES="false"
+ADMIN_EMAIL=""
+ADMIN_USERNAME=""
+ADMIN_FIRST_NAME=""
+ADMIN_LAST_NAME=""
+ADMIN_PASSWORD="${OBS_ADMIN_PASSWORD:-}"
 
 usage() {
   cat <<EOF
 Usage: sudo bash scripts/install_gcp.sh [OPTIONS]
 
 Options:
-  --domain <host>    Domain name or public IP to host on (prompted if omitted)
-  --email <email>    Email address for Let's Encrypt SSL alerts (optional)
-  --skip-ssl         Skip automatic Certbot HTTPS setup (serve HTTP only)
-  --skip-demo        Skip loading demo_data/*.json after migrations
-  -y, --yes          Accept default prompts non-interactively (requires --domain)
-  -h, --help         Show this help message
+  --domain <host>            Domain name or public IP to host on (prompted if omitted)
+  --email <email>            Email address for Let's Encrypt SSL alerts (optional)
+  --admin-email <email>      Administrator account email (prompted if omitted)
+  --admin-username <name>    Administrator username (3-30 lowercase chars/digits/_)
+  --admin-first-name <name>  Administrator first name (prompted if omitted)
+  --admin-last-name <name>   Administrator last name (optional)
+  --skip-ssl                 Skip automatic Certbot HTTPS setup (serve HTTP only)
+  --skip-demo                Skip loading demo_data/*.json after migrations
+  -y, --yes                  Accept default prompts non-interactively
+  -h, --help                 Show this help message
+
+Environment:
+  OBS_ADMIN_PASSWORD         Optional admin password for non-interactive runs
 EOF
 }
 
@@ -43,6 +55,22 @@ while [[ $# -gt 0 ]]; do
       ;;
     --email)
       SSL_EMAIL="${2:-}"
+      shift 2
+      ;;
+    --admin-email)
+      ADMIN_EMAIL="${2:-}"
+      shift 2
+      ;;
+    --admin-username)
+      ADMIN_USERNAME="${2:-}"
+      shift 2
+      ;;
+    --admin-first-name)
+      ADMIN_FIRST_NAME="${2:-}"
+      shift 2
+      ;;
+    --admin-last-name)
+      ADMIN_LAST_NAME="${2:-}"
       shift 2
       ;;
     --skip-ssl)
@@ -97,6 +125,14 @@ run_as_app() {
   fi
 }
 
+run_as_app_with_admin_env() {
+  if [[ "${APP_USER}" == "root" ]]; then
+    "$@"
+  else
+    sudo -u "${APP_USER}" --preserve-env=OBS_ADMIN_EMAIL,OBS_ADMIN_USERNAME,OBS_ADMIN_FIRST_NAME,OBS_ADMIN_LAST_NAME,OBS_ADMIN_PASSWORD -H "$@"
+  fi
+}
+
 sanitize_domain() {
   local raw="$1"
   raw="${raw#http://}"
@@ -114,13 +150,86 @@ is_ip_or_local() {
 # 1. Interactive Prompts
 if [[ -z "${DOMAIN}" ]]; then
   echo ""
-  echo "=== Online Books System — GCP VM Deployment ==="
+  echo "=== Leaf & Spine — GCP VM Deployment ==="
   read -r -p "Enter the domain name (or VM public IP) to host on (e.g. books.example.com): " DOMAIN
 fi
 DOMAIN="$(sanitize_domain "${DOMAIN}")"
 
 if [[ -z "${DOMAIN}" || "${DOMAIN}" =~ [[:space:]] ]]; then
   echo "ERROR: A valid domain name or IP address is required." >&2
+  exit 1
+fi
+
+echo ""
+echo "--- Store Administrator Account Setup ---"
+while [[ -z "${ADMIN_EMAIL}" || ! "${ADMIN_EMAIL}" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; do
+  if [[ -n "${ADMIN_EMAIL}" ]]; then
+    echo "Please enter a valid administrator email address." >&2
+  fi
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    echo "ERROR: --admin-email is required in non-interactive mode." >&2
+    exit 1
+  fi
+  read -r -p "Admin email (e.g. admin@${DOMAIN}): " ADMIN_EMAIL
+done
+ADMIN_EMAIL="$(echo "${ADMIN_EMAIL}" | tr '[:upper:]' '[:lower:]' | xargs)"
+
+if [[ -z "${ADMIN_USERNAME}" ]]; then
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    ADMIN_USERNAME="admin"
+  else
+    read -r -p "Admin username [admin]: " ADMIN_USERNAME
+    ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
+  fi
+fi
+ADMIN_USERNAME="$(echo "${ADMIN_USERNAME}" | tr '[:upper:]' '[:lower:]' | xargs)"
+while [[ ! "${ADMIN_USERNAME}" =~ ^[a-z0-9_]{3,30}$ ]]; do
+  echo "Username must be 3 to 30 lowercase letters, numbers, or underscores." >&2
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    exit 1
+  fi
+  read -r -p "Admin username [admin]: " ADMIN_USERNAME
+  ADMIN_USERNAME="$(echo "${ADMIN_USERNAME:-admin}" | tr '[:upper:]' '[:lower:]' | xargs)"
+done
+
+while [[ -z "${ADMIN_FIRST_NAME}" || ! "${ADMIN_FIRST_NAME}" =~ ^[A-Za-z][A-Za-z\ .\-]{1,59}$ ]]; do
+  if [[ -n "${ADMIN_FIRST_NAME}" ]]; then
+    echo "First name must be 2-60 characters (letters, spaces, dots, or hyphens)." >&2
+  fi
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    ADMIN_FIRST_NAME="Store"
+    break
+  fi
+  read -r -p "Admin first name: " ADMIN_FIRST_NAME
+done
+
+if [[ -z "${ADMIN_LAST_NAME}" && "${AUTO_YES}" != "true" ]]; then
+  read -r -p "Admin last name (optional): " ADMIN_LAST_NAME
+fi
+
+if [[ -z "${ADMIN_PASSWORD}" ]]; then
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    echo "ERROR: Set OBS_ADMIN_PASSWORD when using --yes." >&2
+    exit 1
+  fi
+  while true; do
+    read -r -s -p "Admin password (min 8 chars): " ADMIN_PASSWORD
+    echo ""
+    if [[ ${#ADMIN_PASSWORD} -lt 8 ]]; then
+      echo "Password must be at least 8 characters." >&2
+      continue
+    fi
+    read -r -s -p "Confirm admin password: " ADMIN_PASSWORD_CONFIRM
+    echo ""
+    if [[ "${ADMIN_PASSWORD}" != "${ADMIN_PASSWORD_CONFIRM}" ]]; then
+      echo "Passwords do not match. Please try again." >&2
+      continue
+    fi
+    unset ADMIN_PASSWORD_CONFIRM
+    break
+  done
+elif [[ ${#ADMIN_PASSWORD} -lt 8 ]]; then
+  echo "ERROR: OBS_ADMIN_PASSWORD must be at least 8 characters." >&2
   exit 1
 fi
 
@@ -134,7 +243,8 @@ if [[ "${SKIP_SSL}" != "true" ]] && ! is_ip_or_local "${DOMAIN}"; then
     if [[ "${ssl_reply}" =~ ^[Yy]$ ]]; then
       ENABLE_SSL="true"
       if [[ -z "${SSL_EMAIL}" ]]; then
-        read -r -p "Enter email for Let's Encrypt renewal notices (leave blank to skip email): " SSL_EMAIL
+        read -r -p "Enter email for Let's Encrypt renewal notices [${ADMIN_EMAIL}]: " SSL_EMAIL
+        SSL_EMAIL="${SSL_EMAIL:-${ADMIN_EMAIL}}"
       fi
     fi
   fi
@@ -156,6 +266,7 @@ echo "==> Configuration summary:"
 echo "    Repository : ${REPO_ROOT}"
 echo "    App User   : ${APP_USER}:${APP_GROUP}"
 echo "    Domain     : ${DOMAIN}"
+echo "    Admin      : ${ADMIN_FIRST_NAME} (${ADMIN_EMAIL} / @${ADMIN_USERNAME})"
 echo "    HTTPS SSL  : ${ENABLE_SSL}"
 echo "    Load Demo  : ${LOAD_DEMO}"
 echo ""
@@ -258,10 +369,21 @@ run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" migrate --no
 echo "==> Collecting static files..."
 run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" collectstatic --noinput
 
+export OBS_ADMIN_EMAIL="${ADMIN_EMAIL}"
+export OBS_ADMIN_USERNAME="${ADMIN_USERNAME}"
+export OBS_ADMIN_FIRST_NAME="${ADMIN_FIRST_NAME}"
+export OBS_ADMIN_LAST_NAME="${ADMIN_LAST_NAME}"
+export OBS_ADMIN_PASSWORD="${ADMIN_PASSWORD}"
+
 if [[ "${LOAD_DEMO}" == "true" ]]; then
-  echo "==> Loading reproducible demo dataset..."
-  run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" load_demo_data
+  echo "==> Loading reproducible demo dataset with your administrator account..."
+  run_as_app_with_admin_env "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" load_demo_data
+else
+  echo "==> Creating administrator account..."
+  run_as_app_with_admin_env "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" load_demo_data --admin-only
 fi
+
+unset OBS_ADMIN_PASSWORD ADMIN_PASSWORD
 
 mkdir -p "${REPO_ROOT}/media"
 chown -R "${APP_USER}:${APP_GROUP}" "${REPO_ROOT}/staticfiles" "${REPO_ROOT}/media"
@@ -380,15 +502,12 @@ fi
 # 11. Final Health Summary
 echo ""
 echo "=================================================================="
-echo " Online Books System deployment complete!"
+echo " Leaf & Spine deployment complete!"
 echo "=================================================================="
 echo " Live URL        : ${SCHEME}://${DOMAIN}"
+echo " Admin Account   : ${ADMIN_EMAIL} (@${ADMIN_USERNAME})"
 echo " Service Status  : $(systemctl is-active "${SERVICE_NAME}.service")"
 echo " Nginx Status    : $(systemctl is-active nginx)"
 echo " PostgreSQL      : $(systemctl is-active postgresql)"
 echo " Service Logs    : sudo journalctl -u ${SERVICE_NAME} -f"
-if [[ "${LOAD_DEMO}" == "true" ]]; then
-  echo " Demo Admin      : admin@booksystem.local / Admin@12345"
-  echo " Demo Reader     : reader@booksystem.local / Reader@12345"
-fi
 echo "=================================================================="

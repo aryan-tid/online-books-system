@@ -149,7 +149,7 @@ def build_book_cover_data_uri(
   <path d="M95 204h14M102 197v14" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1.1"/>
   <line x1="24" y1="244" x2="178" y2="244" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1"/>
   <text x="24" y="262" fill="{palette['text']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="10" font-weight="600">{safe_author[:23]}</text>
-  <text x="24" y="276" fill="{palette['muted']}" font-family="monospace" font-size="7.5" letter-spacing="0.6">ARCHIVAL EDITION · {safe_isbn}</text>
+  <text x="24" y="276" fill="{palette['muted']}" font-family="monospace" font-size="7.5" letter-spacing="0.6">LEAF &amp; SPINE · {safe_isbn}</text>
 </svg>"""
     encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
     return f"data:image/svg+xml;base64,{encoded}"

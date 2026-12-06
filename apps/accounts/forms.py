@@ -126,7 +126,7 @@ class CustomerLoginForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "class": "form-control",
-                "placeholder": "reader@booksystem.local or username",
+                "placeholder": "you@example.com or username",
                 "autocomplete": "username",
             }
         ),

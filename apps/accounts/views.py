@@ -71,7 +71,7 @@ def register_view(request: HttpRequest) -> HttpResponse:
         if form.is_valid():
             user = register_customer(form.cleaned_data)
             login(request, user)
-            messages.success(request, f"Welcome to Archival Books, {user.display_name}.")
+            messages.success(request, f"Welcome to Leaf & Spine, {user.display_name}.")
             return redirect(_get_safe_redirect_url(request))
         messages.error(request, "Please correct the highlighted registration errors.")
 
