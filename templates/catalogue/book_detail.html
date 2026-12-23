@@ -16,7 +16,7 @@
     <span aria-current="page">{{ book.title }}</span>
 </nav>
 
-<section class="section book-detail-layout" data-reveal>
+<section class="section book-detail-layout">
     <div class="book-detail-cover-col">
         {% include "components/_book_cover.html" with book=book frame_class="book-cover-frame--detail" %}
     </div>
@@ -129,13 +129,13 @@
 {% include "catalogue/_reviews_section.html" %}
 
 {% if more_by_author %}
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h2>More by {{ book.author.name }}</h2>
             <p class="section-subtitle">Other editions written by {{ book.author.name }}.</p>
         </div>
-        <a href="{% url 'catalogue:author_detail' book.author.pk %}" class="section-action-link">View Bibliography &rarr;</a>
+        <a href="{% url 'catalogue:author_detail' book.author.pk %}" class="section-action-link">View Bibliography</a>
     </div>
 
     <div class="book-grid">
@@ -146,13 +146,13 @@
 </section>
 {% endif %}
 
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h2>More in {{ book.genre.name }}</h2>
             <p class="section-subtitle">Related titles from the same shelf.</p>
         </div>
-        <a href="{% url 'catalogue:genre_detail' book.genre.slug %}" class="section-action-link">Explore {{ book.genre.name }} &rarr;</a>
+        <a href="{% url 'catalogue:genre_detail' book.genre.slug %}" class="section-action-link">Explore {{ book.genre.name }}</a>
     </div>
 
     {% if related_books %}

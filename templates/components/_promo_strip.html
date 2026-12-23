@@ -1,8 +1,8 @@
 {% if promo_strip_items %}
-<section class="section promo-strip-section" aria-label="Active offers and promo codes" data-reveal>
+<section class="section promo-strip-section" aria-label="Active offers and promo codes">
     <div class="promo-strip">
         <div class="promo-strip-head">
-            <span class="promo-strip-eyebrow">Active Shelf Offers &amp; Codes</span>
+            <span class="promo-strip-eyebrow">Current shelf offers &amp; codes</span>
         </div>
         <div class="promo-strip-list" role="list">
             {% for promo in promo_strip_items %}
@@ -24,7 +24,7 @@
                             aria-label="Copy promo code {{ promo.code }}"
                         >
                             <span class="mono-code">{{ promo.code }}</span>
-                            <span>Copy</span>
+                            <span class="promo-copy-label">Copy</span>
                         </button>
                     {% endif %}
                 </div>

@@ -8,10 +8,9 @@
 {% endblock %}
 
 {% block content %}
-<section class="auth-shell" data-reveal>
+<section class="auth-shell">
     <div class="auth-card">
         <header class="auth-header">
-            <span class="auth-eyebrow">Welcome Back</span>
             <h1 class="auth-title">Sign in to your library</h1>
             <p class="auth-subtitle">
                 Access your wishlist, reading progress, annual goal, and saved shelves.
@@ -50,13 +49,6 @@
                 New here? Create an account / Register
             </a>
         </div>
-
-        <footer class="auth-footer">
-            <p>
-                New to Leaf &amp; Spine?
-                <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="auth-footer-link">Create an account</a>
-            </p>
-        </footer>
     </div>
 </section>
 {% endblock %}

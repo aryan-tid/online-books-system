@@ -1,7 +1,7 @@
 /* ==========================================================================
    Design Tokens — Single Source of Truth (SSOT)
-   Aesthetic: Crisp Alabaster & Botanical Emerald (Light)
-              Clean Obsidian & Consistent Botanical Emerald (Dark)
+   Aesthetic: Warm Archival Paper & Deep Ink (Light)
+              Clean Obsidian & Botanical Emerald (Dark)
    ========================================================================== */
 
 :root {
@@ -19,54 +19,55 @@
     --text-xl: 1.375rem;
     --text-2xl: 1.75rem;
     --text-3xl: 2.25rem;
-    --text-h1: clamp(1.625rem, 1.25rem + 1.8vw, 2.5rem);
-    --text-h2: clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem);
-    --text-h3: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);
+    --text-h1: clamp(1.75rem, 1.3rem + 1.9vw, 2.65rem);
+    --text-h2: clamp(1.375rem, 1.12rem + 1.1vw, 1.875rem);
+    --text-h3: clamp(1.125rem, 1rem + 0.55vw, 1.375rem);
 
-    /* Surfaces & Text */
-    --bg-canvas: #FAF9F6;
-    --bg-surface: #FFFFFF;
-    --bg-subtle: #F2F0EB;
-    --bg-hover: #EAE7E0;
-    --text-primary: #141715;
-    --text-secondary: #4E5652;
-    --text-muted: #767E7A;
-    --accent-on-primary: #FFFFFF;
-    --text-on-accent: #FFFFFF;
+    /* Surfaces & Ink (Warm Archival Paper & Ink) */
+    --bg-canvas: #FAF7F2;
+    --bg-surface: #FFFDF9;
+    --bg-subtle: #F2ECE1;
+    --bg-hover: #E9E1D3;
+    --text-primary: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #78716C;
+    --accent-on-primary: #FFFDF9;
+    --text-on-accent: #FFFDF9;
 
-    /* Brand & Editorial Accents */
+    /* Brand & Editorial Accents (British Racing Green & Burnt Amber) */
     --accent-primary: #1B4D3E;
     --accent-primary-hover: #143B2F;
     --accent-link: #1B4D3E;
-    --accent-secondary: #B4692E;
-    --accent-secondary-soft: #FBF3EC;
-    --rating-star: #D97706;
-    --star-empty: #CCC7BC;
+    --accent-secondary: #9A4D1C;
+    --accent-secondary-soft: #F9EFE6;
+    --rating-star: #C96A12;
+    --star-empty: #D2C9BA;
 
     /* Semantic Status Colors */
-    --status-success-bg: #DCFCE7;
-    --status-success-text: #166534;
-    --status-warning-bg: #FEF3C7;
-    --status-warning-text: #92400E;
-    --status-danger-bg: #FEE2E2;
+    --status-success-bg: #E6F4EC;
+    --status-success-text: #165B38;
+    --status-warning-bg: #FDF3DF;
+    --status-warning-text: #8A450A;
+    --status-danger-bg: #FCE8E6;
     --status-danger-text: #991B1B;
     --status-danger-solid: #991B1B;
-    --status-info-bg: #F2F0EB;
-    --status-info-text: #4E5652;
+    --status-info-bg: #F2ECE1;
+    --status-info-text: #57534E;
 
     /* Borders & Focus */
-    --border-subtle: #E4E1D9;
-    --border-strong: #CCC7BC;
+    --border-subtle: #E5DDD0;
+    --border-strong: #CCC2B1;
     --focus-ring: #1B4D3E;
 
-    /* Elevation, Shadows & Dialog Backdrop */
-    --shadow-sm: 0 1px 3px rgba(20, 23, 21, 0.06);
-    --shadow-md: 0 4px 12px rgba(20, 23, 21, 0.10);
-    --shadow-lg: 0 10px 24px rgba(20, 23, 21, 0.14);
-    --shadow-book: -4px 4px 10px rgba(20, 23, 21, 0.12);
-    --book-spine-groove: rgba(20, 23, 21, 0.16);
-    --book-spine-highlight: rgba(250, 249, 246, 0.22);
-    --dialog-backdrop: rgba(20, 23, 21, 0.36);
+    /* Tactile Book Spine & Surface Elevation */
+    --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
+    --shadow-md: 0 4px 12px rgba(28, 25, 23, 0.08);
+    --shadow-lg: 0 12px 28px rgba(28, 25, 23, 0.12);
+    --shadow-book: -4px 4px 10px rgba(28, 25, 23, 0.14);
+    --shadow-book-hover: -6px 10px 18px rgba(28, 25, 23, 0.18);
+    --book-spine-groove: rgba(28, 25, 23, 0.18);
+    --book-spine-highlight: rgba(250, 247, 242, 0.28);
+    --dialog-backdrop: rgba(28, 25, 23, 0.42);
 
     /* Spacing Scale & Fluid Container Padding */
     --space-1: 0.25rem;
@@ -80,19 +81,22 @@
     --container-pad: clamp(0.875rem, 3vw, 2rem);
     --touch-target-min: 44px;
 
-    /* Radii */
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
+    /* Radii (Intentional hierarchy: crisp sm for books/controls, md/lg for containers) */
+    --radius-sm: 3px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
     --radius-pill: 9999px;
 
-    /* Motion Tokens */
-    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
-    --duration-tap: 100ms;
-    --duration-fast: 180ms;
-    --duration-base: 320ms;
-    --duration-slow: 550ms;
-    --stagger-step: 70ms;
+    /* Design Engineering Motion Tokens */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-editorial: var(--ease-out);
+    --duration-tap: 120ms;
+    --duration-fast: 160ms;
+    --duration-base: 220ms;
+    --duration-slow: 380ms;
+    --stagger-step: 40ms;
 
     /* Layout */
     --container-max: 1200px;
@@ -105,52 +109,53 @@
     --z-toast: 110;
 }
 
-/* Clean Obsidian & Consistent Botanical Emerald Dark Theme */
+/* Clean Obsidian & Botanical Emerald Dark Theme */
 [data-theme="dark"] {
     color-scheme: dark;
 
     /* Surfaces & Text */
-    --bg-canvas: #0F1110;
-    --bg-surface: #171A19;
-    --bg-subtle: #202422;
-    --bg-hover: #282D2B;
-    --text-primary: #F3F5F4;
-    --text-secondary: #A1ABA6;
-    --text-muted: #747E79;
-    --accent-on-primary: #FFFFFF;
-    --text-on-accent: #FFFFFF;
+    --bg-canvas: #111312;
+    --bg-surface: #181B19;
+    --bg-subtle: #212523;
+    --bg-hover: #2A2F2C;
+    --text-primary: #F2EFE9;
+    --text-secondary: #B4B0A8;
+    --text-muted: #848078;
+    --accent-on-primary: #FFFDF9;
+    --text-on-accent: #FFFDF9;
 
     /* Brand & Editorial Accents */
-    --accent-primary: #1B4D3E;
-    --accent-primary-hover: #23614E;
-    --accent-link: #52B796;
-    --accent-secondary: #D98A4E;
-    --accent-secondary-soft: #2A2018;
+    --accent-primary: #1F5B49;
+    --accent-primary-hover: #27705A;
+    --accent-link: #64C6A6;
+    --accent-secondary: #DF8E54;
+    --accent-secondary-soft: #292018;
     --rating-star: #FBBF24;
-    --star-empty: #3A413E;
+    --star-empty: #3D423E;
 
-    /* Semantic Status Colors (Crisp Desaturated Dark-Slate Tones) */
-    --status-success-bg: #132920;
-    --status-success-text: #6EE7B7;
-    --status-warning-bg: #2B2112;
+    /* Semantic Status Colors */
+    --status-success-bg: #142B21;
+    --status-success-text: #7BE3B5;
+    --status-warning-bg: #2D2212;
     --status-warning-text: #FCD34D;
-    --status-danger-bg: #2C1618;
-    --status-danger-text: #FDA4AF;
+    --status-danger-bg: #2F1719;
+    --status-danger-text: #FCA5A5;
     --status-danger-solid: #9F1239;
-    --status-info-bg: #142230;
-    --status-info-text: #93C5FD;
+    --status-info-bg: #1E2422;
+    --status-info-text: #B4B0A8;
 
     /* Borders & Focus */
-    --border-subtle: #282D2B;
-    --border-strong: #3A413E;
-    --focus-ring: #52B796;
+    --border-subtle: #2B302D;
+    --border-strong: #3E4541;
+    --focus-ring: #64C6A6;
 
     /* Elevation, Shadows & Dialog Backdrop */
-    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
     --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.55);
-    --shadow-book: -4px 6px 14px rgba(0, 0, 0, 0.48);
-    --book-spine-groove: rgba(0, 0, 0, 0.38);
-    --book-spine-highlight: rgba(243, 245, 244, 0.14);
+    --shadow-book: -4px 6px 14px rgba(0, 0, 0, 0.52);
+    --shadow-book-hover: -6px 10px 20px rgba(0, 0, 0, 0.64);
+    --book-spine-groove: rgba(0, 0, 0, 0.42);
+    --book-spine-highlight: rgba(242, 239, 233, 0.14);
     --dialog-backdrop: rgba(8, 10, 9, 0.72);
 }

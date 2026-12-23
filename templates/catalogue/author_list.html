@@ -14,10 +14,9 @@
     <span aria-current="page">Authors</span>
 </nav>
 
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
-            <span class="eyebrow">Writers &amp; Scholars</span>
             <h1>Authors Directory</h1>
             <p class="section-subtitle">
                 Discover authors across our shelves, jump alphabetically, or inspect complete bibliographies.
@@ -72,7 +71,7 @@
     </nav>
 </section>
 
-<section class="section" data-reveal>
+<section class="section">
     {% if authors %}
         <div class="directory-grid">
             {% for author in authors %}
@@ -106,7 +105,7 @@
 
                     <div class="genre-directory-footer">
                         <a href="{% url 'catalogue:author_detail' author.pk %}" class="btn btn-secondary btn-sm">
-                            View Bibliography &rarr;
+                            View Bibliography
                         </a>
                     </div>
                 </article>

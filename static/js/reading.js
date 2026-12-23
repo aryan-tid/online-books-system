@@ -6,7 +6,7 @@
 (function () {
     "use strict";
 
-    const EDITORIAL_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const EDITORIAL_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
 
     function isReducedMotion() {
         if (window.OBS && typeof window.OBS.prefersReducedMotion === "function") {
@@ -62,7 +62,7 @@
         if (typeof fill.animate === "function") {
             fill.animate(
                 [{ transform: `scaleX(${clamped / 100})` }],
-                { duration: isReducedMotion() ? 1 : 550, easing: EDITORIAL_EASING, fill: "forwards" }
+                { duration: isReducedMotion() ? 1 : 380, easing: EDITORIAL_EASING, fill: "forwards" }
             );
         }
         if (track) {

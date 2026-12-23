@@ -21,7 +21,7 @@
         let box = wrap.querySelector(".search-suggest-dropdown");
         if (!box) {
             box = document.createElement("div");
-            box.className = "search-suggest-dropdown is-hidden";
+            box.className = "search-suggest-dropdown";
             box.id = input.getAttribute("aria-controls") || `${input.id || "search"}-listbox`;
             box.setAttribute("role", "listbox");
             box.setAttribute("aria-label", "Search suggestions");
@@ -34,8 +34,7 @@
         const wrap = input ? input.closest(".search-suggest-wrap") : null;
         const box = wrap ? wrap.querySelector(".search-suggest-dropdown") : null;
         if (box) {
-            box.classList.add("is-hidden");
-            box.replaceChildren();
+            box.classList.remove("is-open");
         }
         if (input) {
             input.setAttribute("aria-expanded", "false");
@@ -127,7 +126,7 @@
             empty.className = "suggest-empty";
             empty.textContent = `No quick matches for "${data.query || ""}". Press Enter to search all.`;
             box.appendChild(empty);
-            box.classList.remove("is-hidden");
+            box.classList.add("is-open");
             input.setAttribute("aria-expanded", "true");
             return;
         }
@@ -149,7 +148,7 @@
             box.appendChild(booksWrap);
         }
 
-        box.classList.remove("is-hidden");
+        box.classList.add("is-open");
         input.setAttribute("aria-expanded", "true");
         delete input.dataset.activeOptionIndex;
     }
@@ -192,7 +191,7 @@
     function moveSuggestHighlight(input, delta) {
         const wrap = input.closest(".search-suggest-wrap");
         const box = wrap ? wrap.querySelector(".search-suggest-dropdown") : null;
-        if (!box || box.classList.contains("is-hidden")) return false;
+        if (!box || !box.classList.contains("is-open")) return false;
         const options = Array.from(box.querySelectorAll('[data-suggest-option="true"]'));
         if (!options.length) return false;
 

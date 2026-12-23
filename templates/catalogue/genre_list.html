@@ -14,10 +14,9 @@
     <span aria-current="page">Genres</span>
 </nav>
 
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
-            <span class="eyebrow">Curated Shelves</span>
             <h1>Genres Directory</h1>
             <p class="section-subtitle">
                 Browse every subject shelf across our independent bookshop and preview standout editions.
@@ -50,7 +49,7 @@
     </form>
 </section>
 
-<section class="section" data-reveal>
+<section class="section">
     {% if genres %}
         <div class="directory-grid">
             {% for genre in genres %}
@@ -88,7 +87,7 @@
 
                     <div class="genre-directory-footer">
                         <a href="{% url 'catalogue:genre_detail' genre.slug %}" class="btn btn-secondary btn-sm">
-                            Explore Shelf &rarr;
+                            Explore Shelf
                         </a>
                     </div>
                 </article>

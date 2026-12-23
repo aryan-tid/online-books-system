@@ -7,7 +7,7 @@
 (function () {
     "use strict";
 
-    const EDITORIAL_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const EDITORIAL_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
 
     function prefersReducedMotion() {
         return Boolean(
@@ -83,6 +83,18 @@
         return getCookie("csrftoken");
     }
 
+    function dismissToast(toast) {
+        if (!toast || !toast.isConnected) return;
+        if (prefersReducedMotion()) {
+            toast.remove();
+            return;
+        }
+        toast.classList.add("is-leaving");
+        window.setTimeout(() => {
+            if (toast.isConnected) toast.remove();
+        }, 160);
+    }
+
     function showToast(message, variant = "info", durationMs = 3500) {
         const container = document.getElementById("toast-container");
         if (!container) return;
@@ -107,7 +119,7 @@
 
         if (durationMs > 0) {
             window.setTimeout(() => {
-                toast.remove();
+                dismissToast(toast);
             }, durationMs);
         }
     }
@@ -1063,6 +1075,22 @@
         true
     );
 
+    const copyTimers = new WeakMap();
+
+    function markCopyConfirmed(trigger) {
+        const label = trigger.querySelector(".promo-copy-label");
+        trigger.classList.add("is-copied");
+        if (label) label.textContent = "Copied";
+        const prev = copyTimers.get(trigger);
+        if (prev) window.clearTimeout(prev);
+        const timerId = window.setTimeout(() => {
+            trigger.classList.remove("is-copied");
+            if (label) label.textContent = "Copy";
+            copyTimers.delete(trigger);
+        }, 1800);
+        copyTimers.set(trigger, timerId);
+    }
+
     // Centralized event delegation via data-action & data-ajax-link
     document.addEventListener("click", async (event) => {
         if (event.target.closest(".user-dropdown a, .user-dropdown button, .notification-dropdown a, .notification-dropdown button")) {
@@ -1171,7 +1199,7 @@
             if (alertEl) alertEl.remove();
         } else if (action === "dismiss-toast") {
             const toastEl = trigger.closest(".toast");
-            if (toastEl) toastEl.remove();
+            if (toastEl) dismissToast(toastEl);
         } else if (action === "preview-toast") {
             const variant = trigger.dataset.variant || "success";
             const message =
@@ -1182,10 +1210,14 @@
             if (!code) return;
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(code).then(
-                    () => showToast(`Copied promo code "${code}" to clipboard.`, "success"),
+                    () => {
+                        markCopyConfirmed(trigger);
+                        showToast(`Copied promo code "${code}" to clipboard.`, "success");
+                    },
                     () => showToast(`Promo code: ${code}`, "info")
                 );
             } else {
+                markCopyConfirmed(trigger);
                 showToast(`Promo code: ${code}`, "info");
             }
         } else if (action === "confirm-cancel") {

@@ -10,7 +10,7 @@
 {% block content %}
 {% include "reading/_goal_banner.html" %}
 
-<section class="section" data-reveal>
+<section class="section">
     <div class="library-summary-strip" aria-label="Shelf summary counts">
         <div class="library-stat-card">
             <span id="summary-reading-count" class="library-stat-value">{{ counts.reading }}</span>
@@ -79,7 +79,7 @@
 
     {% if active_tab == "overview" %}
         {% if genre_breakdown %}
-            <div class="section panel reading-insights-card" data-reveal>
+            <div class="section panel reading-insights-card">
                 <div class="section-header">
                     <div>
                         <h2>Reading Taste by Genre</h2>
@@ -108,7 +108,7 @@
                     <h2>Currently Reading</h2>
                     <p class="section-subtitle">Books active on your desk right now.</p>
                 </div>
-                <a href="{% url 'reading:my_library' %}?tab=reading" class="btn btn-ghost btn-sm">View Shelf &rarr;</a>
+                <a href="{% url 'reading:my_library' %}?tab=reading" class="btn btn-ghost btn-sm">View Shelf</a>
             </div>
             {% if currently_reading %}
                 <div class="shelf-grid">
@@ -128,7 +128,7 @@
                     <h2>Want to Read</h2>
                     <p class="section-subtitle">Queued editions waiting for your next reading session.</p>
                 </div>
-                <a href="{% url 'reading:my_library' %}?tab=want_to_read" class="btn btn-ghost btn-sm">View All ({{ counts.want_to_read }}) &rarr;</a>
+                <a href="{% url 'reading:my_library' %}?tab=want_to_read" class="btn btn-ghost btn-sm">View All ({{ counts.want_to_read }})</a>
             </div>
             {% if want_to_read %}
                 <div class="shelf-grid">
@@ -148,7 +148,7 @@
                     <h2>Saved Wishlist</h2>
                     <p class="section-subtitle">Editions bookmarked for future purchase.</p>
                 </div>
-                <a href="{% url 'reading:my_library' %}?tab=wishlist" class="btn btn-ghost btn-sm">View Wishlist ({{ counts.wishlist }}) &rarr;</a>
+                <a href="{% url 'reading:my_library' %}?tab=wishlist" class="btn btn-ghost btn-sm">View Wishlist ({{ counts.wishlist }})</a>
             </div>
             {% if wishlist_items %}
                 <div class="book-grid">
@@ -237,13 +237,13 @@
 </section>
 
 {% if recommended_books %}
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h2>Recommended for You</h2>
             <p class="section-subtitle">Curated next reads shaped by your shelves, wishlist, and favorite genres.</p>
         </div>
-        <a href="{% url 'catalogue:book_list' %}" class="btn btn-ghost btn-sm">Browse Catalogue &rarr;</a>
+        <a href="{% url 'catalogue:book_list' %}" class="btn btn-ghost btn-sm">Browse Catalogue</a>
     </div>
 
     <div class="book-grid">

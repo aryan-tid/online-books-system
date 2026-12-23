@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h1>Catalogue &amp; Search</h1>
@@ -16,8 +16,8 @@
                 Filter across genres, authors, price brackets, and current shelf availability.
             </p>
             <div class="hero-quick-links">
-                <a href="{% url 'catalogue:genre_list' %}" class="hero-text-link">Genres Directory &rarr;</a>
-                <a href="{% url 'catalogue:author_list' %}" class="hero-text-link">Authors Directory &rarr;</a>
+                <a href="{% url 'catalogue:genre_list' %}" class="hero-text-link">Genres Directory</a>
+                <a href="{% url 'catalogue:author_list' %}" class="hero-text-link">Authors Directory</a>
             </div>
         </div>
 

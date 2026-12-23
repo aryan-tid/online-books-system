@@ -7,7 +7,7 @@
 (function () {
     "use strict";
 
-    const EDITORIAL_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const EDITORIAL_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
 
     function isReducedMotion() {
         if (window.OBS && typeof window.OBS.prefersReducedMotion === "function") {

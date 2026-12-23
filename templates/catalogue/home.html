@@ -8,13 +8,12 @@
 {% endblock %}
 
 {% block content %}
-<section class="section storefront-hero" data-reveal>
+<section class="section storefront-hero">
     <div class="hero-card">
         <div class="hero-copy">
-            <span class="hero-eyebrow">Independent Bookshop &amp; Reading Archive</span>
             <h1 class="hero-title">Editions chosen for deep reading, study, and quiet rereads.</h1>
             <p class="hero-lead">
-                Explore curated volumes across software engineering, Indian literature,
+                Curated volumes across software engineering, Indian literature,
                 academic textbooks, and competitive exam companions.
             </p>
             <form method="get" action="{% url 'catalogue:book_list' %}" class="hero-search-form" role="search">
@@ -36,37 +35,47 @@
                 <button type="submit" class="btn btn-primary hero-search-btn">Search Catalogue</button>
             </form>
             <div class="hero-quick-links">
-                <a href="{% url 'catalogue:book_list' %}" class="hero-text-link">Browse all titles &rarr;</a>
-                <a href="{% url 'catalogue:author_list' %}" class="hero-text-link">Browse authors &rarr;</a>
-                <a href="{% url 'catalogue:book_list' %}?in_stock=1" class="hero-text-link">In-stock editions &rarr;</a>
+                <a href="{% url 'catalogue:book_list' %}" class="hero-text-link">Browse all titles</a>
+                <a href="{% url 'catalogue:author_list' %}" class="hero-text-link">Authors directory</a>
+                <a href="{% url 'catalogue:book_list' %}?in_stock=1" class="hero-text-link">In-stock editions</a>
             </div>
         </div>
 
-        <aside class="hero-aside" aria-label="Curated highlights">
-            <div class="hero-stat-row">
-                <span class="hero-stat-value">{{ genres|length }}</span>
-                <span class="hero-stat-label">Curated Shelves</span>
+        <aside class="hero-front-table" aria-label="On the front table">
+            <div class="hero-front-table-header">
+                <span class="hero-front-table-title">On the Front Table</span>
+                <span class="hero-front-table-meta">{{ genres|length }} shelves</span>
             </div>
-            <div class="hero-stat-row">
-                <span class="hero-stat-value">{{ featured_books|length }}</span>
-                <span class="hero-stat-label">Featured Volumes</span>
-            </div>
-            <p class="hero-aside-note">
-                Every volume includes stock visibility, verified ISBN metadata, and reader reviews.
-            </p>
+            {% if featured_books %}
+                <div class="hero-covers-row">
+                    {% for book in featured_books|slice:":3" %}
+                        <a href="{% url 'catalogue:book_detail' book.slug %}" class="hero-cover-card">
+                            {% include "components/_book_cover.html" with book=book link_book=False %}
+                            <span class="hero-cover-caption">
+                                <span class="hero-cover-book-title">{{ book.title }}</span>
+                                <span class="hero-cover-book-author">{{ book.author.name }}</span>
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="section-subtitle">
+                    Every volume includes live shelf stock, verified ISBN-13 metadata, and reader notes.
+                </p>
+            {% endif %}
         </aside>
     </div>
 </section>
 
 {% include "components/_promo_strip.html" with promo_strip_items=promo_strip_items %}
 
-<section id="genres" class="section" data-reveal>
+<section id="genres" class="section">
     <div class="section-header">
         <div>
             <h2>Browse by Genre</h2>
             <p class="section-subtitle">Step directly into a subject shelf.</p>
         </div>
-        <a href="{% url 'catalogue:book_list' %}" class="section-action-link">View Full Catalogue &rarr;</a>
+        <a href="{% url 'catalogue:book_list' %}" class="section-action-link">View Full Catalogue</a>
     </div>
 
     <div class="genre-shelf-strip" role="list" aria-label="Book genres">
@@ -92,13 +101,13 @@
     </div>
 </section>
 
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h2>Featured Editions</h2>
             <p class="section-subtitle">Highly rated and reader-recommended books across shelves.</p>
         </div>
-        <a href="{% url 'catalogue:book_list' %}?sort=rating" class="section-action-link">Top Rated &rarr;</a>
+        <a href="{% url 'catalogue:book_list' %}?sort=rating" class="section-action-link">Top Rated</a>
     </div>
 
     {% if featured_books %}
@@ -113,13 +122,13 @@
 </section>
 
 {% if user.is_authenticated and recommended_books %}
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h2>Recommended for You</h2>
-            <p class="section-subtitle">Explainable suggestions tailored from your favorite genres, ratings, and shelves.</p>
+            <p class="section-subtitle">Suggestions shaped by your favourite genres, ratings, and shelves.</p>
         </div>
-        <a href="{% url 'reading:my_library' %}" class="section-action-link">My Library &rarr;</a>
+        <a href="{% url 'reading:my_library' %}" class="section-action-link">My Library</a>
     </div>
 
     <div class="book-grid">
@@ -130,13 +139,13 @@
 </section>
 {% endif %}
 
-<section class="section" data-reveal>
+<section class="section">
     <div class="section-header">
         <div>
             <h2>Recently Added</h2>
             <p class="section-subtitle">Fresh arrivals catalogued for immediate browsing.</p>
         </div>
-        <a href="{% url 'catalogue:book_list' %}?sort=newest" class="section-action-link">All New Arrivals &rarr;</a>
+        <a href="{% url 'catalogue:book_list' %}?sort=newest" class="section-action-link">All New Arrivals</a>
     </div>
 
     {% if recent_books %}
