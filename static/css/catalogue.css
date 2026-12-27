@@ -283,6 +283,33 @@
     min-height: var(--touch-target-min);
 }
 
+.filter-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    margin-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.filter-drawer-title {
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    color: var(--text-primary);
+}
+
+@media (min-width: 1024px) {
+    .filter-drawer-head {
+        display: none;
+    }
+
+    .catalogue-results .book-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-4);
+    }
+}
+
 .filter-sidebar {
     display: none;
     background-color: var(--bg-subtle);
@@ -802,6 +829,24 @@
     height: 100%;
 }
 
+@media (max-width: 480px) {
+    .hero-cover-book-author {
+        display: none;
+    }
+}
+
+@media (min-width: 768px) {
+    .reading-status-select {
+        width: auto;
+        min-width: 180px;
+        max-width: 240px;
+    }
+}
+
+.genre-preview-trio {
+    margin-top: auto;
+}
+
 .genre-directory-head {
     display: flex;
     flex-direction: column;
@@ -1202,7 +1247,7 @@
     }
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 767px) {
     .alpha-pill {
         min-width: var(--touch-target-min);
         min-height: var(--touch-target-min);

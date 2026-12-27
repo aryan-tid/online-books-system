@@ -286,6 +286,7 @@ APT_PACKAGES=(
   nginx
   build-essential
   libjpeg-dev
+  libwebp-dev
   zlib1g-dev
   git
   curl
@@ -303,16 +304,28 @@ systemctl enable --now postgresql
 ENV_FILE="${REPO_ROOT}/.env"
 EXISTING_SECRET=""
 EXISTING_DB_PASS=""
+EXISTING_HSTS=""
+EXISTING_SSL_REDIRECT=""
+EXISTING_COOKIE_SECURE=""
 if [[ -f "${ENV_FILE}" ]]; then
   EXISTING_SECRET="$(grep -E '^DJANGO_SECRET_KEY=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
+  EXISTING_HSTS="$(grep -E '^DJANGO_SECURE_HSTS_SECONDS=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
+  EXISTING_SSL_REDIRECT="$(grep -E '^DJANGO_SECURE_SSL_REDIRECT=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
+  EXISTING_COOKIE_SECURE="$(grep -E '^DJANGO_COOKIE_SECURE=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
   EXISTING_DB_URL="$(grep -E '^DATABASE_URL=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
   if [[ "${EXISTING_DB_URL}" =~ ^postgresql://[^:]+:([^@]+)@ ]]; then
     EXISTING_DB_PASS="${BASH_REMATCH[1]}"
   fi
 fi
 
-DJANGO_SECRET="${EXISTING_SECRET:-$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9!@#%^&*_-' | head -c 56)}"
+# Pure hex avoids special characters that break systemd EnvironmentFile, dotenv, or sed.
+DJANGO_SECRET="${EXISTING_SECRET:-$(openssl rand -hex 32)}"
 DB_PASS="${EXISTING_DB_PASS:-$(openssl rand -hex 24)}"
+HSTS_SECONDS="${EXISTING_HSTS:-300}"
+CERT_EXISTS="false"
+if [[ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]]; then
+  CERT_EXISTS="true"
+fi
 
 sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
 DO \$\$
@@ -347,18 +360,32 @@ run_as_app "${REPO_ROOT}/.venv/bin/pip" install -r "${REPO_ROOT}/requirements.tx
 
 # 5. Write Production .env
 # Start with SSL redirect disabled until Certbot completes (prevents redirect loops before cert exists)
+INITIAL_SSL_REDIRECT="False"
+INITIAL_COOKIE_SECURE="False"
+INITIAL_CSRF_ORIGINS="http://${DOMAIN}"
+if [[ "${ENABLE_SSL}" == "true" ]]; then
+  INITIAL_CSRF_ORIGINS="https://${DOMAIN},http://${DOMAIN}"
+fi
+if [[ "${CERT_EXISTS}" == "true" ]]; then
+  INITIAL_SSL_REDIRECT="${EXISTING_SSL_REDIRECT:-True}"
+  INITIAL_COOKIE_SECURE="${EXISTING_COOKIE_SECURE:-True}"
+  if [[ "${INITIAL_SSL_REDIRECT}" == "True" ]]; then
+    INITIAL_CSRF_ORIGINS="https://${DOMAIN}"
+  fi
+fi
+
 echo "==> Writing ${ENV_FILE}..."
 cat > "${ENV_FILE}" <<EOF
 DJANGO_SECRET_KEY=${DJANGO_SECRET}
 DJANGO_DEBUG=False
 DJANGO_ALLOWED_HOSTS=${DOMAIN},localhost,127.0.0.1
-DJANGO_CSRF_TRUSTED_ORIGINS=https://${DOMAIN},http://${DOMAIN}
-DJANGO_SECURE_SSL_REDIRECT=False
-DJANGO_COOKIE_SECURE=False
+DJANGO_CSRF_TRUSTED_ORIGINS=${INITIAL_CSRF_ORIGINS}
+DJANGO_SECURE_SSL_REDIRECT=${INITIAL_SSL_REDIRECT}
+DJANGO_COOKIE_SECURE=${INITIAL_COOKIE_SECURE}
 DJANGO_CSP_ENFORCE=True
 DJANGO_TRUSTED_PROXY_COUNT=1
 # Start with 300s on initial HTTPS rollout, then ramp to 31536000
-DJANGO_SECURE_HSTS_SECONDS=300
+DJANGO_SECURE_HSTS_SECONDS=${HSTS_SECONDS}
 DATABASE_URL=${DATABASE_URL}
 STATIC_URL=/static/
 MEDIA_URL=/media/
@@ -432,7 +459,17 @@ systemctl daemon-reload
 systemctl enable "${SERVICE_NAME}.service"
 systemctl restart "${SERVICE_NAME}.service"
 
-# 8. Nginx Reverse Proxy
+# 8. Ensure modern MIME types (AVIF & Web Manifest) exist for X-Content-Type-Options: nosniff
+if [[ -f /etc/nginx/mime.types ]]; then
+  if ! grep -q 'image/avif' /etc/nginx/mime.types; then
+    sed -i 's|^}$|    image/avif avif;\n}|' /etc/nginx/mime.types
+  fi
+  if ! grep -q 'application/manifest+json' /etc/nginx/mime.types; then
+    sed -i 's|^}$|    application/manifest+json webmanifest;\n}|' /etc/nginx/mime.types
+  fi
+fi
+
+# 9. Nginx Reverse Proxy
 NGINX_AVAILABLE="/etc/nginx/sites-available/${SERVICE_NAME}"
 NGINX_ENABLED="/etc/nginx/sites-enabled/${SERVICE_NAME}"
 echo "==> Configuring Nginx for ${DOMAIN}..."
@@ -454,10 +491,21 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()" always;
 
-    location /static/ {
-        alias ${REPO_ROOT}/staticfiles/;
+    # Content-hashed static assets (ManifestStaticFilesStorage) are safe to cache immutably.
+    location ~* ^/static/.*\.[0-9a-f]{12}\.(css|js|woff2|svg|png|jpe?g|webp|avif)$ {
+        rewrite ^/static/(.*)$ /\$1 break;
+        root ${REPO_ROOT}/staticfiles;
         expires 30d;
         add_header Cache-Control "public, max-age=2592000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
+    }
+
+    # Unhashed static assets (manifest.webmanifest, cover images referenced directly) revalidate cleanly.
+    location /static/ {
+        alias ${REPO_ROOT}/staticfiles/;
+        expires 7d;
+        add_header Cache-Control "public, max-age=604800, must-revalidate";
         add_header X-Content-Type-Options "nosniff" always;
         add_header Cross-Origin-Resource-Policy "same-origin" always;
     }
@@ -500,7 +548,11 @@ fi
 SCHEME="http"
 if [[ "${ENABLE_SSL}" == "true" ]]; then
   echo "==> Obtaining Let's Encrypt SSL certificate for ${DOMAIN}..."
-  CERTBOT_ARGS=(--nginx -d "${DOMAIN}" --non-interactive --agree-tos --redirect)
+  if [[ "${CERT_EXISTS}" == "true" ]]; then
+    CERTBOT_ARGS=(--nginx -d "${DOMAIN}" --non-interactive --agree-tos --redirect --reinstall)
+  else
+    CERTBOT_ARGS=(--nginx -d "${DOMAIN}" --non-interactive --agree-tos --redirect)
+  fi
   if [[ -n "${SSL_EMAIL}" ]]; then
     CERTBOT_ARGS+=(--email "${SSL_EMAIL}")
   else
@@ -510,6 +562,7 @@ if [[ "${ENABLE_SSL}" == "true" ]]; then
   if certbot "${CERTBOT_ARGS[@]}"; then
     sed -i 's/^DJANGO_SECURE_SSL_REDIRECT=.*/DJANGO_SECURE_SSL_REDIRECT=True/' "${ENV_FILE}"
     sed -i 's/^DJANGO_COOKIE_SECURE=.*/DJANGO_COOKIE_SECURE=True/' "${ENV_FILE}"
+    sed -i "s|^DJANGO_CSRF_TRUSTED_ORIGINS=.*|DJANGO_CSRF_TRUSTED_ORIGINS=https://${DOMAIN}|" "${ENV_FILE}"
     systemctl restart "${SERVICE_NAME}.service"
     SCHEME="https"
   else

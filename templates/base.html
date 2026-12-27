@@ -64,25 +64,30 @@
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
                     <li><a href="{% url 'catalogue:genre_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'genre_list' or request.resolver_match.url_name == 'genre_detail' %} aria-current="page"{% endif %}>Genres</a></li>
                     <li><a href="{% url 'reading:my_library' %}" class="nav-link"{% if request.resolver_match.url_name == 'my_library' %} aria-current="page"{% endif %}>My Library</a></li>
-                    {% if user.is_authenticated %}
-                        <li class="nav-mobile-account">
-                            <div class="mobile-user-banner">
-                                <span class="avatar-circle" aria-hidden="true">{{ user.initials }}</span>
-                                <span class="mobile-user-meta">
-                                    <strong>{{ user.display_name }}</strong>
-                                    <span>@{{ user.username }}</span>
-                                </span>
-                            </div>
-                        </li>
-                        <li class="nav-mobile-account"><a href="{% url 'orders:order_list' %}" class="nav-link"{% if request.resolver_match.app_name == 'orders' and request.resolver_match.url_name != 'cart' and request.resolver_match.url_name != 'checkout' %} aria-current="page"{% endif %}>My Orders</a></li>
-                        <li class="nav-mobile-account"><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile</a></li>
-                        {% if user.is_admin_role %}
-                            <li class="nav-mobile-account"><a href="{% url 'dashboard:manage_overview' %}" class="nav-link"{% if request.resolver_match.app_name == 'dashboard' %} aria-current="page"{% endif %}>Admin Portal</a></li>
-                        {% endif %}
-                        <li class="nav-mobile-account">
+                </ul>
+
+                {% if user.is_authenticated %}
+                    <div class="nav-mobile-account nav-mobile-section">
+                        <a href="{% url 'accounts:profile' %}" class="mobile-user-banner">
+                            <span class="avatar-circle" aria-hidden="true">{{ user.initials }}</span>
+                            <span class="mobile-user-meta">
+                                <strong>{{ user.display_name }}</strong>
+                                <span>@{{ user.username }} &middot; View profile</span>
+                            </span>
+                        </a>
+
+                        <ul class="nav-links nav-links--secondary">
+                            <li><a href="{% url 'orders:order_list' %}" class="nav-link"{% if request.resolver_match.app_name == 'orders' and request.resolver_match.url_name != 'cart' and request.resolver_match.url_name != 'checkout' %} aria-current="page"{% endif %}>My Orders</a></li>
+                            <li><a href="{% url 'accounts:profile' %}" class="nav-link"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Profile &amp; Addresses</a></li>
+                            {% if user.is_admin_role %}
+                                <li><a href="{% url 'dashboard:manage_overview' %}" class="nav-link"{% if request.resolver_match.app_name == 'dashboard' %} aria-current="page"{% endif %}>Admin Portal</a></li>
+                            {% endif %}
+                        </ul>
+
+                        <div class="nav-mobile-footer">
                             <button
                                 type="button"
-                                class="nav-link nav-theme-btn"
+                                class="nav-mobile-action nav-theme-btn"
                                 data-action="toggle-theme"
                                 aria-label="Switch to Dark Theme"
                             >
@@ -95,16 +100,35 @@
                                 </svg>
                                 <span class="theme-toggle-label">Dark Theme</span>
                             </button>
-                        </li>
-                        <li class="nav-mobile-account nav-action-item">
                             <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout-form">
                                 {% csrf_token %}
-                                <button type="submit" class="nav-link nav-logout-btn">Log Out</button>
+                                <button type="submit" class="nav-mobile-action nav-logout-btn">Log Out</button>
                             </form>
-                        </li>
-                    {% endif %}
-                </ul>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="nav-mobile-account nav-mobile-section">
+                        <div class="nav-mobile-footer">
+                            <button
+                                type="button"
+                                class="nav-mobile-action nav-theme-btn"
+                                data-action="toggle-theme"
+                                aria-label="Switch to Dark Theme"
+                            >
+                                <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                                </svg>
+                                <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="4" />
+                                    <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                                </svg>
+                                <span class="theme-toggle-label">Dark Theme</span>
+                            </button>
+                        </div>
+                    </div>
+                {% endif %}
             </nav>
+            <div id="nav-backdrop" class="nav-backdrop" aria-hidden="true"></div>
 
             <div class="navbar-utility nav-actions">
                 {% if user.is_authenticated %}

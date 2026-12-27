@@ -270,6 +270,14 @@
 
         if (trigger.dataset.action === "toggle-filters") {
             toggleFilterDrawer(trigger);
+        } else if (trigger.dataset.action === "close-filters") {
+            const sidebar = document.getElementById("catalogue-filters");
+            const toggleBtn = document.querySelector('[data-action="toggle-filters"]');
+            if (sidebar) sidebar.classList.remove("is-open");
+            if (toggleBtn) {
+                toggleBtn.setAttribute("aria-expanded", "false");
+                toggleBtn.focus();
+            }
         }
     });
 
@@ -277,7 +285,7 @@
         const target = event.target.closest("[data-action]");
         if (!target) return;
 
-        if (target.dataset.action === "submit-sort") {
+        if (target.dataset.action === "submit-sort" || target.dataset.action === "auto-filter") {
             const form = target.closest("form");
             if (form) {
                 form.submit();

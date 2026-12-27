@@ -135,6 +135,8 @@ def build_book_cover_data_uri(
         for idx, line in enumerate(wrapped_lines)
     )
     safe_genre = html.escape(_clean_svg_text(genre_name).upper())
+    if len(safe_genre) > 22:
+        safe_genre = safe_genre[:19].rstrip() + "..."
     safe_author = html.escape(_clean_svg_text(author_name))
     safe_isbn = html.escape(f"ISBN {_clean_svg_text(isbn)[-4:]}")
 
@@ -143,7 +145,7 @@ def build_book_cover_data_uri(
   <rect x="0" y="0" width="14" height="300" fill="{palette['band']}"/>
   <rect x="20" y="16" width="164" height="268" fill="none" stroke="{palette['accent']}" stroke-opacity="0.45" stroke-width="1.1"/>
   <line x1="24" y1="50" x2="178" y2="50" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1"/>
-  <text x="24" y="38" fill="{palette['accent']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="8.5" font-weight="700" letter-spacing="1.1">{safe_genre[:22]}</text>
+  <text x="24" y="38" fill="{palette['accent']}" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="7.5" font-weight="700" letter-spacing="0.6">{safe_genre}</text>
   <text x="24" y="92" fill="{palette['text']}" font-family="Georgia, serif" font-size="16.5" font-weight="700">{title_tspans}</text>
   <circle cx="102" cy="204" r="15" fill="none" stroke="{palette['accent']}" stroke-opacity="0.5" stroke-width="1.1"/>
   <path d="M95 204h14M102 197v14" stroke="{palette['accent']}" stroke-opacity="0.6" stroke-width="1.1"/>

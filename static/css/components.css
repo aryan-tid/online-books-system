@@ -930,9 +930,15 @@
     color: var(--text-on-accent);
 }
 
-@media (min-width: 720px) {
+@media (min-width: 600px) {
     .promo-strip-list {
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .promo-strip-list {
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     }
 }
 
@@ -943,8 +949,15 @@
     }
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 767px) {
+    .book-actions .btn,
+    .btn-wishlist,
+    .cart-inline-btn,
+    .cart-inline-stepper,
+    .pagination-page,
+    .pagination-link,
     .promo-copy-btn {
+        min-width: var(--touch-target-min);
         min-height: var(--touch-target-min);
     }
 }

@@ -6,7 +6,7 @@ from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from apps.catalogue.models import Genre
 from apps.core.validators import (
@@ -84,7 +84,7 @@ class CustomerRegistrationForm(forms.Form):
         ),
     )
     favorite_genres = forms.ModelMultipleChoiceField(
-        queryset=Genre.objects.order_by("name"),
+        queryset=Genre.objects.annotate(book_count=Count("books")).filter(book_count__gt=0).order_by("name"),
         required=False,
         label="Favorite Genres",
         help_text="Select shelves you enjoy so recommendations work right away.",
@@ -220,7 +220,7 @@ class ProfileUpdateForm(forms.ModelForm):
         ),
     )
     favorite_genres = forms.ModelMultipleChoiceField(
-        queryset=Genre.objects.order_by("name"),
+        queryset=Genre.objects.annotate(book_count=Count("books")).filter(book_count__gt=0).order_by("name"),
         required=False,
         label="Favorite Genres",
         widget=forms.CheckboxSelectMultiple(),

@@ -19,6 +19,12 @@
     min-width: 0;
 }
 
+@media (max-width: 1023px) {
+    .checkout-layout .cart-summary-card {
+        order: -1;
+    }
+}
+
 .cart-items-list,
 .orders-list {
     display: flex;
@@ -591,7 +597,7 @@
 }
 
 /* Touch Device Targets & Active Feedback */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 767px) {
     .cart-qty-btn {
         min-width: var(--touch-target-min);
         min-height: var(--touch-target-min);
@@ -599,6 +605,11 @@
 
     .payment-option-card {
         min-height: var(--touch-target-min);
+    }
+
+    .gateway-upi-pill {
+        min-height: var(--touch-target-min);
+        padding-inline: var(--space-3);
     }
 }
 

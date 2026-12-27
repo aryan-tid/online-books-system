@@ -111,8 +111,12 @@ def get_recent_books(limit: int = 8) -> QuerySet[Book]:
 
 
 def get_genre_highlights() -> QuerySet[Genre]:
-    """Return all genres annotated with their book counts."""
-    return Genre.objects.annotate(book_count=Count("books", distinct=True)).order_by("name")
+    """Return populated genres annotated with their book counts."""
+    return (
+        Genre.objects.annotate(book_count=Count("books", distinct=True))
+        .filter(book_count__gt=0)
+        .order_by("name")
+    )
 
 
 def search_and_filter_books(
@@ -287,7 +291,10 @@ def get_personalized_recommendations(user: Any, limit: int = 4) -> list[Book]:
         return fallback
 
     completed_ids = set(
-        ReadingList.objects.filter(user=user, status=ReadingList.Status.COMPLETED).values_list("book_id", flat=True)
+        ReadingList.objects.filter(
+            user=user,
+            status__in=(ReadingList.Status.COMPLETED, ReadingList.Status.READING),
+        ).values_list("book_id", flat=True)
     )
     owned_ids = set(
         OrderItem.objects.filter(order__user=user)
@@ -361,10 +368,14 @@ def get_all_genres_directory(query: str | None = None) -> list[Genre]:
         .annotate(avg_rating=Avg("reviews__rating"))
         .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")
     )
-    genres_qs = Genre.objects.annotate(
-        book_count=Count("books", distinct=True),
-        avg_rating=Avg("books__reviews__rating"),
-    ).prefetch_related(Prefetch("books", queryset=top_books_qs, to_attr="prefetched_books"))
+    genres_qs = (
+        Genre.objects.annotate(
+            book_count=Count("books", distinct=True),
+            avg_rating=Avg("books__reviews__rating"),
+        )
+        .filter(book_count__gt=0)
+        .prefetch_related(Prefetch("books", queryset=top_books_qs, to_attr="prefetched_books"))
+    )
 
     if cleaned_query:
         genres_qs = genres_qs.filter(

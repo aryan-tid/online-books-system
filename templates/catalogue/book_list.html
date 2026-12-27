@@ -29,12 +29,23 @@
             aria-expanded="false"
             aria-controls="catalogue-filters"
         >
-            Filter &amp; Sort{% if active_filters %} ({{ active_filters|length }}){% endif %}
+            Filters{% if active_filters %} ({{ active_filters|length }}){% endif %}
         </button>
     </div>
 
     <div class="catalogue-layout">
         <aside id="catalogue-filters" class="filter-sidebar" aria-label="Catalogue filters">
+            <div class="filter-drawer-head">
+                <strong class="filter-drawer-title">Filter Editions</strong>
+                <button
+                    type="button"
+                    class="btn btn-ghost btn-sm filter-drawer-close"
+                    data-action="close-filters"
+                    aria-label="Close filters"
+                >
+                    &times; Close
+                </button>
+            </div>
             <form id="catalogue-filter-form" method="get" action="{% url 'catalogue:book_list' %}" class="form-grid">
                 <input type="hidden" name="sort" value="{{ selected.sort }}">
 
@@ -61,7 +72,7 @@
 
                 <div class="form-field">
                     <label for="filter-genre" class="form-label">Genre</label>
-                    <select id="filter-genre" name="genre" class="form-control">
+                    <select id="filter-genre" name="genre" class="form-control" data-action="auto-filter">
                         <option value="">All Genres</option>
                         {% for genre in genres %}
                             <option value="{{ genre.slug }}"{% if selected.genre == genre.slug %} selected{% endif %}>
@@ -73,7 +84,7 @@
 
                 <div class="form-field">
                     <label for="filter-author" class="form-label">Author</label>
-                    <select id="filter-author" name="author" class="form-control">
+                    <select id="filter-author" name="author" class="form-control" data-action="auto-filter">
                         <option value="">All Authors</option>
                         {% for author in authors %}
                             <option value="{{ author.pk }}"{% if selected.author == author.pk %} selected{% endif %}>
@@ -118,6 +129,7 @@
                         type="checkbox"
                         name="in_stock"
                         value="1"
+                        data-action="auto-filter"
                         {% if selected.in_stock %}checked{% endif %}
                     >
                     <span>In stock only</span>

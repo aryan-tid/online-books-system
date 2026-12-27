@@ -35,8 +35,10 @@
             </a>
             {% if book.is_low_stock %}
                 {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
+                <span class="book-stock-count">Only {{ book.stock }} left</span>
             {% elif book.is_in_stock %}
                 {% include "components/_status_badge.html" with label="In Stock" variant="success" %}
+                <span class="book-stock-count">{{ book.stock }} available</span>
             {% else %}
                 {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
             {% endif %}
@@ -62,19 +64,12 @@
                     <span class="book-detail-price">&#8377;{% if book.pricing %}{{ book.pricing.effective_price }}{% else %}{{ book.price }}{% endif %}</span>
                     {% if book.pricing and book.pricing.has_discount %}
                         <s class="book-mrp-strike book-mrp-strike--detail">MRP &#8377;{{ book.pricing.strike_price }}</s>
-                        <span class="book-discount-badge">{% if book.pricing.offer_badge %}{{ book.pricing.offer_badge }} &middot; {% endif %}Save {{ book.pricing.total_savings_pct }}%</span>
+                        <span class="book-discount-badge">Save {{ book.pricing.total_savings_pct }}%</span>
                     {% elif book.has_mrp_discount %}
                         <s class="book-mrp-strike book-mrp-strike--detail">MRP &#8377;{{ book.mrp }}</s>
                         <span class="book-discount-badge">Save {{ book.mrp_discount_percent }}%</span>
                     {% endif %}
                 </div>
-                <span class="book-stock-count">
-                    {% if book.is_in_stock %}
-                        {{ book.stock }} cop{{ book.stock|pluralize:"y,ies" }} available
-                    {% else %}
-                        Currently out of stock
-                    {% endif %}
-                </span>
             </div>
 
             <div class="book-detail-actions">

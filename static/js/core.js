@@ -377,10 +377,16 @@
 
     function setMobileNavOpen(isOpen) {
         const nav = document.getElementById("primary-nav");
+        const backdrop = document.getElementById("nav-backdrop");
         const toggleBtn = document.querySelector('[data-action="toggle-mobile-nav"]');
         if (!nav || !toggleBtn) return;
 
+        if (isOpen) {
+            closeDropdownWithGuard(document.getElementById("user-menu"), '[data-action="toggle-user-menu"]');
+            closeDropdownWithGuard(document.getElementById("notification-bell-wrapper"), '[data-action="toggle-notification-menu"]');
+        }
         nav.classList.toggle("is-open", isOpen);
+        if (backdrop) backdrop.classList.toggle("is-open", isOpen);
         toggleBtn.setAttribute("aria-expanded", String(isOpen));
     }
 
@@ -448,6 +454,8 @@
         if (!menu || !trigger) return;
 
         if (isOpen) {
+            setMobileNavOpen(false);
+            closeDropdownWithGuard(document.getElementById("notification-bell-wrapper"), '[data-action="toggle-notification-menu"]');
             menu.classList.remove("is-closing");
             delete menu.dataset.clearClosingOnLeave;
         }
@@ -461,6 +469,8 @@
         if (!wrapper || !trigger) return;
 
         if (isOpen) {
+            setMobileNavOpen(false);
+            closeDropdownWithGuard(document.getElementById("user-menu"), '[data-action="toggle-user-menu"]');
             wrapper.classList.remove("is-closing");
             delete wrapper.dataset.clearClosingOnLeave;
         }
@@ -523,6 +533,17 @@
         }
     }
 
+    function revealInOrAboveViewport() {
+        const thresholdY = window.innerHeight + 160;
+        document.querySelectorAll("[data-reveal]:not(.is-revealed)").forEach((node) => {
+            if (node.getBoundingClientRect().top <= thresholdY) {
+                node.classList.add("is-revealed");
+            }
+        });
+    }
+
+    let revealScrollBound = false;
+
     function initScrollReveal() {
         const revealNodes = document.querySelectorAll("[data-reveal]:not(.is-revealed)");
         if (!revealNodes.length) return;
@@ -532,12 +553,7 @@
             return;
         }
 
-        const thresholdY = window.innerHeight + 60;
-        revealNodes.forEach((node) => {
-            if (node.getBoundingClientRect().top < thresholdY) {
-                node.classList.add("is-revealed");
-            }
-        });
+        revealInOrAboveViewport();
 
         const pendingNodes = document.querySelectorAll("[data-reveal]:not(.is-revealed)");
         if (!pendingNodes.length) return;
@@ -545,7 +561,7 @@
         const observer = new IntersectionObserver(
             (entries, obs) => {
                 entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
+                    if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 160) {
                         entry.target.classList.add("is-revealed");
                         obs.unobserve(entry.target);
                     }
@@ -553,11 +569,29 @@
             },
             {
                 threshold: 0.01,
-                rootMargin: "0px 0px 100px 0px",
+                rootMargin: "0px 0px 160px 0px",
             }
         );
 
         pendingNodes.forEach((node) => observer.observe(node));
+
+        // Safeguard against fast scrollbar / End jumps skipping IntersectionObserver callbacks.
+        if (!revealScrollBound) {
+            revealScrollBound = true;
+            let rafPending = false;
+            window.addEventListener(
+                "scroll",
+                () => {
+                    if (rafPending) return;
+                    rafPending = true;
+                    window.requestAnimationFrame(() => {
+                        rafPending = false;
+                        revealInOrAboveViewport();
+                    });
+                },
+                { passive: true }
+            );
+        }
     }
 
     // Editorial Scroll Progress Bar (CSS Scroll-Driven Animation when supported) + Back-to-Top Pill
@@ -760,7 +794,10 @@
         if (!trigger) {
             const nav = document.getElementById("primary-nav");
             if (nav && nav.classList.contains("is-open")) {
-                if (event.target.closest("#primary-nav a.nav-link") || !event.target.closest(".site-header")) {
+                if (
+                    event.target.closest("#primary-nav a.nav-link, #primary-nav a.mobile-user-banner, #nav-backdrop") ||
+                    !event.target.closest(".site-header")
+                ) {
                     setMobileNavOpen(false);
                 }
             }

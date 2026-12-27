@@ -53,6 +53,9 @@
 
 .auth-submit-btn {
     width: 100%;
+    white-space: normal;
+    text-align: center;
+    min-height: var(--touch-target-min);
 }
 
 .auth-register-cta {
