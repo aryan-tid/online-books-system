@@ -3,7 +3,25 @@
         <a href="{% url 'catalogue:book_detail' book.slug %}" class="book-cover-link" aria-label="View {{ book.title }}">
     {% endif %}
     {% if book.display_cover %}
-        <img src="{{ book.display_cover }}" alt="{{ book.title }} cover" class="book-cover-img">
+        <picture>
+            {% if book.display_cover_avif %}<source type="image/avif" srcset="{{ book.display_cover_avif }}">{% endif %}
+            {% if book.display_cover_webp %}<source type="image/webp" srcset="{{ book.display_cover_webp }}">{% endif %}
+            <img
+                src="{{ book.display_cover }}"
+                alt="{{ book.title }} cover"
+                class="book-cover-img"
+                width="200"
+                height="300"
+                {% if priority %}
+                    loading="eager"
+                    fetchpriority="high"
+                    decoding="sync"
+                {% else %}
+                    loading="lazy"
+                    decoding="async"
+                {% endif %}
+            >
+        </picture>
     {% else %}
         <div class="book-cover-fallback">
             <span class="book-cover-genre">{{ book.genre.name }}</span>

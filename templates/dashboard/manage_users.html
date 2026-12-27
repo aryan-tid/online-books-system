@@ -44,13 +44,14 @@
     {% if users %}
         <div class="manage-table-wrap">
             <table class="manage-table">
+                <caption class="sr-only">Registered readers and roles</caption>
                 <thead>
                     <tr>
-                        <th>Reader</th>
-                        <th>Role &amp; Status</th>
-                        <th class="num-col">Orders</th>
-                        <th>Reading Progress</th>
-                        <th>Actions</th>
+                        <th scope="col">Reader</th>
+                        <th scope="col">Role &amp; Status</th>
+                        <th scope="col" class="num-col">Orders</th>
+                        <th scope="col">Reading Progress</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>

@@ -58,13 +58,14 @@
 
         <div class="invoice-table-wrap">
             <table class="invoice-table">
+                <caption class="sr-only">Order line items for invoice OBS-{{ order.pk|stringformat:"05d" }}</caption>
                 <thead>
                     <tr>
-                        <th>Book Title</th>
-                        <th>ISBN-13</th>
-                        <th class="num-col">Unit Price</th>
-                        <th class="num-col">Qty</th>
-                        <th class="num-col">Line Total</th>
+                        <th scope="col">Book Title</th>
+                        <th scope="col">ISBN-13</th>
+                        <th scope="col" class="num-col">Unit Price</th>
+                        <th scope="col" class="num-col">Qty</th>
+                        <th scope="col" class="num-col">Line Total</th>
                     </tr>
                 </thead>
                 <tbody>

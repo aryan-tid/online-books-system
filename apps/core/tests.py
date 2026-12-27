@@ -317,3 +317,143 @@ class CacheControlStateAndIdempotencyTests(TestCase):
         self.assertContains(detail_res, f'data-confirm="Are you sure you want to cancel Order #{order.pk}?"')
         self.assertContains(detail_res, 'data-confirm-ok="Yes, Cancel Order"')
 
+
+
+class ModernWebBestPracticesTests(TestCase):
+    """Verify CSP, security headers, bfcache, rate limiting, A11y, SEO, and media best practices."""
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        call_command("seed_books", stdout=StringIO())
+
+    def setUp(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
+        self.user = User.objects.get(email="reader@booksystem.local")
+
+    def test_security_headers_csp_nonce_and_csrf_httponly(self) -> None:
+        from django.conf import settings
+
+        self.assertTrue(settings.CSRF_COOKIE_HTTPONLY)
+        res = self.client.get(reverse("catalogue:home"))
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Content-Security-Policy", res.headers)
+        self.assertIn("Content-Security-Policy-Report-Only", res.headers)
+        self.assertIn("object-src 'none'", res.headers["Content-Security-Policy"])
+        self.assertIn("frame-ancestors 'none'", res.headers["Content-Security-Policy"])
+        self.assertIn("camera=()", res.headers.get("Permissions-Policy", ""))
+        self.assertEqual(res.headers.get("Cross-Origin-Resource-Policy"), "same-origin")
+        self.assertEqual(res.headers.get("Referrer-Policy"), "same-origin")
+        self.assertEqual(res.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(res.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertIn("csp-endpoint=", res.headers.get("Reporting-Endpoints", ""))
+
+        html = res.content.decode("utf-8")
+        nonce_match = re.search(r"'nonce-([^']+)'", res.headers["Content-Security-Policy-Report-Only"])
+        self.assertIsNotNone(nonce_match)
+        self.assertIn(f'nonce="{nonce_match.group(1)}"', html)
+        self.assertIn('<meta name="csrf-token"', html)
+
+    def test_bfcache_allowed_on_authenticated_catalogue_and_logout_clears_site_data(self) -> None:
+        self.client.login(username="reader", password="Reader@12345")
+        for url in (reverse("catalogue:home"), reverse("catalogue:book_list")):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 200)
+            self.assertNotIn("no-store", res.headers.get("Cache-Control", ""))
+
+        logout_res = self.client.post(reverse("accounts:logout"))
+        self.assertEqual(logout_res.status_code, 302)
+        self.assertEqual(logout_res.headers.get("Clear-Site-Data"), '"cookies", "cache"')
+
+    def test_csp_report_endpoint_and_fetch_metadata(self) -> None:
+        url = reverse("core:csp_report")
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(
+            self.client.post(
+                url,
+                data='{"csp-report":{"effective-directive":"script-src","blocked-uri":"https://evil.example/x.js?tok=secret"}}',
+                content_type="application/csp-report",
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.client.post(url, data="x" * 17000, content_type="application/csp-report").status_code,
+            413,
+        )
+        self.assertEqual(
+            self.client.post(url, data="{not json", content_type="application/csp-report").status_code,
+            400,
+        )
+
+        # Fetch Metadata blocks cross-site non-navigational POST, allows cross-site GET navigate
+        blocked = self.client.post(
+            reverse("accounts:login"),
+            {"username": "reader", "password": "wrong"},
+            HTTP_SEC_FETCH_SITE="cross-site",
+            HTTP_SEC_FETCH_MODE="cors",
+            HTTP_SEC_FETCH_DEST="empty",
+        )
+        self.assertEqual(blocked.status_code, 403)
+        allowed = self.client.get(
+            reverse("catalogue:home"),
+            HTTP_SEC_FETCH_SITE="cross-site",
+            HTTP_SEC_FETCH_MODE="navigate",
+            HTTP_SEC_FETCH_DEST="document",
+        )
+        self.assertEqual(allowed.status_code, 200)
+
+    def test_rate_limiting_on_login_and_search_suggest(self) -> None:
+        suggest_url = reverse("catalogue:book_suggest")
+        for _ in range(60):
+            res = self.client.get(suggest_url, {"q": "python"})
+            self.assertEqual(res.status_code, 200)
+        limited = self.client.get(suggest_url, {"q": "python"})
+        self.assertEqual(limited.status_code, 429)
+        self.assertIn("Retry-After", limited.headers)
+
+    def test_modern_html_a11y_seo_sprite_and_progress_markup(self) -> None:
+        home_res = self.client.get(reverse("catalogue:home"))
+        html = home_res.content.decode("utf-8")
+        self.assertIn('<meta name="color-scheme" content="light dark">', html)
+        self.assertIn('class="sr-only skip-link"', html)
+        self.assertIn('<symbol id="icon-star"', html)
+        self.assertIn('<use href="#icon-star"></use>', html)
+        self.assertIn('role="combobox"', html)
+        self.assertIn('aria-activedescendant=""', html)
+        self.assertIn('manifest.webmanifest', html)
+        self.assertNotIn("fonts.googleapis.com", html)
+
+        detail_res = self.client.get(
+            reverse("catalogue:book_detail", kwargs={"slug": "designing-data-intensive-applications"})
+        )
+        self.assertContains(detail_res, 'id="book-jsonld"')
+        self.assertContains(detail_res, 'fetchpriority="high"')
+
+        self.client.login(username="reader", password="Reader@12345")
+        lib_res = self.client.get(reverse("reading:my_library"))
+        self.assertContains(lib_res, '<progress')
+        self.assertContains(lib_res, 'id="goal-progress-bar"')
+        self.assertNotContains(lib_res, 'role="progressbar"')
+
+        from apps.orders.services import add_to_cart
+
+        book = Book.objects.get(slug="fluent-python")
+        add_to_cart(self.user, book.pk, quantity=1)
+        checkout_res = self.client.get(reverse("orders:checkout"))
+        checkout_html = checkout_res.content.decode("utf-8")
+        self.assertIn('autocomplete="shipping street-address"', checkout_html)
+        self.assertIn('autocomplete="cc-number"', checkout_html)
+        self.assertIn('role="tabpanel"', checkout_html)
+        self.assertIn('aria-labelledby="gateway-tab-upi"', checkout_html)
+
+    def test_demo_data_clean_code_publisher_fixed_and_covers_exist(self) -> None:
+        import json
+        from pathlib import Path
+
+        books = json.loads(Path("demo_data/books.json").read_text(encoding="utf-8"))
+        clean_code = next(b for b in books if b["slug"] == "clean-code")
+        self.assertEqual(clean_code["publisher_name"], "Prentice Hall")
+        for b in books:
+            if b["isbn"] in {"9781984819192", "9780345409461", "9780761169253", "9780761178972"}:
+                self.assertTrue(b["cover_url"].startswith("data:image/svg+xml;base64,"))

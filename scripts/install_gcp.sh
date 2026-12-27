@@ -355,6 +355,10 @@ DJANGO_ALLOWED_HOSTS=${DOMAIN},localhost,127.0.0.1
 DJANGO_CSRF_TRUSTED_ORIGINS=https://${DOMAIN},http://${DOMAIN}
 DJANGO_SECURE_SSL_REDIRECT=False
 DJANGO_COOKIE_SECURE=False
+DJANGO_CSP_ENFORCE=True
+DJANGO_TRUSTED_PROXY_COUNT=1
+# Start with 300s on initial HTTPS rollout, then ramp to 31536000
+DJANGO_SECURE_HSTS_SECONDS=300
 DATABASE_URL=${DATABASE_URL}
 STATIC_URL=/static/
 MEDIA_URL=/media/
@@ -439,15 +443,31 @@ server {
 
     client_max_body_size 10M;
 
+    # Compression for text, CSS, JS, JSON, SVG, and Web Manifest assets
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 256;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml application/manifest+json;
+
+    # Baseline edge security headers (repeated inside locations that call add_header)
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()" always;
+
     location /static/ {
         alias ${REPO_ROOT}/staticfiles/;
         expires 30d;
-        add_header Cache-Control "public, immutable";
+        add_header Cache-Control "public, max-age=2592000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
     }
 
     location /media/ {
         alias ${REPO_ROOT}/media/;
         expires 7d;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
+        add_header Content-Security-Policy "sandbox" always;
     }
 
     location / {
@@ -498,6 +518,9 @@ if [[ "${ENABLE_SSL}" == "true" ]]; then
     echo "         sudo certbot --nginx -d ${DOMAIN} && sudo sed -i -e 's/^DJANGO_SECURE_SSL_REDIRECT=.*/DJANGO_SECURE_SSL_REDIRECT=True/' -e 's/^DJANGO_COOKIE_SECURE=.*/DJANGO_COOKIE_SECURE=True/' ${ENV_FILE} && sudo systemctl restart ${SERVICE_NAME}" >&2
   fi
 fi
+
+echo "==> Running Django deployment checks..."
+run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" check --deploy || true
 
 # 11. Final Health Summary
 echo ""

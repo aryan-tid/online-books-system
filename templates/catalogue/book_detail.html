@@ -2,6 +2,13 @@
 {% load static core_tags %}
 
 {% block title %}{{ book.title }} — Leaf &amp; Spine{% endblock %}
+{% block meta_description %}{{ book.title }} by {{ book.author.name }} ({{ book.genre.name }}). {% if book.description %}{{ book.description|truncatewords:22 }}{% else %}Available at Leaf &amp; Spine.{% endif %}{% endblock %}
+{% block og_type %}book{% endblock %}
+{% block og_title %}{{ book.title }} by {{ book.author.name }} — Leaf &amp; Spine{% endblock %}
+{% block og_description %}{% if book.description %}{{ book.description|truncatewords:24 }}{% else %}Explore {{ book.title }} at Leaf &amp; Spine.{% endif %}{% endblock %}
+{% block structured_data %}
+{{ book_jsonld|json_script:"book-jsonld" }}
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
@@ -18,7 +25,7 @@
 
 <section class="section book-detail-layout">
     <div class="book-detail-cover-col">
-        {% include "components/_book_cover.html" with book=book frame_class="book-cover-frame--detail" %}
+        {% include "components/_book_cover.html" with book=book frame_class="book-cover-frame--detail" priority=True %}
     </div>
 
     <div class="book-detail-info">
@@ -168,5 +175,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogue.js' %}" defer></script>
+<script src="{% static 'js/catalogue.js' %}" defer nonce="{{ csp_nonce }}"></script>
 {% endblock %}

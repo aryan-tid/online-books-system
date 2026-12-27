@@ -223,8 +223,37 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
         if user and getattr(user, "is_authenticated", False)
         else None
     )
+    book_jsonld: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "Book",
+        "name": book.title,
+        "isbn": book.isbn,
+        "author": {"@type": "Person", "name": book.author.name},
+        "genre": book.genre.name,
+        "inLanguage": book.language or "English",
+        "offers": {
+            "@type": "Offer",
+            "price": str(book.pricing["effective_price"] if getattr(book, "pricing", None) else book.price),
+            "priceCurrency": "INR",
+            "availability": "https://schema.org/InStock" if book.is_in_stock else "https://schema.org/OutOfStock",
+        },
+    }
+    if book.publisher_name:
+        book_jsonld["publisher"] = {"@type": "Organization", "name": book.publisher_name}
+    if book.page_count:
+        book_jsonld["numberOfPages"] = book.page_count
+    if book.publication_date:
+        book_jsonld["datePublished"] = book.publication_date.isoformat()
+    if total_reviews and book.avg_rating:
+        book_jsonld["aggregateRating"] = {
+            "@type": "AggregateRating",
+            "ratingValue": round(float(book.avg_rating), 2),
+            "reviewCount": total_reviews,
+        }
+
     return {
         "book": book,
+        "book_jsonld": book_jsonld,
         "reviews": reviews,
         "more_by_author": more_by_author,
         "related_books": related_books,

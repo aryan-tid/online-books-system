@@ -1,10 +1,13 @@
 """Django settings for the Online Books System."""
 
+import importlib.util
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -12,6 +15,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() in {"1", "true", "yes", "on"}
+_RUNNING_TESTS = "test" in sys.argv
 
 _ENV_SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
 if not DEBUG and (not _ENV_SECRET_KEY or _ENV_SECRET_KEY.startswith("django-insecure-")):
@@ -36,6 +40,8 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+TRUSTED_PROXY_COUNT = int(os.getenv("DJANGO_TRUSTED_PROXY_COUNT", "0"))
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -54,6 +60,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "apps.core.middleware.SecurityHeadersMiddleware",
+    "apps.core.middleware.FetchMetadataMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -73,6 +82,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.template.context_processors.csp",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.orders.context_processors.cart_badge",
@@ -103,6 +113,13 @@ else:
         }
     }
 
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "obs-default-cache",
+    }
+}
+
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "catalogue:home"
@@ -115,6 +132,17 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+PASSWORD_HASHERS = [
+    *(
+        ["django.contrib.auth.hashers.Argon2PasswordHasher"]
+        if importlib.util.find_spec("argon2") is not None
+        else []
+    ),
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
@@ -124,17 +152,66 @@ STATIC_URL = os.getenv("STATIC_URL", "/static/")
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+if not DEBUG and not _RUNNING_TESTS:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+        },
+    }
+
 MEDIA_URL = os.getenv("MEDIA_URL", "/media/")
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Security & Session Cookie Hardening
+# Security, Cookie & Content Security Policy Hardening
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
-# CSRF cookie must remain readable by static/js/core.js to send X-CSRFToken on AJAX POSTs.
-CSRF_COOKIE_HTTPONLY = False
+# CSRF token is read from <meta name="csrf-token"> in static/js/core.js so cookie stays HttpOnly.
+CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+PERMISSIONS_POLICY = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+
+_CSP_ENFORCE = os.getenv("DJANGO_CSP_ENFORCE", "True" if not DEBUG else "False").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+_BASE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE, CSP.STRICT_DYNAMIC, CSP.REPORT_SAMPLE],
+    "style-src": [CSP.SELF],
+    "font-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:"],
+    "connect-src": [CSP.SELF],
+    "manifest-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+    "report-to": "csp-endpoint",
+}
+
+_TRUSTED_TYPES_CSP = {
+    **_BASE_CSP,
+    "require-trusted-types-for": ["'script'"],
+    "trusted-types": ["obs-html"],
+}
+
+if _CSP_ENFORCE:
+    SECURE_CSP = _BASE_CSP
+    SECURE_CSP_REPORT_ONLY = _TRUSTED_TYPES_CSP
+else:
+    SECURE_CSP = {
+        "object-src": [CSP.NONE],
+        "base-uri": [CSP.NONE],
+        "frame-ancestors": [CSP.NONE],
+    }
+    SECURE_CSP_REPORT_ONLY = _TRUSTED_TYPES_CSP
 
 if not DEBUG:
     USE_X_FORWARDED_HOST = True
@@ -154,9 +231,27 @@ if not DEBUG:
     }
     SESSION_COOKIE_SECURE = _cookie_secure
     CSRF_COOKIE_SECURE = _cookie_secure
+    if _cookie_secure:
+        SESSION_COOKIE_NAME = "__Host-sessionid"
+        CSRF_COOKIE_NAME = "__Host-csrftoken"
     if SECURE_SSL_REDIRECT:
         SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
         SECURE_HSTS_INCLUDE_SUBDOMAINS = True
         SECURE_HSTS_PRELOAD = True
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "obs.security": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

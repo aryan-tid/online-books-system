@@ -38,6 +38,7 @@
         }
         if (input) {
             input.setAttribute("aria-expanded", "false");
+            input.setAttribute("aria-activedescendant", "");
             delete input.dataset.activeOptionIndex;
         }
     }
@@ -148,8 +149,14 @@
             box.appendChild(booksWrap);
         }
 
+        box.querySelectorAll('[data-suggest-option="true"]').forEach((opt, idx) => {
+            opt.id = `${box.id}-opt-${idx}`;
+            opt.setAttribute("aria-selected", "false");
+        });
+
         box.classList.add("is-open");
         input.setAttribute("aria-expanded", "true");
+        input.setAttribute("aria-activedescendant", "");
         delete input.dataset.activeOptionIndex;
     }
 
@@ -201,6 +208,12 @@
             const active = idx === next;
             opt.classList.toggle("is-active", active);
             opt.setAttribute("aria-selected", String(active));
+            if (active && opt.id) {
+                input.setAttribute("aria-activedescendant", opt.id);
+                if (typeof opt.scrollIntoView === "function") {
+                    opt.scrollIntoView({ block: "nearest" });
+                }
+            }
         });
         input.dataset.activeOptionIndex = String(next);
         return true;

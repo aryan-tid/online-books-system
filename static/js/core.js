@@ -1,13 +1,14 @@
 /**
- * core.js — Shared CSRF, Fetch Wrapper, Toast Notifications, Live Partial Swaps,
- * Smooth Page Navigation, Editorial Scroll Progress, Mobile Nav Drawer, Avatar Menu,
- * Confirmation Dialog & bfcache State Sync.
+ * core.js — Shared CSRF (<meta name="csrf-token">), Fetch Wrapper, Trusted-Types-ready
+ * Safe Partial Swaps, Toast Notifications, Scroll Controls, Mobile Nav Drawer,
+ * Dropdown Menus, Confirmation Dialog, Color-Scheme Toggle & bfcache State Sync.
  */
 
 (function () {
     "use strict";
 
     const EDITORIAL_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
+    const THEME_STORAGE_KEY = "obs-theme";
 
     function prefersReducedMotion() {
         return Boolean(
@@ -16,8 +17,27 @@
         );
     }
 
+    function getSystemTheme() {
+        return window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+    }
+
+    function getStoredTheme() {
+        try {
+            const val = window.localStorage.getItem(THEME_STORAGE_KEY);
+            return val === "dark" || val === "light" ? val : null;
+        } catch (_err) {
+            return null;
+        }
+    }
+
     function getCurrentTheme() {
-        return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        const metaVal = meta ? meta.getAttribute("content") : null;
+        if (metaVal === "dark" || metaVal === "light") return metaVal;
+        return getSystemTheme();
     }
 
     function syncThemeUI(theme) {
@@ -36,38 +56,71 @@
     }
 
     function applyTheme(theme, persist = false) {
-        const nextTheme = theme === "dark" ? "dark" : "light";
-        document.documentElement.setAttribute("data-theme", nextTheme);
-        if (persist) {
-            try {
-                window.localStorage.setItem("obs-theme", nextTheme);
-            } catch (_err) {
-                // Ignore storage quota / privacy mode restrictions
+        const systemTheme = getSystemTheme();
+        let metaContent = "light dark";
+        let resolvedTheme = systemTheme;
+
+        if (theme === "dark" || theme === "light") {
+            resolvedTheme = theme;
+            if (persist) {
+                try {
+                    if (theme === systemTheme) {
+                        window.localStorage.removeItem(THEME_STORAGE_KEY);
+                        metaContent = "light dark";
+                    } else {
+                        window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+                        metaContent = theme;
+                    }
+                } catch (_err) {
+                    metaContent = theme;
+                }
+            } else {
+                const stored = getStoredTheme();
+                metaContent = stored || "light dark";
+                resolvedTheme = stored || systemTheme;
+            }
+        } else {
+            metaContent = "light dark";
+            resolvedTheme = systemTheme;
+            if (persist) {
+                try {
+                    window.localStorage.removeItem(THEME_STORAGE_KEY);
+                } catch (_err) {
+                    // Ignore storage restrictions
+                }
             }
         }
-        syncThemeUI(nextTheme);
+
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) {
+            meta.setAttribute("content", metaContent);
+        }
+        document.documentElement.setAttribute("data-theme", resolvedTheme);
+        syncThemeUI(resolvedTheme);
     }
 
     function initThemeSystem() {
-        applyTheme(getCurrentTheme(), false);
+        const stored = getStoredTheme();
+        applyTheme(stored, false);
 
         if (window.matchMedia) {
             const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-            const handleOsThemeChange = (event) => {
-                let stored = null;
-                try {
-                    stored = window.localStorage.getItem("obs-theme");
-                } catch (_err) {
-                    stored = null;
-                }
-                if (stored !== "dark" && stored !== "light") {
-                    applyTheme(event.matches ? "dark" : "light", false);
+            const handleOsThemeChange = () => {
+                // Never clear a stored override retroactively when OS switches to match.
+                if (!getStoredTheme()) {
+                    applyTheme(null, false);
                 }
             };
             if (typeof mediaQuery.addEventListener === "function") {
                 mediaQuery.addEventListener("change", handleOsThemeChange);
             }
         }
+
+        window.addEventListener("storage", (event) => {
+            if (event.key === THEME_STORAGE_KEY) {
+                applyTheme(getStoredTheme(), false);
+            }
+        });
     }
 
     function getCookie(name) {
@@ -80,7 +133,15 @@
     }
 
     function getCsrfToken() {
-        return getCookie("csrftoken");
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content && meta.content !== "NOTPROVIDED") {
+            return meta.content;
+        }
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (input && input.value) {
+            return input.value;
+        }
+        return getCookie("__Host-csrftoken") || getCookie("csrftoken");
     }
 
     function dismissToast(toast) {
@@ -130,6 +191,10 @@
         window.location.href = `${base}?next=${nextPath}`;
     }
 
+    function navigateSmoothly(url) {
+        window.location.assign(url);
+    }
+
     async function apiFetch(url, options = {}) {
         const headers = new Headers(options.headers || {});
         if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
@@ -172,6 +237,48 @@
 
         return payload;
     }
+
+    function sanitizeDocumentFragment(rawHtml) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(String(rawHtml || ""), "text/html");
+        doc.querySelectorAll("script, iframe, object, embed, base, meta").forEach((el) => el.remove());
+        doc.querySelectorAll("*").forEach((el) => {
+            Array.from(el.attributes).forEach((attr) => {
+                const name = attr.name.toLowerCase();
+                const value = attr.value.trim().toLowerCase();
+                if (name.startsWith("on")) {
+                    el.removeAttribute(attr.name);
+                } else if (
+                    (name === "href" || name === "src" || name === "action" || name === "formaction") &&
+                    (value.startsWith("javascript:") || value.startsWith("vbscript:"))
+                ) {
+                    el.removeAttribute(attr.name);
+                }
+            });
+        });
+        const fragment = document.createDocumentFragment();
+        Array.from(doc.body.childNodes).forEach((node) => {
+            fragment.appendChild(document.importNode(node, true));
+        });
+        return fragment;
+    }
+
+    const htmlSanitizerPolicy =
+        window.trustedTypes && typeof window.trustedTypes.createPolicy === "function"
+            ? (() => {
+                  try {
+                      return window.trustedTypes.createPolicy("obs-html", {
+                          createHTML(input) {
+                              const holder = document.createElement("div");
+                              holder.appendChild(sanitizeDocumentFragment(input));
+                              return holder.innerHTML;
+                          },
+                      });
+                  } catch (_err) {
+                      return null;
+                  }
+              })()
+            : null;
 
     function animateSwappedNode(targetSelector) {
         if (!targetSelector || prefersReducedMotion()) return;
@@ -244,7 +351,14 @@
             }
 
             const html = await response.text();
-            target.outerHTML = html;
+            // Avoid raw innerHTML/outerHTML string assignment; adopt sanitized DOM nodes.
+            if (htmlSanitizerPolicy) {
+                const sanitizedString = htmlSanitizerPolicy.createHTML(html);
+                target.replaceWith(sanitizeDocumentFragment(sanitizedString));
+            } else {
+                target.replaceWith(sanitizeDocumentFragment(html));
+            }
+
             animateSwappedNode(targetSelector);
             initScrollReveal();
             document.dispatchEvent(
@@ -446,7 +560,11 @@
         pendingNodes.forEach((node) => observer.observe(node));
     }
 
-    // Editorial Scroll Progress Bar + Floating Back-to-Top Pill
+    // Editorial Scroll Progress Bar (CSS Scroll-Driven Animation when supported) + Back-to-Top Pill
+    const supportsScrollTimeline =
+        window.CSS &&
+        typeof window.CSS.supports === "function" &&
+        window.CSS.supports("animation-timeline", "scroll()");
     let scrollProgressAnim = null;
     let scrollRafPending = false;
 
@@ -456,19 +574,21 @@
         const scrollTop = window.scrollY || docEl.scrollTop || 0;
         const ratio = maxScroll > 0 ? Math.max(0, Math.min(1, scrollTop / maxScroll)) : 0;
 
-        const bar = document.getElementById("scroll-progress-bar");
-        if (bar) {
-            if (!scrollProgressAnim && typeof bar.animate === "function") {
-                scrollProgressAnim = bar.animate(
-                    [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-                    { duration: 1000, fill: "both", easing: "linear" }
-                );
-                scrollProgressAnim.pause();
+        if (!supportsScrollTimeline) {
+            const bar = document.getElementById("scroll-progress-bar");
+            if (bar) {
+                if (!scrollProgressAnim && typeof bar.animate === "function") {
+                    scrollProgressAnim = bar.animate(
+                        [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+                        { duration: 1000, fill: "both", easing: "linear" }
+                    );
+                    scrollProgressAnim.pause();
+                }
+                if (scrollProgressAnim) {
+                    scrollProgressAnim.currentTime = ratio * 1000;
+                }
+                bar.classList.toggle("is-visible", maxScroll > 160 && scrollTop > 8);
             }
-            if (scrollProgressAnim) {
-                scrollProgressAnim.currentTime = ratio * 1000;
-            }
-            bar.classList.toggle("is-visible", maxScroll > 160 && scrollTop > 8);
         }
 
         const topBtn = document.getElementById("back-to-top-btn");
@@ -497,475 +617,6 @@
         updateScrollProgress();
         window.addEventListener("scroll", scheduleScrollProgressUpdate, { passive: true });
         window.addEventListener("resize", scheduleScrollProgressUpdate, { passive: true });
-    }
-
-    // Persistent Navbar + YouTube-Style Smooth Page Router
-    let activeNavController = null;
-    let routeBarAnim = null;
-    let mainFadeAnim = null;
-    let navSeq = 0;
-    let lastLocationNoHash = window.location.pathname + window.location.search;
-
-    function saveCurrentScrollState() {
-        if (!window.history || typeof window.history.replaceState !== "function") return;
-        const prevState =
-            window.history.state && typeof window.history.state === "object"
-                ? window.history.state
-                : {};
-        window.history.replaceState(
-            {
-                ...prevState,
-                smoothNav: true,
-                url: window.location.href,
-                scrollY: window.scrollY || 0,
-            },
-            "",
-            window.location.href
-        );
-    }
-
-    function startRouteLoadingBar() {
-        const bar = document.getElementById("route-loading-bar");
-        if (!bar || typeof bar.animate !== "function") return;
-        if (routeBarAnim) routeBarAnim.cancel();
-
-        if (prefersReducedMotion()) {
-            routeBarAnim = bar.animate(
-                [
-                    { transform: "scaleX(0.82)", opacity: 1 },
-                    { transform: "scaleX(0.82)", opacity: 1 },
-                ],
-                { duration: 1, fill: "forwards" }
-            );
-            return;
-        }
-
-        routeBarAnim = bar.animate(
-            [
-                { transform: "scaleX(0)", opacity: 1 },
-                { transform: "scaleX(0.82)", opacity: 1 },
-            ],
-            { duration: 1400, easing: EDITORIAL_EASING, fill: "forwards" }
-        );
-    }
-
-    function finishRouteLoadingBar() {
-        const bar = document.getElementById("route-loading-bar");
-        if (!bar || typeof bar.animate !== "function") return;
-        if (routeBarAnim) routeBarAnim.cancel();
-
-        if (prefersReducedMotion()) {
-            routeBarAnim = bar.animate(
-                [{ transform: "scaleX(1)", opacity: 0 }],
-                { duration: 1 }
-            );
-            return;
-        }
-
-        routeBarAnim = bar.animate(
-            [
-                { transform: "scaleX(0.82)", opacity: 1 },
-                { transform: "scaleX(1)", opacity: 1, offset: 0.45 },
-                { transform: "scaleX(1)", opacity: 0 },
-            ],
-            { duration: 280, easing: EDITORIAL_EASING }
-        );
-    }
-
-    function cancelRouteLoadingBar() {
-        if (routeBarAnim) {
-            routeBarAnim.cancel();
-            routeBarAnim = null;
-        }
-    }
-
-    async function syncPageAssets(doc) {
-        const existingLinks = new Set(
-            Array.from(document.head.querySelectorAll('link[rel="stylesheet"][href]')).map(
-                (el) => new URL(el.href, window.location.href).pathname
-            )
-        );
-        const linkPromises = [];
-        doc.head.querySelectorAll('link[rel="stylesheet"][href]').forEach((linkEl) => {
-            const href = linkEl.getAttribute("href");
-            if (!href) return;
-            const pathname = new URL(href, window.location.href).pathname;
-            if (existingLinks.has(pathname)) return;
-            existingLinks.add(pathname);
-
-            const clone = document.createElement("link");
-            clone.rel = "stylesheet";
-            clone.href = href;
-            linkPromises.push(
-                new Promise((resolve) => {
-                    const timer = window.setTimeout(resolve, 2000);
-                    clone.addEventListener("load", () => {
-                        window.clearTimeout(timer);
-                        resolve();
-                    }, { once: true });
-                    clone.addEventListener("error", () => {
-                        window.clearTimeout(timer);
-                        resolve();
-                    }, { once: true });
-                    document.head.appendChild(clone);
-                })
-            );
-        });
-
-        const existingScripts = new Set(
-            Array.from(document.querySelectorAll("script[src]")).map(
-                (el) => new URL(el.src, window.location.href).pathname
-            )
-        );
-        const scriptPromises = [];
-        doc.querySelectorAll("script[src]").forEach((scriptEl) => {
-            const src = scriptEl.getAttribute("src");
-            if (!src) return;
-            const pathname = new URL(src, window.location.href).pathname;
-            if (existingScripts.has(pathname)) return;
-            existingScripts.add(pathname);
-
-            const clone = document.createElement("script");
-            clone.src = src;
-            clone.defer = true;
-            scriptPromises.push(
-                new Promise((resolve) => {
-                    const timer = window.setTimeout(resolve, 2000);
-                    clone.addEventListener("load", () => {
-                        window.clearTimeout(timer);
-                        resolve();
-                    }, { once: true });
-                    clone.addEventListener("error", () => {
-                        window.clearTimeout(timer);
-                        resolve();
-                    }, { once: true });
-                    document.body.appendChild(clone);
-                })
-            );
-        });
-
-        if (linkPromises.length || scriptPromises.length) {
-            await Promise.all([...linkPromises, ...scriptPromises]);
-        }
-    }
-
-    function syncHeaderFromDoc(doc, finalUrl) {
-        const finalPath = new URL(finalUrl, window.location.href).pathname;
-        const docActivePaths = new Set();
-        doc.querySelectorAll('#primary-nav .nav-link[aria-current="page"]').forEach((el) => {
-            const href = el.getAttribute("href");
-            if (href) {
-                docActivePaths.add(new URL(href, finalUrl).pathname);
-            }
-        });
-
-        document.querySelectorAll("#primary-nav .nav-link").forEach((link) => {
-            const href = link.getAttribute("href");
-            if (!href) return;
-            const path = new URL(href, window.location.href).pathname;
-            const isCurrent = docActivePaths.has(path) || path === finalPath;
-            if (isCurrent) {
-                link.setAttribute("aria-current", "page");
-            } else {
-                link.removeAttribute("aria-current");
-            }
-        });
-
-        const nextCartBadge = doc.getElementById("nav-cart-badge");
-        const curCartBadge = document.getElementById("nav-cart-badge");
-        if (nextCartBadge && curCartBadge) {
-            curCartBadge.textContent = nextCartBadge.textContent;
-            curCartBadge.classList.toggle(
-                "is-hidden",
-                nextCartBadge.classList.contains("is-hidden")
-            );
-            const nextLink = nextCartBadge.closest(".nav-cart-icon-link");
-            const curLink = curCartBadge.closest(".nav-cart-icon-link");
-            if (nextLink && curLink && nextLink.hasAttribute("aria-label")) {
-                curLink.setAttribute("aria-label", nextLink.getAttribute("aria-label"));
-            }
-        }
-
-        const nextNotifBadge =
-            doc.getElementById("nav-notification-badge") || doc.getElementById("nav-notif-badge");
-        const curNotifBadge =
-            document.getElementById("nav-notification-badge") || document.getElementById("nav-notif-badge");
-        if (nextNotifBadge && curNotifBadge) {
-            curNotifBadge.textContent = nextNotifBadge.textContent;
-            curNotifBadge.classList.toggle(
-                "is-hidden",
-                nextNotifBadge.classList.contains("is-hidden")
-            );
-        }
-
-        const nextBellWrapper = doc.getElementById("notification-bell-wrapper");
-        const curBellWrapper = document.getElementById("notification-bell-wrapper");
-        if (nextBellWrapper && curBellWrapper) {
-            const nextTrigger = nextBellWrapper.querySelector(".nav-bell-trigger");
-            const curTrigger = curBellWrapper.querySelector(".nav-bell-trigger");
-            if (nextTrigger && curTrigger && nextTrigger.hasAttribute("aria-label")) {
-                curTrigger.setAttribute("aria-label", nextTrigger.getAttribute("aria-label"));
-            }
-            const nextDropdown = nextBellWrapper.querySelector("#notification-dropdown");
-            const curDropdown = curBellWrapper.querySelector("#notification-dropdown");
-            if (nextDropdown && curDropdown) {
-                curDropdown.innerHTML = nextDropdown.innerHTML;
-            }
-            const nextToken = nextBellWrapper.querySelector(".notification-single-token");
-            const curToken = curBellWrapper.querySelector(".notification-single-token");
-            if (nextToken && curToken) {
-                curToken.innerHTML = nextToken.innerHTML;
-            }
-        }
-    }
-
-    function shouldHandleSmoothNav(link, event) {
-        if (!link || event.defaultPrevented) return false;
-        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-            return false;
-        }
-        if (link.hasAttribute("download")) return false;
-        if (link.target && link.target.toLowerCase() !== "_self") return false;
-        if (
-            link.hasAttribute("data-ajax-link") ||
-            link.hasAttribute("data-no-boost") ||
-            link.hasAttribute("data-confirm") ||
-            link.getAttribute("aria-disabled") === "true"
-        ) {
-            return false;
-        }
-        if (
-            link.dataset.action === "checkout-blocked-link" ||
-            (link.dataset.action === "read-notification" && link.dataset.isRead === "false")
-        ) {
-            return false;
-        }
-
-        const rawHref = (link.getAttribute("href") || "").trim();
-        if (!rawHref || rawHref.startsWith("#")) return false;
-
-        let url;
-        try {
-            url = new URL(link.href, window.location.href);
-        } catch (_err) {
-            return false;
-        }
-
-        if (url.origin !== window.location.origin) return false;
-        if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-        if (url.pathname.includes("/invoice/") || url.pathname.startsWith("/admin/")) {
-            return false;
-        }
-        if (
-            url.pathname === window.location.pathname &&
-            url.search === window.location.search &&
-            url.hash
-        ) {
-            return false;
-        }
-        return true;
-    }
-
-    async function navigateSmoothly(targetUrl, options = {}) {
-        const isPopState = Boolean(options.isPopState);
-        const restoreScrollY =
-            typeof options.restoreScrollY === "number" ? options.restoreScrollY : 0;
-        const mainEl = document.getElementById("main-content");
-        if (!mainEl) {
-            window.location.href = targetUrl;
-            return;
-        }
-
-        if (!isPopState) {
-            saveCurrentScrollState();
-        }
-
-        if (activeNavController) {
-            activeNavController.abort();
-        }
-        const controller = typeof AbortController === "function" ? new AbortController() : null;
-        activeNavController = controller;
-        const seq = ++navSeq;
-
-        dismissHeaderMenus();
-        startRouteLoadingBar();
-
-        try {
-            const response = await fetch(targetUrl, {
-                method: "GET",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-Smooth-Nav": "1" },
-                signal: controller ? controller.signal : undefined,
-            });
-
-            if (seq !== navSeq) return;
-
-            const finalUrl = response.url || targetUrl;
-            if (response.redirected && finalUrl.includes("/accounts/login/")) {
-                cancelRouteLoadingBar();
-                window.location.href = finalUrl;
-                return;
-            }
-
-            const contentType = response.headers.get("Content-Type") || "";
-            if (!contentType.includes("text/html") || response.status >= 500) {
-                cancelRouteLoadingBar();
-                window.location.href = finalUrl;
-                return;
-            }
-
-            const html = await response.text();
-            if (seq !== navSeq) return;
-
-            const doc = new DOMParser().parseFromString(html, "text/html");
-            const nextMain = doc.getElementById("main-content");
-            if (!nextMain) {
-                cancelRouteLoadingBar();
-                window.location.href = finalUrl;
-                return;
-            }
-
-            const hadUserMenu = Boolean(document.getElementById("user-menu"));
-            const nextHasUserMenu = Boolean(doc.getElementById("user-menu"));
-            if (hadUserMenu !== nextHasUserMenu) {
-                cancelRouteLoadingBar();
-                window.location.href = finalUrl;
-                return;
-            }
-
-            await syncPageAssets(doc);
-            if (seq !== navSeq) return;
-
-            if (!prefersReducedMotion() && typeof mainEl.animate === "function") {
-                if (mainFadeAnim) mainFadeAnim.cancel();
-                mainFadeAnim = mainEl.animate(
-                    [{ opacity: 1 }, { opacity: 0 }],
-                    { duration: 110, easing: "ease-out", fill: "forwards" }
-                );
-                try {
-                    await mainFadeAnim.finished;
-                } catch (_err) {
-                    // Interrupted by another navigation
-                }
-                if (seq !== navSeq) return;
-            }
-
-            mainEl.innerHTML = nextMain.innerHTML;
-            if (doc.title) {
-                document.title = doc.title;
-            }
-            if (doc.body && doc.body.dataset.revalidateOnRestore === "true") {
-                document.body.dataset.revalidateOnRestore = "true";
-            } else {
-                delete document.body.dataset.revalidateOnRestore;
-            }
-
-            syncHeaderFromDoc(doc, finalUrl);
-            syncThemeUI(getCurrentTheme());
-
-            const finalUrlObj = new URL(finalUrl, window.location.href);
-            lastLocationNoHash = finalUrlObj.pathname + finalUrlObj.search;
-            if (!isPopState) {
-                const hashId = finalUrlObj.hash ? decodeURIComponent(finalUrlObj.hash.slice(1)) : "";
-                const hashTarget = hashId ? document.getElementById(hashId) : null;
-                if (hashTarget) {
-                    hashTarget.scrollIntoView({ behavior: "auto" });
-                } else {
-                    window.scrollTo({ top: 0, behavior: "instant" });
-                }
-                window.history.pushState(
-                    { smoothNav: true, url: finalUrl, scrollY: window.scrollY || 0 },
-                    "",
-                    finalUrl
-                );
-            }
-
-            if (mainFadeAnim) {
-                mainFadeAnim.cancel();
-                mainFadeAnim = null;
-            }
-            if (!prefersReducedMotion() && typeof mainEl.animate === "function") {
-                mainFadeAnim = mainEl.animate(
-                    [
-                        { opacity: 0, transform: "translateY(6px)" },
-                        { opacity: 1, transform: "translateY(0)" },
-                    ],
-                    { duration: 180, easing: EDITORIAL_EASING }
-                );
-            }
-
-            finishRouteLoadingBar();
-            resetSubmittingForms();
-            initScrollReveal();
-            updateScrollProgress();
-
-            document.dispatchEvent(
-                new CustomEvent("obs:dom-swapped", {
-                    detail: { smoothNav: true, url: finalUrl },
-                })
-            );
-
-            if (isPopState) {
-                window.scrollTo({ top: restoreScrollY, behavior: "instant" });
-                initScrollReveal();
-                updateScrollProgress();
-            }
-        } catch (err) {
-            if (err && err.name === "AbortError") return;
-            cancelRouteLoadingBar();
-            window.location.href = targetUrl;
-        } finally {
-            if (activeNavController === controller) {
-                activeNavController = null;
-            }
-        }
-    }
-
-    function initSmoothNavigation() {
-        if (!window.history || typeof window.history.pushState !== "function" || typeof DOMParser !== "function") {
-            return;
-        }
-        if ("scrollRestoration" in window.history) {
-            window.history.scrollRestoration = "manual";
-        }
-        saveCurrentScrollState();
-
-        let scrollSaveTimer = null;
-        window.addEventListener(
-            "scroll",
-            () => {
-                if (scrollSaveTimer) window.clearTimeout(scrollSaveTimer);
-                scrollSaveTimer = window.setTimeout(() => {
-                    scrollSaveTimer = null;
-                    saveCurrentScrollState();
-                }, 120);
-            },
-            { passive: true }
-        );
-
-        document.addEventListener("click", (event) => {
-            const link = event.target.closest("a[href]");
-            if (!shouldHandleSmoothNav(link, event)) return;
-            event.preventDefault();
-            navigateSmoothly(link.href);
-        });
-
-        window.addEventListener("popstate", (event) => {
-            const currentNoHash = window.location.pathname + window.location.search;
-            if (currentNoHash === lastLocationNoHash) {
-                return;
-            }
-            lastLocationNoHash = currentNoHash;
-            const restoreScrollY =
-                event.state && typeof event.state.scrollY === "number"
-                    ? event.state.scrollY
-                    : 0;
-            navigateSmoothly(window.location.href, {
-                isPopState: true,
-                restoreScrollY,
-            });
-        });
     }
 
     // Universal Confirmation Dialog SSOT (<dialog id="confirm-dialog">)
@@ -1293,7 +944,6 @@
         initUserMenuHoverIntent();
         initConfirmDialog();
         initEditorialScrollControls();
-        initSmoothNavigation();
     }
 
     if (document.readyState === "loading") {

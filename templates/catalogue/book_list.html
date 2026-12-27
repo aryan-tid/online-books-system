@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Browse Books — Leaf &amp; Spine{% endblock %}
+{% block meta_description %}Search and filter books by title, author, ISBN, genre, price range, and live shelf availability at Leaf &amp; Spine.{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
@@ -49,9 +50,11 @@
                             placeholder="Title, author, ISBN..."
                             autocomplete="off"
                             data-search-suggest="{% url 'catalogue:book_suggest' %}"
+                            role="combobox"
                             aria-autocomplete="list"
                             aria-expanded="false"
                             aria-controls="filter-search-listbox"
+                            aria-activedescendant=""
                         >
                     </div>
                 </div>
@@ -188,5 +191,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogue.js' %}" defer></script>
+<script src="{% static 'js/catalogue.js' %}" defer nonce="{{ csp_nonce }}"></script>
 {% endblock %}

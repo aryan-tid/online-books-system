@@ -45,13 +45,14 @@
     {% if orders %}
         <div class="manage-table-wrap">
             <table class="manage-table">
+                <caption class="sr-only">Customer orders and fulfillment status</caption>
                 <thead>
                     <tr>
-                        <th>Order</th>
-                        <th>Customer</th>
-                        <th class="num-col">Total</th>
-                        <th>Status</th>
-                        <th>Fulfillment</th>
+                        <th scope="col">Order</th>
+                        <th scope="col">Customer</th>
+                        <th scope="col" class="num-col">Total</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Fulfillment</th>
                     </tr>
                 </thead>
                 <tbody>

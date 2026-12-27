@@ -4,17 +4,31 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta name="theme-color" content="#FAF7F2" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
     <title>{% block title %}Leaf &amp; Spine — Independent Bookshop{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Leaf &amp; Spine is an independent online bookshop featuring curated editions, verified reader reviews, and personal reading-goal tracking.{% endblock %}">
+    <link rel="canonical" href="{% block canonical_url %}{{ request.scheme }}://{{ request.get_host }}{{ request.path }}{% endblock %}">
+    <meta property="og:site_name" content="Leaf &amp; Spine">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}Leaf &amp; Spine — Independent Bookshop{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Curated editions across software engineering, literature, academics, and competitive exams with live reading-goal tracking.{% endblock %}">
+    <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+    {% block og_image %}{% endblock %}
+    <meta name="twitter:card" content="summary">
     <link rel="icon" type="image/svg+xml" href="{% static 'images/logo.svg' %}">
-    <script src="{% static 'js/theme-init.js' %}"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'images/icon-192.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
+    <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+    <script src="{% static 'js/theme-init.js' %}" nonce="{{ csp_nonce }}"></script>
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/motion.css' %}">
     {% block extra_css %}{% endblock %}
+    {% block structured_data %}{% endblock %}
 </head>
 <body
     data-state-url="{% url 'core:state' %}"
@@ -23,7 +37,18 @@
     {% endif %}
     {% block body_attrs %}{% endblock %}
 >
-    <div id="route-loading-bar" class="route-loading-bar" aria-hidden="true"></div>
+    <a href="#main-content" class="sr-only skip-link">Skip to main content</a>
+
+    <svg class="sr-only" aria-hidden="true" focusable="false">
+        <defs>
+            <symbol id="icon-star" viewBox="0 0 20 20">
+                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.367 2.446a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118l-3.367-2.446a1 1 0 00-1.175 0l-3.367 2.446c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.364-1.118L2.063 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z"/>
+            </symbol>
+            <symbol id="icon-bookmark" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+            </symbol>
+        </defs>
+    </svg>
     <div id="scroll-progress-bar" class="scroll-progress-bar" aria-hidden="true"></div>
 
     <header class="site-header">
@@ -135,22 +160,21 @@
                             </svg>
                         </button>
 
-                        <div id="user-dropdown" class="user-dropdown" role="menu">
+                        <div id="user-dropdown" class="user-dropdown" aria-label="Account navigation">
                             <div class="user-dropdown-header">
                                 <strong>{{ user.display_name }}</strong>
                                 <span>@{{ user.username }}</span>
                             </div>
-                            <a href="{% url 'reading:my_library' %}" class="user-dropdown-link" role="menuitem">My Library</a>
-                            <a href="{% url 'orders:order_list' %}" class="user-dropdown-link" role="menuitem">My Orders</a>
-                            <a href="{% url 'accounts:profile' %}" class="user-dropdown-link" role="menuitem">Profile</a>
+                            <a href="{% url 'reading:my_library' %}" class="user-dropdown-link">My Library</a>
+                            <a href="{% url 'orders:order_list' %}" class="user-dropdown-link">My Orders</a>
+                            <a href="{% url 'accounts:profile' %}" class="user-dropdown-link">Profile</a>
                             {% if user.is_admin_role %}
-                                <a href="{% url 'dashboard:manage_overview' %}" class="user-dropdown-link" role="menuitem">Admin Portal</a>
+                                <a href="{% url 'dashboard:manage_overview' %}" class="user-dropdown-link">Admin Portal</a>
                             {% endif %}
                             <button
                                 type="button"
                                 class="user-dropdown-link user-dropdown-theme-btn"
                                 data-action="toggle-theme"
-                                role="menuitem"
                                 aria-label="Switch to Dark Theme"
                             >
                                 <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
@@ -164,7 +188,7 @@
                             </button>
                             <form method="post" action="{% url 'accounts:logout' %}" class="user-dropdown-logout">
                                 {% csrf_token %}
-                                <button type="submit" class="user-dropdown-link user-dropdown-logout-btn" role="menuitem">Log Out</button>
+                                <button type="submit" class="user-dropdown-link user-dropdown-logout-btn">Log Out</button>
                             </form>
                         </div>
                     </div>
@@ -194,7 +218,7 @@
         </div>
     </header>
 
-    <main id="main-content" class="site-main">
+    <main id="main-content" class="site-main" tabindex="-1">
         <div class="container">
             {% include "components/_messages.html" %}
             {% block content %}{% endblock %}
@@ -237,9 +261,9 @@
         </div>
     </dialog>
 
-    <script src="{% static 'js/core.js' %}" defer></script>
-    <script src="{% static 'js/reading.js' %}" defer></script>
-    <script src="{% static 'js/orders.js' %}" defer></script>
+    <script src="{% static 'js/core.js' %}" defer nonce="{{ csp_nonce }}"></script>
+    <script src="{% static 'js/reading.js' %}" defer nonce="{{ csp_nonce }}"></script>
+    <script src="{% static 'js/orders.js' %}" defer nonce="{{ csp_nonce }}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

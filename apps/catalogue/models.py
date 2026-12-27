@@ -1,11 +1,29 @@
 """Database models for catalogue genres, authors, books, and reviews (DFD D2, D3, D4, D11)."""
 
+from functools import lru_cache
+from pathlib import Path
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
 from apps.core.validators import validate_review_comment
+
+
+@lru_cache(maxsize=256)
+def _static_cover_variant(cover_url: str, suffix: str) -> str:
+    """Return companion WebP/AVIF URL if the local static cover derivative exists."""
+    static_url = getattr(settings, "STATIC_URL", "/static/")
+    prefix = f"{static_url}images/covers/"
+    if not cover_url or not cover_url.startswith(prefix) or not cover_url.lower().endswith((".jpg", ".jpeg", ".png")):
+        return ""
+    rel_path = cover_url.removeprefix(static_url)
+    candidate_rel = str(Path(rel_path).with_suffix(suffix)).replace("\\", "/")
+    candidate_file = Path(settings.BASE_DIR) / "static" / candidate_rel
+    if candidate_file.is_file():
+        return f"{static_url}{candidate_rel}"
+    return ""
 
 
 class Genre(models.Model):
@@ -95,6 +113,16 @@ class Book(models.Model):
         if self.cover_image:
             return self.cover_image.url
         return self.cover_url
+
+    @property
+    def display_cover_webp(self) -> str:
+        """Return companion WebP URL when a static local cover derivative exists."""
+        return _static_cover_variant(self.display_cover, ".webp")
+
+    @property
+    def display_cover_avif(self) -> str:
+        """Return companion AVIF URL when a static local cover derivative exists."""
+        return _static_cover_variant(self.display_cover, ".avif")
 
     @property
     def has_mrp_discount(self) -> bool:

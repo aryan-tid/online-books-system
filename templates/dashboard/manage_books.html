@@ -55,13 +55,14 @@
     {% if books %}
         <div class="manage-table-wrap">
             <table class="manage-table">
+                <caption class="sr-only">Catalogue books inventory</caption>
                 <thead>
                     <tr>
-                        <th>Edition</th>
-                        <th>Genre</th>
-                        <th class="num-col">Price</th>
-                        <th>Stock Status</th>
-                        <th>Actions</th>
+                        <th scope="col">Edition</th>
+                        <th scope="col">Genre</th>
+                        <th scope="col" class="num-col">Price</th>
+                        <th scope="col">Stock Status</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>

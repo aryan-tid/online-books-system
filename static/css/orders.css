@@ -760,6 +760,10 @@
     gap: var(--space-4);
 }
 
+.payment-modal-panel[hidden] {
+    display: none;
+}
+
 .payment-modal-panel.is-active {
     display: flex;
 }
@@ -913,7 +917,7 @@
     border: none;
     border-radius: var(--radius-pill);
     background-color: var(--border-subtle);
-    overflow: hidden;
+    overflow: clip;
     appearance: none;
 }
 

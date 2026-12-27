@@ -1144,7 +1144,7 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-pill);
     background-color: var(--bg-surface);
-    overflow: hidden;
+    overflow: clip;
 }
 
 .rating-bar-progress::-webkit-progress-bar {

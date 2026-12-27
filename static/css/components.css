@@ -113,7 +113,7 @@
     aspect-ratio: 2 / 3;
     flex-shrink: 0;
     border-radius: var(--radius-sm);
-    overflow: hidden;
+    overflow: clip;
     box-shadow: var(--shadow-book);
     border: 1px solid var(--border-subtle);
     background-color: var(--accent-primary);

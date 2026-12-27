@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core.http import is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
+from apps.core.ratelimit import rate_limit
 
 from .forms import BookReviewForm
 from .models import Book
@@ -53,6 +54,7 @@ def book_detail_view(request: HttpRequest, slug: str) -> HttpResponse:
     return render(request, "catalogue/book_detail.html", context)
 
 
+@rate_limit("suggest", limit=60, window_seconds=60, methods=("GET",))
 def book_suggest_view(request: HttpRequest) -> JsonResponse:
     """Return lightweight live search autocomplete suggestions as JSON."""
     payload = get_search_suggestions(request.GET.get("q", ""), limit=5)

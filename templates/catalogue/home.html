@@ -2,6 +2,8 @@
 {% load static %}
 
 {% block title %}Leaf &amp; Spine — Independent Online Bookshop{% endblock %}
+{% block meta_description %}Browse curated editions across software engineering, Indian literature, academic textbooks, and competitive exam companions at Leaf &amp; Spine.{% endblock %}
+{% block og_title %}Leaf &amp; Spine — Independent Online Bookshop{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogue.css' %}">
@@ -27,9 +29,11 @@
                         placeholder="Search by title, author, ISBN, or topic..."
                         autocomplete="off"
                         data-search-suggest="{% url 'catalogue:book_suggest' %}"
+                        role="combobox"
                         aria-autocomplete="list"
                         aria-expanded="false"
                         aria-controls="hero-search-listbox"
+                        aria-activedescendant=""
                     >
                 </div>
                 <button type="submit" class="btn btn-primary hero-search-btn">Search Catalogue</button>
@@ -50,7 +54,7 @@
                 <div class="hero-covers-row">
                     {% for book in featured_books|slice:":3" %}
                         <a href="{% url 'catalogue:book_detail' book.slug %}" class="hero-cover-card">
-                            {% include "components/_book_cover.html" with book=book link_book=False %}
+                            {% include "components/_book_cover.html" with book=book link_book=False priority=True %}
                             <span class="hero-cover-caption">
                                 <span class="hero-cover-book-title">{{ book.title }}</span>
                                 <span class="hero-cover-book-author">{{ book.author.name }}</span>
@@ -161,5 +165,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogue.js' %}" defer></script>
+<script src="{% static 'js/catalogue.js' %}" defer nonce="{{ csp_nonce }}"></script>
 {% endblock %}

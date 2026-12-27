@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
 from apps.core.idempotency import consume_submission_token, is_submission_token_valid
+from apps.core.ratelimit import rate_limit
 
 from .forms import (
     CustomerLoginForm,
@@ -61,6 +62,7 @@ def _address_section_ctx(
     }
 
 
+@rate_limit("register", limit=5, window_seconds=600)
 def register_view(request: HttpRequest) -> HttpResponse:
     """Handle customer registration with genre onboarding."""
     if request.user.is_authenticated:
@@ -82,6 +84,7 @@ def register_view(request: HttpRequest) -> HttpResponse:
     )
 
 
+@rate_limit("login", limit=10, window_seconds=300, key_fn=lambda req: req.POST.get("username", ""))
 def login_view(request: HttpRequest) -> HttpResponse:
     """Authenticate an existing customer or admin via email or username."""
     if request.user.is_authenticated:
@@ -110,10 +113,13 @@ def login_view(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 def logout_view(request: HttpRequest) -> HttpResponse:
-    """Log out the current user via POST for CSRF safety."""
+    """Log out the current user via POST for CSRF safety and clear browser session artifacts."""
     logout(request)
     messages.info(request, "You have been signed out.")
-    return redirect("catalogue:home")
+    response = redirect("catalogue:home")
+    # Preserve "storage" so user's local theme preference survives logout.
+    response["Clear-Site-Data"] = '"cookies", "cache"'
+    return response
 
 
 @login_required

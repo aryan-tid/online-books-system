@@ -253,15 +253,15 @@
         </header>
 
         <div class="payment-modal-tabs" role="tablist" aria-label="Payment gateway mode">
-            <button type="button" class="payment-modal-tab is-active" data-action="switch-gateway-tab" data-mode="UPI" role="tab" aria-selected="true">
+            <button id="gateway-tab-upi" type="button" class="payment-modal-tab is-active" data-action="switch-gateway-tab" data-mode="UPI" role="tab" aria-selected="true" aria-controls="gateway-panel-upi" tabindex="0">
                 UPI / QR
             </button>
-            <button type="button" class="payment-modal-tab" data-action="switch-gateway-tab" data-mode="CARD" role="tab" aria-selected="false">
+            <button id="gateway-tab-card" type="button" class="payment-modal-tab" data-action="switch-gateway-tab" data-mode="CARD" role="tab" aria-selected="false" aria-controls="gateway-panel-card" tabindex="-1">
                 Credit / Debit Card
             </button>
         </div>
 
-        <div id="gateway-panel-upi" class="payment-modal-panel is-active">
+        <div id="gateway-panel-upi" class="payment-modal-panel is-active" role="tabpanel" aria-labelledby="gateway-tab-upi">
             <div class="gateway-qr-row">
                 <div class="gateway-qr-box" aria-hidden="true">
                     <svg viewBox="0 0 64 64" class="gateway-qr-svg" fill="currentColor">
@@ -315,7 +315,7 @@
             </button>
         </div>
 
-        <div id="gateway-panel-card" class="payment-modal-panel">
+        <div id="gateway-panel-card" class="payment-modal-panel" role="tabpanel" aria-labelledby="gateway-tab-card" hidden>
             <div class="form-field">
                 <label for="gateway-card-number" class="form-label">Card Number</label>
                 <input
@@ -324,6 +324,7 @@
                     class="form-control"
                     value="4111 2222 3333 1111"
                     placeholder="4111 2222 3333 1111"
+                    autocomplete="cc-number"
                     inputmode="numeric"
                     minlength="16"
                     maxlength="19"
@@ -339,6 +340,7 @@
                         class="form-control"
                         value="12/28"
                         placeholder="12/28"
+                        autocomplete="cc-exp"
                         inputmode="numeric"
                         pattern="(0[1-9]|1[0-2])\/\d{2}"
                         minlength="5"
@@ -354,10 +356,11 @@
                         class="form-control"
                         value="123"
                         placeholder="123"
+                        autocomplete="cc-csc"
                         inputmode="numeric"
-                        pattern="\d{3}"
+                        pattern="\d{3,4}"
                         minlength="3"
-                        maxlength="3"
+                        maxlength="4"
                         required
                     >
                 </div>
@@ -370,6 +373,7 @@
                     class="form-control"
                     value="{{ user.display_name }}"
                     placeholder="Name on card"
+                    autocomplete="cc-name"
                     minlength="2"
                     maxlength="60"
                     required

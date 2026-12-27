@@ -53,30 +53,17 @@
     }
 
     function applyGoalProgressBar(pct) {
-        const fill = document.querySelector(".goal-progress-fill");
-        const track = document.querySelector(".goal-progress-track");
-        if (!fill) return;
+        const progress = document.getElementById("goal-progress-bar");
+        if (!progress) return;
 
         const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-        fill.dataset.progress = String(clamped);
-        if (typeof fill.animate === "function") {
-            fill.animate(
-                [{ transform: `scaleX(${clamped / 100})` }],
-                { duration: isReducedMotion() ? 1 : 380, easing: EDITORIAL_EASING, fill: "forwards" }
-            );
-        }
-        if (track) {
-            track.setAttribute("aria-valuenow", String(clamped));
-        }
+        progress.value = clamped;
     }
 
     function initGoalProgressBars() {
-        const fill = document.querySelector(".goal-progress-fill");
-        if (!fill) return;
-        const pct = fill.dataset.progress || "0";
-        window.requestAnimationFrame(() => {
-            applyGoalProgressBar(pct);
-        });
+        const progress = document.getElementById("goal-progress-bar");
+        if (!progress) return;
+        applyGoalProgressBar(progress.value);
     }
 
     function syncWishlistButtons(bookId, isAdded, animatePop = false) {

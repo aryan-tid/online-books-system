@@ -1,11 +1,28 @@
 /* ==========================================================================
    Design Tokens — Single Source of Truth (SSOT)
+   Self-hosted variable fonts (zero external origins, strict CSP 'self').
    Aesthetic: Warm Archival Paper & Deep Ink (Light)
               Clean Obsidian & Botanical Emerald (Dark)
    ========================================================================== */
 
+@font-face {
+    font-family: 'Fraunces';
+    font-style: normal;
+    font-weight: 500 700;
+    font-display: swap;
+    src: url('../fonts/fraunces-latin.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
 :root {
-    color-scheme: light;
+    color-scheme: light dark;
 
     /* Typography */
     --font-serif: 'Fraunces', Georgia, serif;
@@ -23,16 +40,17 @@
     --text-h2: clamp(1.375rem, 1.12rem + 1.1vw, 1.875rem);
     --text-h3: clamp(1.125rem, 1rem + 0.55vw, 1.375rem);
 
-    /* Surfaces & Ink (Warm Archival Paper & Ink) */
+    /* Surfaces & Ink — Classic Light Fallback (WCAG AA >= 4.5:1 verified) */
     --bg-canvas: #FAF7F2;
     --bg-surface: #FFFDF9;
     --bg-subtle: #F2ECE1;
     --bg-hover: #E9E1D3;
     --text-primary: #1C1917;
     --text-secondary: #57534E;
-    --text-muted: #78716C;
+    --text-muted: #635D58;
     --accent-on-primary: #FFFDF9;
     --text-on-accent: #FFFDF9;
+    --text-on-accent-secondary: #FFFDF9;
 
     /* Brand & Editorial Accents (British Racing Green & Burnt Amber) */
     --accent-primary: #1B4D3E;
@@ -41,6 +59,7 @@
     --accent-secondary: #9A4D1C;
     --accent-secondary-soft: #F9EFE6;
     --rating-star: #C96A12;
+    --rating-star-text: #9A4D1C;
     --star-empty: #D2C9BA;
 
     /* Semantic Status Colors */
@@ -81,7 +100,7 @@
     --container-pad: clamp(0.875rem, 3vw, 2rem);
     --touch-target-min: 44px;
 
-    /* Radii (Intentional hierarchy: crisp sm for books/controls, md/lg for containers) */
+    /* Radii */
     --radius-sm: 3px;
     --radius-md: 6px;
     --radius-lg: 10px;
@@ -109,53 +128,104 @@
     --z-toast: 110;
 }
 
-/* Clean Obsidian & Botanical Emerald Dark Theme */
-[data-theme="dark"] {
+/* Reflect <meta name="color-scheme"> override directly in CSS (zero-JS safe) */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
+}
 
-    /* Surfaces & Text */
-    --bg-canvas: #111312;
-    --bg-surface: #181B19;
-    --bg-subtle: #212523;
-    --bg-hover: #2A2F2C;
-    --text-primary: #F2EFE9;
-    --text-secondary: #B4B0A8;
-    --text-muted: #848078;
-    --accent-on-primary: #FFFDF9;
-    --text-on-accent: #FFFDF9;
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+}
 
-    /* Brand & Editorial Accents */
-    --accent-primary: #1F5B49;
-    --accent-primary-hover: #27705A;
-    --accent-link: #64C6A6;
-    --accent-secondary: #DF8E54;
-    --accent-secondary-soft: #292018;
-    --rating-star: #FBBF24;
-    --star-empty: #3D423E;
+/* Modern light-dark() Token Mapping — Follows color-scheme automatically */
+@supports (color: light-dark(#000, #fff)) {
+    :root {
+        --bg-canvas: light-dark(#FAF7F2, #111312);
+        --bg-surface: light-dark(#FFFDF9, #181B19);
+        --bg-subtle: light-dark(#F2ECE1, #212523);
+        --bg-hover: light-dark(#E9E1D3, #2A2F2C);
+        --text-primary: light-dark(#1C1917, #F2EFE9);
+        --text-secondary: light-dark(#57534E, #B4B0A8);
+        --text-muted: light-dark(#635D58, #9B968D);
+        --accent-on-primary: #FFFDF9;
+        --text-on-accent: #FFFDF9;
+        --text-on-accent-secondary: light-dark(#FFFDF9, #111312);
 
-    /* Semantic Status Colors */
-    --status-success-bg: #142B21;
-    --status-success-text: #7BE3B5;
-    --status-warning-bg: #2D2212;
-    --status-warning-text: #FCD34D;
-    --status-danger-bg: #2F1719;
-    --status-danger-text: #FCA5A5;
-    --status-danger-solid: #9F1239;
-    --status-info-bg: #1E2422;
-    --status-info-text: #B4B0A8;
+        --accent-primary: light-dark(#1B4D3E, #1F5B49);
+        --accent-primary-hover: light-dark(#143B2F, #27705A);
+        --accent-link: light-dark(#1B4D3E, #64C6A6);
+        --accent-secondary: light-dark(#9A4D1C, #DF8E54);
+        --accent-secondary-soft: light-dark(#F9EFE6, #292018);
+        --rating-star: light-dark(#C96A12, #FBBF24);
+        --rating-star-text: light-dark(#9A4D1C, #FBBF24);
+        --star-empty: light-dark(#D2C9BA, #3D423E);
 
-    /* Borders & Focus */
-    --border-subtle: #2B302D;
-    --border-strong: #3E4541;
-    --focus-ring: #64C6A6;
+        --status-success-bg: light-dark(#E6F4EC, #142B21);
+        --status-success-text: light-dark(#165B38, #7BE3B5);
+        --status-warning-bg: light-dark(#FDF3DF, #2D2212);
+        --status-warning-text: light-dark(#8A450A, #FCD34D);
+        --status-danger-bg: light-dark(#FCE8E6, #2F1719);
+        --status-danger-text: light-dark(#991B1B, #FCA5A5);
+        --status-danger-solid: light-dark(#991B1B, #9F1239);
+        --status-info-bg: light-dark(#F2ECE1, #1E2422);
+        --status-info-text: light-dark(#57534E, #B4B0A8);
 
-    /* Elevation, Shadows & Dialog Backdrop */
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.55);
-    --shadow-book: -4px 6px 14px rgba(0, 0, 0, 0.52);
-    --shadow-book-hover: -6px 10px 20px rgba(0, 0, 0, 0.64);
-    --book-spine-groove: rgba(0, 0, 0, 0.42);
-    --book-spine-highlight: rgba(242, 239, 233, 0.14);
-    --dialog-backdrop: rgba(8, 10, 9, 0.72);
+        --border-subtle: light-dark(#E5DDD0, #2B302D);
+        --border-strong: light-dark(#CCC2B1, #3E4541);
+        --focus-ring: light-dark(#1B4D3E, #64C6A6);
+
+        --shadow-sm: light-dark(0 1px 2px rgba(28, 25, 23, 0.05), 0 1px 3px rgba(0, 0, 0, 0.35));
+        --shadow-md: light-dark(0 4px 12px rgba(28, 25, 23, 0.08), 0 4px 12px rgba(0, 0, 0, 0.45));
+        --shadow-lg: light-dark(0 12px 28px rgba(28, 25, 23, 0.12), 0 12px 28px rgba(0, 0, 0, 0.55));
+        --shadow-book: light-dark(-4px 4px 10px rgba(28, 25, 23, 0.14), -4px 6px 14px rgba(0, 0, 0, 0.52));
+        --shadow-book-hover: light-dark(-6px 10px 18px rgba(28, 25, 23, 0.18), -6px 10px 20px rgba(0, 0, 0, 0.64));
+        --book-spine-groove: light-dark(rgba(28, 25, 23, 0.18), rgba(0, 0, 0, 0.42));
+        --book-spine-highlight: light-dark(rgba(250, 247, 242, 0.28), rgba(242, 239, 233, 0.14));
+        --dialog-backdrop: light-dark(rgba(28, 25, 23, 0.42), rgba(8, 10, 9, 0.72));
+    }
+}
+
+/* Fallback for older browsers without light-dark() support */
+@supports not (color: light-dark(#000, #fff)) {
+    [data-theme="dark"] {
+        color-scheme: dark;
+        --bg-canvas: #111312;
+        --bg-surface: #181B19;
+        --bg-subtle: #212523;
+        --bg-hover: #2A2F2C;
+        --text-primary: #F2EFE9;
+        --text-secondary: #B4B0A8;
+        --text-muted: #9B968D;
+        --accent-on-primary: #FFFDF9;
+        --text-on-accent: #FFFDF9;
+        --text-on-accent-secondary: #111312;
+        --accent-primary: #1F5B49;
+        --accent-primary-hover: #27705A;
+        --accent-link: #64C6A6;
+        --accent-secondary: #DF8E54;
+        --accent-secondary-soft: #292018;
+        --rating-star: #FBBF24;
+        --rating-star-text: #FBBF24;
+        --star-empty: #3D423E;
+        --status-success-bg: #142B21;
+        --status-success-text: #7BE3B5;
+        --status-warning-bg: #2D2212;
+        --status-warning-text: #FCD34D;
+        --status-danger-bg: #2F1719;
+        --status-danger-text: #FCA5A5;
+        --status-danger-solid: #9F1239;
+        --status-info-bg: #1E2422;
+        --status-info-text: #B4B0A8;
+        --border-subtle: #2B302D;
+        --border-strong: #3E4541;
+        --focus-ring: #64C6A6;
+        --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+        --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.55);
+        --shadow-book: -4px 6px 14px rgba(0, 0, 0, 0.52);
+        --shadow-book-hover: -6px 10px 20px rgba(0, 0, 0, 0.64);
+        --book-spine-groove: rgba(0, 0, 0, 0.42);
+        --book-spine-highlight: rgba(242, 239, 233, 0.14);
+        --dialog-backdrop: rgba(8, 10, 9, 0.72);
+    }
 }

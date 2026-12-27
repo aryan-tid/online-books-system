@@ -70,11 +70,12 @@
         {% if top_selling_books %}
             <div class="manage-table-wrap">
                 <table class="manage-table">
+                    <caption class="sr-only">Top-selling editions by units sold and revenue</caption>
                     <thead>
                         <tr>
-                            <th>Book</th>
-                            <th class="num-col">Units Sold</th>
-                            <th class="num-col">Revenue</th>
+                            <th scope="col">Book</th>
+                            <th scope="col" class="num-col">Units Sold</th>
+                            <th scope="col" class="num-col">Revenue</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -106,11 +107,12 @@
         {% if top_rated_books %}
             <div class="manage-table-wrap">
                 <table class="manage-table">
+                    <caption class="sr-only">Top-rated editions by verified review score</caption>
                     <thead>
                         <tr>
-                            <th>Book</th>
-                            <th>Rating</th>
-                            <th class="num-col">Stock</th>
+                            <th scope="col">Book</th>
+                            <th scope="col">Rating</th>
+                            <th scope="col" class="num-col">Stock</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -147,12 +149,13 @@
     {% if low_stock_watchlist %}
         <div class="manage-table-wrap">
             <table class="manage-table">
+                <caption class="sr-only">Low-stock and out-of-stock editions watchlist</caption>
                 <thead>
                     <tr>
-                        <th>Edition</th>
-                        <th>Status</th>
-                        <th class="num-col">Current Stock</th>
-                        <th>Quick Restock</th>
+                        <th scope="col">Edition</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="num-col">Current Stock</th>
+                        <th scope="col">Quick Restock</th>
                     </tr>
                 </thead>
                 <tbody>

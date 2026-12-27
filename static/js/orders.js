@@ -524,8 +524,14 @@
         const cardPanel = document.getElementById("gateway-panel-card");
         const processing = document.getElementById("gateway-processing-state");
         if (processing) processing.classList.add("is-hidden");
-        if (upiPanel) upiPanel.classList.toggle("is-active", normalized === "UPI");
-        if (cardPanel) cardPanel.classList.toggle("is-active", normalized === "CARD");
+        if (upiPanel) {
+            upiPanel.classList.toggle("is-active", normalized === "UPI");
+            upiPanel.hidden = normalized !== "UPI";
+        }
+        if (cardPanel) {
+            cardPanel.classList.toggle("is-active", normalized === "CARD");
+            cardPanel.hidden = normalized !== "CARD";
+        }
 
         document.querySelectorAll('[data-action="authorize-gateway-payment"]').forEach((btn) => {
             btn.disabled = false;
@@ -535,6 +541,7 @@
             const active = tab.dataset.mode === normalized;
             tab.classList.toggle("is-active", active);
             tab.setAttribute("aria-selected", String(active));
+            tab.tabIndex = active ? 0 : -1;
         });
 
         const radio = document.querySelector(`input[name="payment_method"][value="${normalized}"]`);
@@ -636,8 +643,8 @@
                 if (window.OBS) window.OBS.showToast("Enter a valid non-expired MM/YY date.", "warning");
                 return;
             }
-            if (!/^\d{3}$/.test((cvv ? cvv.value : "").trim())) {
-                if (window.OBS) window.OBS.showToast("Enter a valid 3-digit CVV.", "warning");
+            if (!/^\d{3,4}$/.test((cvv ? cvv.value : "").trim())) {
+                if (window.OBS) window.OBS.showToast("Enter a valid 3 or 4-digit CVV.", "warning");
                 return;
             }
             if (!cardName || cardName.value.trim().length < 2) {
@@ -710,6 +717,25 @@
             });
         } else if (action === "authorize-gateway-payment") {
             authorizeGatewayPayment(trigger.dataset.mode || "UPI");
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        const tab = event.target.closest('.payment-modal-tab[role="tab"]');
+        if (!tab) return;
+        const tabs = Array.from(document.querySelectorAll('.payment-modal-tab[role="tab"]'));
+        const idx = tabs.indexOf(tab);
+        if (idx === -1 || !tabs.length) return;
+        let nextIdx = -1;
+        if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") nextIdx = 0;
+        else if (event.key === "End") nextIdx = tabs.length - 1;
+        if (nextIdx >= 0) {
+            event.preventDefault();
+            const nextTab = tabs[nextIdx];
+            resetGatewayModalState(nextTab.dataset.mode || "UPI");
+            nextTab.focus();
         }
     });
 

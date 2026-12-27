@@ -8,16 +8,13 @@
             </h1>
 
             <div class="goal-progress-wrap">
-                <div
-                    class="goal-progress-track"
-                    role="progressbar"
+                <progress
+                    id="goal-progress-bar"
+                    class="goal-progress-bar"
+                    value="{{ progress_pct }}"
+                    max="100"
                     aria-label="Annual reading goal progress"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    aria-valuenow="{{ progress_pct }}"
-                >
-                    <div class="goal-progress-fill" data-progress="{{ progress_pct }}"></div>
-                </div>
+                ></progress>
                 <div class="goal-progress-meta">
                     <span id="goal-progress-pct">{{ progress_pct }}% of annual goal</span>
                     <span id="goal-pages-read">{{ total_pages_read|default:0 }} pages read</span>

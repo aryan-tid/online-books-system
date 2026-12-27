@@ -272,6 +272,7 @@ class UserAddressForm(forms.ModelForm):
             attrs={
                 "class": "form-control",
                 "placeholder": "Full name",
+                "autocomplete": "name",
                 "minlength": 2,
                 "maxlength": 60,
                 "pattern": PERSON_NAME_PATTERN,
@@ -301,6 +302,7 @@ class UserAddressForm(forms.ModelForm):
                 "class": "form-control",
                 "rows": 2,
                 "placeholder": "House / Flat no., Building, Street",
+                "autocomplete": "street-address",
                 "minlength": 5,
                 "maxlength": 300,
             }
@@ -314,6 +316,7 @@ class UserAddressForm(forms.ModelForm):
             attrs={
                 "class": "form-control",
                 "placeholder": "Pune",
+                "autocomplete": "address-level2",
                 "minlength": 2,
                 "maxlength": 50,
                 "pattern": CITY_STATE_PATTERN,
@@ -328,6 +331,7 @@ class UserAddressForm(forms.ModelForm):
             attrs={
                 "class": "form-control",
                 "placeholder": "Maharashtra",
+                "autocomplete": "address-level1",
                 "minlength": 2,
                 "maxlength": 50,
                 "pattern": CITY_STATE_PATTERN,
@@ -342,6 +346,7 @@ class UserAddressForm(forms.ModelForm):
             attrs={
                 "class": "form-control",
                 "placeholder": "411001",
+                "autocomplete": "postal-code",
                 "inputmode": "numeric",
                 "minlength": 6,
                 "maxlength": 6,

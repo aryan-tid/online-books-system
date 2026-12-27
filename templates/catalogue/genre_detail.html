@@ -67,5 +67,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogue.js' %}" defer></script>
+<script src="{% static 'js/catalogue.js' %}" defer nonce="{{ csp_nonce }}"></script>
 {% endblock %}

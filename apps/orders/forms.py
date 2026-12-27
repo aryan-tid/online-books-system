@@ -46,6 +46,7 @@ class CheckoutForm(forms.Form):
             attrs={
                 "class": "form-control",
                 "placeholder": "Full name",
+                "autocomplete": "shipping name",
                 "minlength": 2,
                 "maxlength": 60,
                 "pattern": PERSON_NAME_PATTERN,
@@ -60,6 +61,7 @@ class CheckoutForm(forms.Form):
             attrs={
                 "class": "form-control",
                 "placeholder": "9876543210",
+                "autocomplete": "shipping tel",
                 "inputmode": "tel",
                 "maxlength": 15,
                 "pattern": INDIAN_MOBILE_PATTERN,
@@ -74,6 +76,7 @@ class CheckoutForm(forms.Form):
                 "class": "form-control",
                 "rows": 2,
                 "placeholder": "House / Flat no., Building, Street",
+                "autocomplete": "shipping street-address",
                 "minlength": 5,
                 "maxlength": 300,
             }
@@ -87,6 +90,7 @@ class CheckoutForm(forms.Form):
             attrs={
                 "class": "form-control",
                 "placeholder": "Pune",
+                "autocomplete": "shipping address-level2",
                 "minlength": 2,
                 "maxlength": 50,
                 "pattern": CITY_STATE_PATTERN,
@@ -101,6 +105,7 @@ class CheckoutForm(forms.Form):
             attrs={
                 "class": "form-control",
                 "placeholder": "Maharashtra",
+                "autocomplete": "shipping address-level1",
                 "minlength": 2,
                 "maxlength": 50,
                 "pattern": CITY_STATE_PATTERN,
@@ -115,6 +120,7 @@ class CheckoutForm(forms.Form):
             attrs={
                 "class": "form-control",
                 "placeholder": "411001",
+                "autocomplete": "shipping postal-code",
                 "inputmode": "numeric",
                 "minlength": 6,
                 "maxlength": 6,

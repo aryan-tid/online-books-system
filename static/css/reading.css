@@ -37,22 +37,31 @@
     gap: var(--space-2);
 }
 
-.goal-progress-track {
+.goal-progress-bar {
     width: 100%;
     height: 0.625rem;
+    appearance: none;
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-pill);
     background-color: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    overflow: hidden;
+    overflow: clip;
 }
 
-.goal-progress-fill {
-    width: 100%;
-    height: 100%;
+.goal-progress-bar::-webkit-progress-bar {
+    background-color: var(--bg-surface);
+    border-radius: var(--radius-pill);
+}
+
+.goal-progress-bar::-webkit-progress-value {
     background-color: var(--accent-primary);
-    transform: scaleX(0);
-    transform-origin: left center;
-    transition: transform var(--duration-slow) var(--ease-editorial);
+    border-radius: var(--radius-pill);
+    transition: inline-size var(--duration-slow) var(--ease-editorial);
+}
+
+.goal-progress-bar::-moz-progress-bar {
+    background-color: var(--accent-primary);
+    border-radius: var(--radius-pill);
+    transition: inline-size var(--duration-slow) var(--ease-editorial);
 }
 
 .goal-progress-meta {
@@ -365,7 +374,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .goal-progress-fill,
+    .goal-progress-bar::-webkit-progress-value,
+    .goal-progress-bar::-moz-progress-bar,
     .library-tab,
     .status-pill-btn {
         transition: none;
@@ -418,7 +428,7 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-pill);
     background-color: var(--bg-subtle);
-    overflow: hidden;
+    overflow: clip;
 }
 
 .genre-taste-progress::-webkit-progress-bar {
