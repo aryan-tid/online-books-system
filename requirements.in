@@ -1,6 +1,6 @@
 Django[argon2]==6.1.4
 psycopg[binary]==3.3.9
-dj-database-url==3.1.2
+dj-database-url==3.2.0
 python-dotenv==1.2.4
 pillow==13.0.0
 gunicorn==27.0.1
