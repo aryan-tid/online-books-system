@@ -41,7 +41,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_genre_delete' genre.pk %}
                 <button
                     type="submit"
                     class="btn-icon btn-icon--danger"

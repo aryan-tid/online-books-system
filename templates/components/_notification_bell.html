@@ -31,7 +31,8 @@
                     class="notification-mark-all-form"
                 >
                     {% csrf_token %}
-                    {% idempotency_token %}
+                    <input type="hidden" name="mark_all" value="1">
+                    {% idempotency_token 'dashboard:notifications_mark_read' %}
                     <button type="submit" class="btn btn-ghost btn-sm notification-mark-all-btn">
                         Mark all as read
                     </button>
@@ -41,10 +42,11 @@
 
         {% if unread_notification_count %}
             <div class="notification-single-token" hidden>
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:notifications_mark_read' %}
             </div>
         {% endif %}
 
+        <a class="user-dropdown-link" href="{% url 'dashboard:notifications' %}">View all notifications</a>
         {% if recent_notifications %}
             <ul class="notification-list">
                 {% for notif in recent_notifications %}

@@ -13,6 +13,7 @@
 
         const isOpen = sidebar.classList.toggle("is-open");
         trigger.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) sidebar.querySelector("input[type=search]")?.focus();
     }
 
     function createSuggestListbox(input) {
@@ -25,7 +26,10 @@
             box.id = input.getAttribute("aria-controls") || `${input.id || "search"}-listbox`;
             box.setAttribute("role", "listbox");
             box.setAttribute("aria-label", "Search suggestions");
-            wrap.appendChild(box);
+            const live = document.createElement("span");
+            live.className = "sr-only suggest-status";
+            live.setAttribute("role", "status");
+            wrap.append(box, live);
         }
         return box;
     }
@@ -35,8 +39,12 @@
         const box = wrap ? wrap.querySelector(".search-suggest-dropdown") : null;
         if (box) {
             box.classList.remove("is-open");
+            box.replaceChildren();
+            wrap.querySelector(".suggest-status").textContent = "";
         }
         if (input) {
+            clearTimeout(suggestTimers.get(input));
+            suggestControllers.get(input)?.abort();
             input.setAttribute("aria-expanded", "false");
             input.setAttribute("aria-activedescendant", "");
             delete input.dataset.activeOptionIndex;
@@ -122,7 +130,11 @@
         const authors = Array.isArray(data.authors) ? data.authors : [];
 
         box.replaceChildren();
-        if (!books.length && !genres.length && !authors.length) {
+        const count = books.length + genres.length + authors.length;
+        box.parentElement.querySelector(".suggest-status").textContent = count ?
+            count + (count === 1 ? " suggestion." : " suggestions.") + " Use the arrow keys to browse." :
+            "No suggestions. Press Enter to search the catalogue.";
+        if (!count) {
             const empty = document.createElement("div");
             empty.className = "suggest-empty";
             empty.textContent = `No quick matches for "${data.query || ""}". Press Enter to search all.`;
@@ -150,6 +162,7 @@
         }
 
         box.querySelectorAll('[data-suggest-option="true"]').forEach((opt, idx) => {
+            opt.tabIndex = -1;
             opt.id = `${box.id}-opt-${idx}`;
             opt.setAttribute("aria-selected", "false");
         });
@@ -178,14 +191,8 @@
 
         try {
             const url = `${endpoint}?q=${encodeURIComponent(query)}`;
-            const response = await fetch(url, {
-                credentials: "same-origin",
-                headers: { "X-Requested-With": "XMLHttpRequest" },
-                signal: controller ? controller.signal : undefined,
-            });
-            if (!response.ok) return;
-            const data = await response.json();
-            if ((input.value || "").trim() === query) {
+            const data = await window.OBS.apiFetch(url, {signal: controller?.signal});
+            if (!controller?.signal.aborted && document.activeElement === input && input.value.trim() === query) {
                 renderSuggestions(input, data);
             }
         } catch (err) {
@@ -203,7 +210,7 @@
         if (!options.length) return false;
 
         const current = Number(input.dataset.activeOptionIndex ?? -1);
-        const next = (current + delta + options.length) % options.length;
+        const next = current === -1 && delta < 0 ? options.length - 1 : (current + delta + options.length) % options.length;
         options.forEach((opt, idx) => {
             const active = idx === next;
             opt.classList.toggle("is-active", active);
@@ -219,10 +226,16 @@
         return true;
     }
 
+    document.querySelectorAll("[data-search-suggest]").forEach(input => {
+        createSuggestListbox(input);
+        input.setAttribute("role", "combobox");
+    });
+
     document.addEventListener("input", (event) => {
         const input = event.target.closest("[data-search-suggest]");
         if (!input) return;
 
+        closeSuggestDropdown(input);
         const prevTimer = suggestTimers.get(input);
         if (prevTimer) window.clearTimeout(prevTimer);
 
@@ -240,11 +253,20 @@
     document.addEventListener("keydown", (event) => {
         const input = event.target.closest("[data-search-suggest]");
         if (!input) {
-            if (event.key === "Escape") closeAllSuggestDropdowns();
+            if (event.key === "Escape") {
+                closeAllSuggestDropdowns();
+                document.querySelector('.filter-sidebar.is-open [data-action="close-filters"]')?.click();
+            }
             return;
         }
 
-        if (event.key === "Escape") {
+        if (event.key === "Escape" || event.key === "Tab") {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                if (input.getAttribute("aria-expanded") !== "true") {
+                    input.closest(".filter-sidebar.is-open")?.querySelector('[data-action="close-filters"]')?.click();
+                }
+            }
             closeSuggestDropdown(input);
         } else if (event.key === "ArrowDown") {
             if (moveSuggestHighlight(input, 1)) event.preventDefault();
@@ -253,7 +275,7 @@
         } else if (event.key === "Enter") {
             const wrap = input.closest(".search-suggest-wrap");
             const active = wrap ? wrap.querySelector('[data-suggest-option="true"].is-active') : null;
-            if (active) {
+            if (active && input.getAttribute("aria-expanded") === "true") {
                 event.preventDefault();
                 window.location.href = active.href;
             }

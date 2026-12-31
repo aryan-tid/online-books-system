@@ -25,6 +25,7 @@ from .views import (
     manage_order_status_view,
     manage_orders_view,
     manage_overview_view,
+    manage_promo_user_search_view,
     manage_promotions_view,
     manage_report_export_view,
     manage_user_delete_view,
@@ -32,12 +33,14 @@ from .views import (
     manage_user_role_view,
     manage_users_view,
     mark_notifications_read_view,
+    notification_history_view,
     styleguide_home,
 )
 
 app_name = "dashboard"
 
 urlpatterns = [
+    path("dashboard/notifications/", notification_history_view, name="notifications"),
     path("styleguide/", styleguide_home, name="styleguide"),
     path("dashboard/notifications/mark-read/", mark_notifications_read_view, name="notifications_mark_read"),
     path("manage/", manage_overview_view, name="manage_overview"),
@@ -54,6 +57,7 @@ urlpatterns = [
     path("manage/authors/<int:author_id>/edit/", manage_author_edit_view, name="manage_author_edit"),
     path("manage/authors/<int:author_id>/delete/", manage_author_delete_view, name="manage_author_delete"),
     path("manage/promotions/", manage_promotions_view, name="manage_promotions"),
+    path("manage/promotions/users/search/", manage_promo_user_search_view, name="manage_promo_user_search"),
     path("manage/promotions/offers/create/", manage_offer_create_view, name="manage_offer_create"),
     path("manage/promotions/offers/<int:offer_id>/edit/", manage_offer_edit_view, name="manage_offer_edit"),
     path("manage/promotions/offers/<int:offer_id>/toggle/", manage_offer_toggle_view, name="manage_offer_toggle"),

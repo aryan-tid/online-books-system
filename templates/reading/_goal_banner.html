@@ -39,7 +39,7 @@
                 novalidate
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'reading:update_goal' %}
                 {% include "components/_form_errors.html" with form=goal_form %}
                 <label for="annual-goal-input" class="form-label">Update {{ current_year }} Goal</label>
                 <div class="goal-input-row">

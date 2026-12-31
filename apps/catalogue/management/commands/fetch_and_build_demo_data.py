@@ -9,13 +9,14 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from PIL import Image, UnidentifiedImageError
+from django.core.exceptions import ValidationError
+
+from apps.catalogue.images import MAX_BYTES, normalized_cover
 
 from apps.catalogue.covers import build_book_cover_data_uri
 from apps.core.validators import (
@@ -2011,28 +2012,21 @@ def _clean_text(raw: str) -> str:
     return text
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def _fetch_json(url: str, timeout: int) -> dict[str, Any] | None:
     """Perform a polite GET request returning parsed JSON or None on failure."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
             if resp.status != 200:
                 return None
-            return json.loads(resp.read().decode("utf-8"))
+            return json.loads(resp.read(4 * 1024 * 1024).decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return None
-
-
-def _cover_exists(url: str, timeout: int) -> bool:
-    """Verify via HEAD that an Open Library cover URL resolves to a real image."""
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            ctype = (resp.headers.get("Content-Type") or "").lower()
-            clen = int(resp.headers.get("Content-Length") or "0")
-            return resp.status == 200 and "image" in ctype and (clen == 0 or clen > 800)
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
-        return False
 
 
 def _fetch_openlibrary_batch(isbns: list[str], timeout: int) -> dict[str, dict[str, Any]]:
@@ -2137,40 +2131,19 @@ def _download_and_save_cover(
     timeout: int,
 ) -> str:
     """Download an Open Library cover, verify via Pillow, save locally, and return static URL."""
-    target_url = url if "?" in url else f"{url}?default=false"
-    req = urllib.request.Request(target_url, headers={"User-Agent": USER_AGENT})
+    if not re.fullmatch(r"https://covers\.openlibrary\.org/b/(?:id|isbn)/[0-9Xx]+-[SML]\.jpg", url):
+        return ""
+    req = urllib.request.Request(f"{url}?default=false", headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
             if resp.status != 200:
                 return ""
-            raw = resp.read()
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            image = normalized_cover(resp.read(MAX_BYTES + 1))
+    except (ValidationError, OSError, ValueError):
         return ""
-
-    if len(raw) <= 1000:
-        return ""
-
-    try:
-        with Image.open(BytesIO(raw)) as img:
-            img_format = (img.format or "").upper()
-            width, height = img.size
-            img.verify()
-    except (UnidentifiedImageError, OSError, ValueError):
-        return ""
-
-    ext_map = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
-    ext = ext_map.get(img_format)
-    if not ext or width < 80 or height < 100:
-        return ""
-
     covers_dir.mkdir(parents=True, exist_ok=True)
-    for stale_ext in ext_map.values():
-        stale_path = covers_dir / f"{isbn}{stale_ext}"
-        if stale_ext != ext and stale_path.exists():
-            stale_path.unlink()
-
-    filename = f"{isbn}{ext}"
-    (covers_dir / filename).write_bytes(raw)
+    filename = f"{validate_isbn13(isbn)}.jpg"
+    (covers_dir / filename).write_bytes(image)
     return f"/static/images/covers/{filename}"
 
 

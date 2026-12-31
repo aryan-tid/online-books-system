@@ -9,11 +9,11 @@
 
 {% block content %}
 <section class="section" data-reveal>
-    {% include "dashboard/_manage_nav.html" with page_heading="Operations &amp; Reports" page_subtitle="Monitor revenue, order fulfillment, catalogue health, and download CSV reports." %}
+    {% include "dashboard/_manage_nav.html" with page_heading="Operations &amp; Reports" page_subtitle="Monitor simulated revenue, order fulfillment, catalogue health, and download CSV reports." %}
 
     <div class="kpi-grid">
         <article class="kpi-card" data-reveal data-reveal-delay="1">
-            <span class="kpi-label">Total Revenue</span>
+            <span class="kpi-label">Simulated order value</span>
             <strong class="kpi-value">&#8377;{{ total_revenue|floatformat:2 }}</strong>
             <span class="kpi-meta">Non-cancelled orders</span>
         </article>
@@ -45,6 +45,7 @@
     </div>
 </section>
 
+{% if perms.dashboard.export_reports %}
 <section id="csv-reports" class="section panel-subtle" data-reveal>
     <div class="manage-export-bar">
         <div>
@@ -59,6 +60,7 @@
     </div>
 </section>
 
+{% endif %}
 <section class="section manage-reports-grid" data-reveal>
     <div class="panel">
         <div class="section-header">
@@ -101,13 +103,13 @@
         <div class="section-header">
             <div>
                 <h2>Top-Rated Editions</h2>
-                <p class="section-subtitle">Highest reader ratings across verified reviews.</p>
+                <p class="section-subtitle">Highest reader ratings across reader reviews.</p>
             </div>
         </div>
         {% if top_rated_books %}
             <div class="manage-table-wrap">
                 <table class="manage-table">
-                    <caption class="sr-only">Top-rated editions by verified review score</caption>
+                    <caption class="sr-only">Top-rated editions by reader review score</caption>
                     <thead>
                         <tr>
                             <th scope="col">Book</th>

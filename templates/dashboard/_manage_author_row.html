@@ -40,7 +40,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_author_delete' author.pk %}
                 <button
                     type="submit"
                     class="btn-icon btn-icon--danger"

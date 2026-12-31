@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django import forms
 from django.core.exceptions import ValidationError
 
 from apps.accounts.models import UserAddress
+from apps.accounts.selectors import find_user_address
 from apps.core.http import get_validation_error_message
 from apps.core.validators import (
     CITY_STATE_PATTERN,
@@ -27,9 +27,9 @@ from .models import Order
 
 
 class CheckoutForm(forms.Form):
-    """Collect validated delivery address (saved or new), payment method, and gateway ref."""
+    """Collect validated delivery address (saved or new), and a simulated payment method."""
 
-    address_choice = forms.CharField(required=False)
+    address_choice = forms.CharField(max_length=18)
     label = forms.CharField(
         max_length=40,
         required=False,
@@ -132,25 +132,14 @@ class CheckoutForm(forms.Form):
         required=False,
         label="Save to my address book",
     )
-    shipping_address = forms.CharField(
-        required=False,
-        label="Delivery Address",
-        widget=forms.Textarea(
-            attrs={
-                "class": "form-control",
-                "rows": 3,
-                "placeholder": "House / Flat no., Street, City, State, PIN Code",
-            }
-        ),
-    )
     payment_method = forms.ChoiceField(
         label="Payment Method",
         choices=Order.PaymentMethod.choices,
         widget=forms.RadioSelect(),
     )
-    expected_total = forms.CharField(
-        required=False,
-        widget=forms.HiddenInput(),
+    quote = forms.CharField(max_length=200, widget=forms.HiddenInput())
+    expected_total = forms.DecimalField(
+        max_digits=16, decimal_places=2, min_value=0, widget=forms.HiddenInput(),
     )
     coupon_code = forms.CharField(
         max_length=32,
@@ -161,18 +150,12 @@ class CheckoutForm(forms.Form):
     def __init__(self, *args: Any, user: Any = None, **kwargs: Any) -> None:
         self.user = user
         super().__init__(*args, **kwargs)
+        if self.is_bound and self.data.get("address_choice") != "new":
+            for field in ("label", "recipient_name", "phone_number", "address_line", "city", "state", "pincode", "save_address"):
+                self.fields[field].disabled = True
 
     def clean_coupon_code(self) -> str:
         return (self.cleaned_data.get("coupon_code") or "").strip().upper()
-
-    def clean_expected_total(self) -> Decimal | None:
-        raw = (self.cleaned_data.get("expected_total") or "").strip()
-        if not raw:
-            return None
-        try:
-            return Decimal(raw)
-        except InvalidOperation as exc:
-            raise ValidationError("Invalid order total snapshot.") from exc
 
     def _validate_new_address_fields(self, cleaned: dict[str, Any]) -> dict[str, str] | None:
         """Validate new address fields using shared core validators, recording per-field errors."""
@@ -200,30 +183,20 @@ class CheckoutForm(forms.Form):
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean()
         choice = (cleaned.get("address_choice") or "").strip()
-        raw_shipping = (cleaned.get("shipping_address") or "").strip()
 
-        if choice.isdigit() and self.user is not None:
-            saved = UserAddress.objects.filter(pk=int(choice), user=self.user).first()
+        if choice.isascii() and choice.isdigit() and self.user is not None:
+            saved = find_user_address(self.user, int(choice))
             if saved is None:
                 raise ValidationError("Selected delivery address was not found.")
             cleaned["shipping_address"] = saved.formatted_address
             cleaned["new_address_data"] = None
             return cleaned
 
-        if choice == "profile" and self.user is not None and self.user.address.strip():
-            cleaned["shipping_address"] = self.user.address.strip()
-            cleaned["new_address_data"] = None
-            return cleaned
-
-        if choice == "new" or not raw_shipping:
+        if choice == "new":
             validated = self._validate_new_address_fields(cleaned)
             if validated is not None:
                 cleaned["shipping_address"] = UserAddress.format_shipping_text(**validated)
                 cleaned["new_address_data"] = validated
             return cleaned
 
-        if len(raw_shipping) < 8:
-            raise ValidationError("Please enter a complete delivery address.")
-        cleaned["shipping_address"] = raw_shipping
-        cleaned["new_address_data"] = None
-        return cleaned
+        raise ValidationError("Select a saved delivery address or enter a new one.")

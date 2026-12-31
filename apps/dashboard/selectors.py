@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urlencode
@@ -9,24 +10,31 @@ from urllib.parse import urlencode
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, F, Q, Sum
+from django.db.models import Avg, Count, F, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 
-from apps.catalogue.models import Author, Book, Genre
+from apps.catalogue.models import Author, Book, Genre, Review
 from apps.orders.models import Coupon, Offer, Order
 
+from .models import Notification
 from .services import ALLOWED_ORDER_TRANSITIONS
 
 User = get_user_model()
 
 ADMIN_PAGE_SIZE = 12
+CSV_CHUNK_SIZE = 500
+PROMO_USER_SEARCH_PAGE_SIZE = 20
 
 
 def _build_query_string(**params: str) -> str:
     """Encode non-empty filter parameters for pagination links."""
     cleaned = {k: v for k, v in params.items() if v}
     return urlencode(cleaned)
+
+
+def get_admin_book(book_id: int) -> Book:
+    return get_object_or_404(Book.objects.select_related("author", "genre"), pk=book_id)
 
 
 def get_admin_overview_context() -> dict[str, Any]:
@@ -96,7 +104,7 @@ def get_admin_overview_context() -> dict[str, Any]:
     )
 
     total_users = User.objects.count()
-    admin_count = User.objects.filter(Q(role=User.Role.ADMIN) | Q(is_staff=True)).distinct().count()
+    admin_count = User.objects.filter(Q(role=User.Role.ADMIN) | Q(is_superuser=True)).distinct().count()
 
     return {
         "active_manage_tab": "overview",
@@ -165,9 +173,10 @@ def get_admin_books_context(
 def _annotate_order_transitions(order: Order) -> Order:
     """Attach valid next status choices to an Order instance for template rendering."""
     allowed_keys = ALLOWED_ORDER_TRANSITIONS.get(order.status, ())
+    order.can_admin_cancel = Order.Status.CANCELLED in allowed_keys
     order.allowed_transitions = [
         {"value": key, "label": Order.Status(key).label}
-        for key in allowed_keys
+        for key in allowed_keys if key != Order.Status.CANCELLED
     ]
     return order
 
@@ -276,9 +285,9 @@ def get_admin_users_context(
         .order_by("-date_joined", "username")
     )
     if cleaned_role == User.Role.ADMIN:
-        users = users.filter(Q(role=User.Role.ADMIN) | Q(is_staff=True))
+        users = users.filter(Q(role=User.Role.ADMIN) | Q(is_superuser=True))
     elif cleaned_role == User.Role.CUSTOMER:
-        users = users.filter(role=User.Role.CUSTOMER, is_staff=False)
+        users = users.filter(role=User.Role.CUSTOMER, is_superuser=False)
     else:
         cleaned_role = "ALL"
 
@@ -369,8 +378,94 @@ def _safe_csv_cell(value: Any) -> Any:
     return value
 
 
-def build_csv_report(report_type: str) -> tuple[str, list[str], list[list[Any]]]:
-    """Build filename, header row, and data rows for CSV administrative reports."""
+def _iter_orders_csv_rows() -> Iterator[list[Any]]:
+    orders = (
+        Order.objects.select_related("user", "payment")
+        .annotate(items_count=Coalesce(Sum("items__quantity"), 0))
+        .order_by("-order_date", "-pk")
+        .iterator(chunk_size=CSV_CHUNK_SIZE)
+    )
+    for order in orders:
+        yield [
+            order.pk,
+            order.order_date.strftime("%Y-%m-%d %H:%M"),
+            _safe_csv_cell(order.customer_name),
+            _safe_csv_cell(order.customer_email),
+            order.get_status_display(),
+            order.get_payment_method_display(),
+            order.payment.get_status_display() if hasattr(order, "payment") else "N/A",
+            order.items_count,
+            f"{order.total_amount:.2f}",
+        ]
+
+
+def _iter_inventory_csv_rows() -> Iterator[list[Any]]:
+    books = (
+        Book.objects.select_related("author", "genre")
+        .order_by("stock", "title", "pk")
+        .iterator(chunk_size=CSV_CHUNK_SIZE)
+    )
+    for book in books:
+        availability = (
+            "Out of Stock"
+            if book.stock == 0
+            else ("Low Stock" if book.is_low_stock else "In Stock")
+        )
+        yield [
+            book.pk,
+            _safe_csv_cell(book.title),
+            _safe_csv_cell(book.author.name),
+            _safe_csv_cell(book.genre.name),
+            book.isbn,
+            f"{book.price:.2f}",
+            book.stock,
+            availability,
+        ]
+
+
+def _iter_sales_csv_rows() -> Iterator[list[Any]]:
+    reviews = Review.objects.filter(book_id=OuterRef("pk")).values("book_id").annotate(
+        average=Avg("rating"), count=Count("pk")
+    )
+    books = (
+        Book.objects.select_related("author", "genre")
+        .annotate(
+            units_sold=Coalesce(
+                Sum(
+                    "order_items__quantity",
+                    filter=~Q(order_items__order__status=Order.Status.CANCELLED),
+                ),
+                0,
+            ),
+            revenue_generated=Coalesce(
+                Sum(
+                    "order_items__sub_total",
+                    filter=~Q(order_items__order__status=Order.Status.CANCELLED),
+                ),
+                Decimal("0.00"),
+            ),
+            avg_rating=Subquery(reviews.values("average")),
+            review_count=Coalesce(Subquery(reviews.values("count")), 0),
+        )
+        .order_by("-units_sold", "-revenue_generated", "title", "pk")
+        .iterator(chunk_size=CSV_CHUNK_SIZE)
+    )
+    for book in books:
+        yield [
+            book.pk,
+            _safe_csv_cell(book.title),
+            _safe_csv_cell(book.author.name),
+            _safe_csv_cell(book.genre.name),
+            book.stock,
+            book.units_sold,
+            f"{book.revenue_generated:.2f}",
+            f"{book.avg_rating:.2f}" if book.avg_rating is not None else "0.00",
+            book.review_count,
+        ]
+
+
+def build_csv_report(report_type: str) -> tuple[str, list[str], Iterator[list[Any]]]:
+    """Validate report type and return filename, headers, and lazy chunked row iterator."""
     cleaned_type = (report_type or "orders").strip().lower()
 
     if cleaned_type == "orders":
@@ -385,26 +480,7 @@ def build_csv_report(report_type: str) -> tuple[str, list[str], list[list[Any]]]
             "Total Items",
             "Total Amount (INR)",
         ]
-        orders = (
-            Order.objects.select_related("user", "payment")
-            .annotate(items_count=Coalesce(Sum("items__quantity"), 0))
-            .order_by("-order_date")
-        )
-        rows = [
-            [
-                order.pk,
-                order.order_date.strftime("%Y-%m-%d %H:%M"),
-                _safe_csv_cell(order.user.display_name),
-                _safe_csv_cell(order.user.email),
-                order.get_status_display(),
-                order.get_payment_method_display(),
-                order.payment.get_status_display() if hasattr(order, "payment") else "N/A",
-                order.items_count,
-                f"{order.total_amount:.2f}",
-            ]
-            for order in orders
-        ]
-        return "archival-books-orders-report.csv", headers, rows
+        return "archival-books-orders-report.csv", headers, _iter_orders_csv_rows()
 
     if cleaned_type == "inventory":
         headers = [
@@ -417,27 +493,7 @@ def build_csv_report(report_type: str) -> tuple[str, list[str], list[list[Any]]]
             "Stock",
             "Availability",
         ]
-        books = Book.objects.select_related("author", "genre").order_by("stock", "title")
-        rows = []
-        for book in books:
-            availability = (
-                "Out of Stock"
-                if book.stock == 0
-                else ("Low Stock" if book.is_low_stock else "In Stock")
-            )
-            rows.append(
-                [
-                    book.pk,
-                    _safe_csv_cell(book.title),
-                    _safe_csv_cell(book.author.name),
-                    _safe_csv_cell(book.genre.name),
-                    book.isbn,
-                    f"{book.price:.2f}",
-                    book.stock,
-                    availability,
-                ]
-            )
-        return "archival-books-inventory-report.csv", headers, rows
+        return "archival-books-inventory-report.csv", headers, _iter_inventory_csv_rows()
 
     if cleaned_type == "sales":
         headers = [
@@ -447,47 +503,11 @@ def build_csv_report(report_type: str) -> tuple[str, list[str], list[list[Any]]]
             "Genre",
             "Current Stock",
             "Units Sold",
-            "Revenue (INR)",
+            "Simulated gross merchandise before coupons (INR)",
             "Average Rating",
             "Review Count",
         ]
-        books = (
-            Book.objects.select_related("author", "genre")
-            .annotate(
-                units_sold=Coalesce(
-                    Sum(
-                        "order_items__quantity",
-                        filter=~Q(order_items__order__status=Order.Status.CANCELLED),
-                    ),
-                    0,
-                ),
-                revenue_generated=Coalesce(
-                    Sum(
-                        "order_items__sub_total",
-                        filter=~Q(order_items__order__status=Order.Status.CANCELLED),
-                    ),
-                    Decimal("0.00"),
-                ),
-                avg_rating=Avg("reviews__rating"),
-                review_count=Count("reviews", distinct=True),
-            )
-            .order_by("-units_sold", "-revenue_generated", "title")
-        )
-        rows = [
-            [
-                book.pk,
-                _safe_csv_cell(book.title),
-                _safe_csv_cell(book.author.name),
-                _safe_csv_cell(book.genre.name),
-                book.stock,
-                book.units_sold,
-                f"{book.revenue_generated:.2f}",
-                f"{book.avg_rating:.2f}" if book.avg_rating is not None else "0.00",
-                book.review_count,
-            ]
-            for book in books
-        ]
-        return "archival-books-sales-report.csv", headers, rows
+        return "archival-books-sales-report.csv", headers, _iter_sales_csv_rows()
 
     raise ValidationError("Invalid report type requested. Choose orders, inventory, or sales.")
 
@@ -556,33 +576,94 @@ def get_styleguide_preview_context() -> dict:
     }
 
 
-def get_admin_promotions_context(tab: str | None = None) -> dict[str, Any]:
-    """Return all Offers and Coupons for the Admin Promotions Console."""
-    offers = list(
+def get_admin_promotions_context(
+    tab: str | None = None,
+    offer_page: str | int = 1,
+    coupon_page: str | int = 1,
+) -> dict[str, Any]:
+    """Return independently paginated Offers and Coupons with targeted-user counts."""
+    offers_qs = (
         Offer.objects.select_related("genre", "book")
-        .prefetch_related("allowed_users")
-        .order_by("-created_at", "title")
+        .annotate(allowed_user_count=Count("allowed_users", distinct=True))
+        .order_by("-created_at", "title", "pk")
     )
-    coupons = list(
-        Coupon.objects.prefetch_related("allowed_users")
-        .order_by("-created_at", "code")
+    coupons_qs = (
+        Coupon.objects.annotate(allowed_user_count=Count("allowed_users", distinct=True))
+        .order_by("-created_at", "code", "pk")
     )
+    offers_page_obj = Paginator(offers_qs, ADMIN_PAGE_SIZE).get_page(offer_page)
+    coupons_page_obj = Paginator(coupons_qs, ADMIN_PAGE_SIZE).get_page(coupon_page)
     promo_tab = "coupons" if tab == "coupons" else "offers"
     return {
-        "offers": offers,
-        "coupons": coupons,
+        "offers": offers_page_obj.object_list,
+        "offers_page_obj": offers_page_obj,
+        "offers_base_query": _build_query_string(
+            tab=promo_tab,
+            coupon_page=str(coupons_page_obj.number) if coupons_page_obj.number > 1 else "",
+        ),
+        "coupons": coupons_page_obj.object_list,
+        "coupons_page_obj": coupons_page_obj,
+        "coupons_base_query": _build_query_string(
+            tab=promo_tab,
+            offer_page=str(offers_page_obj.number) if offers_page_obj.number > 1 else "",
+        ),
         "promo_tab": promo_tab,
         "active_manage_tab": "promotions",
     }
 
 
+def search_promo_target_users(query: str = "", page_number: str | int = 1) -> dict[str, Any]:
+    """Return a bounded page of active users matching a promotion targeting query."""
+    cleaned = (query or "").strip()
+    qs = User.objects.filter(is_active=True).only("id", "username", "first_name", "last_name", "email").order_by("username", "pk")
+    if cleaned:
+        qs = qs.filter(
+            Q(username__icontains=cleaned)
+            | Q(email__icontains=cleaned)
+            | Q(first_name__icontains=cleaned)
+            | Q(last_name__icontains=cleaned)
+        )
+    page_obj = Paginator(qs, PROMO_USER_SEARCH_PAGE_SIZE).get_page(page_number)
+    return {
+        "results": [
+            {
+                "id": u.pk,
+                "username": u.username,
+                "display_name": u.display_name,
+                "email": u.email,
+            }
+            for u in page_obj.object_list
+        ],
+        "page": page_obj.number,
+        "has_next": page_obj.has_next(),
+        "total": page_obj.paginator.count,
+    }
+
+
 def get_admin_offer_row(offer_id: int) -> Offer:
-    """Fetch a single Offer with related genre, book, and allowed users."""
-    queryset = Offer.objects.select_related("genre", "book").prefetch_related("allowed_users")
+    """Fetch a single Offer with related genre, book, count, and allowed users."""
+    queryset = (
+        Offer.objects.select_related("genre", "book")
+        .annotate(allowed_user_count=Count("allowed_users", distinct=True))
+        .prefetch_related("allowed_users")
+    )
     return get_object_or_404(queryset, pk=offer_id)
 
 
 def get_admin_coupon_row(coupon_id: int) -> Coupon:
-    """Fetch a single Coupon with prefetched allowed users."""
-    queryset = Coupon.objects.prefetch_related("allowed_users")
+    """Fetch a single Coupon with target count and prefetched allowed users."""
+    queryset = (
+        Coupon.objects.annotate(allowed_user_count=Count("allowed_users", distinct=True))
+        .prefetch_related("allowed_users")
+    )
     return get_object_or_404(queryset, pk=coupon_id)
+
+
+def notification_history(user, page=1):
+    notices = Notification.objects.filter(user=user).order_by("-created_at", "-pk")
+    return Paginator(notices, 20).get_page(page)
+
+
+def bell_context(user):
+    notices = Notification.objects.filter(user=user).order_by("-created_at", "-pk")
+    return {"unread_notification_count": notices.filter(is_read=False).count(), "recent_notifications": list(notices[:8])}

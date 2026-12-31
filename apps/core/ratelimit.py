@@ -8,7 +8,10 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Any
 
+from redis.exceptions import RedisError
+
 from django.conf import settings
+from django.shortcuts import render
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
@@ -21,8 +24,8 @@ def _get_client_ip(request: HttpRequest) -> str:
     if trusted_proxies > 0:
         xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
         parts = [part.strip() for part in xff.split(",") if part.strip()]
-        if parts:
-            idx = max(0, len(parts) - trusted_proxies)
+        if len(parts) >= trusted_proxies:
+            idx = len(parts) - trusted_proxies
             return parts[idx]
     return request.META.get("REMOTE_ADDR", "unknown")
 
@@ -35,20 +38,21 @@ def is_rate_limited(
     identifier: str = "",
 ) -> tuple[bool, int]:
     """Increment request counter for scope/client and return (blocked, retry_after_seconds)."""
-    raw_key = f"{scope}|{_get_client_ip(request)}|{identifier.strip().lower()}"
+    source = identifier.strip().lower() or _get_client_ip(request)
+    raw_key = f"{scope}|{source}"
     digest = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()[:32]
-    bucket = int(time.time()) // window_seconds
+    now = int(time.time())
+    bucket = now // window_seconds
     cache_key = f"obs:rl:{scope}:{bucket}:{digest}"
-    retry_after = max(1, window_seconds - (int(time.time()) % window_seconds))
-
-    if cache.add(cache_key, 1, timeout=window_seconds + 2):
-        return False, retry_after
+    retry_after = max(1, window_seconds - (now % window_seconds))
 
     try:
+        if cache.add(cache_key, 1, timeout=window_seconds + 2):
+            return False, retry_after
         count = cache.incr(cache_key)
-    except ValueError:
-        cache.set(cache_key, 1, timeout=window_seconds + 2)
-        count = 1
+    except (RedisError, ValueError):
+        # Do not silently grant an unmetered request on outage or eviction.
+        return True, retry_after
 
     return count > limit, retry_after
 
@@ -67,7 +71,10 @@ def rate_limit(
         @wraps(view_func)
         def wrapper(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
             if request.method in methods:
+                user = getattr(request, "user", None)
                 identifier = key_fn(request) if key_fn else ""
+                if not key_fn and user and user.is_authenticated and scope not in {"login_ip", "csp_report", "suggest"}:
+                    identifier = f"user:{user.pk}"
                 blocked, retry_after = is_rate_limited(
                     request,
                     scope=scope,
@@ -80,7 +87,7 @@ def rate_limit(
                     if is_ajax_request(request) or request.path.endswith("/suggest/"):
                         response: HttpResponse = JsonResponse({"error": message}, status=429)
                     else:
-                        response = HttpResponse(message, status=429, content_type="text/plain; charset=utf-8")
+                        response = render(request, "429.html", {"retry_after": retry_after}, status=429)
                     response["Retry-After"] = str(retry_after)
                     return response
             return view_func(request, *args, **kwargs)

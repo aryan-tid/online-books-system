@@ -4,7 +4,9 @@
         <p class="section-subtitle">{{ page_subtitle }}</p>
     </div>
     <div class="btn-group">
-        <a href="{% url 'dashboard:manage_book_create' %}" class="btn btn-primary btn-sm">+ Add Book</a>
+        {% if perms.dashboard.manage_catalogue and perms.dashboard.manage_stock %}
+            <a href="{% url 'dashboard:manage_book_create' %}" class="btn btn-primary btn-sm">+ Add Book</a>
+        {% endif %}
         <a href="{% url 'catalogue:home' %}" class="btn btn-secondary btn-sm">Storefront</a>
     </div>
 </div>
@@ -24,6 +26,7 @@
     >
         Books
     </a>
+    {% if perms.dashboard.manage_catalogue %}
     <a
         href="{% url 'dashboard:manage_genres' %}"
         class="manage-tab{% if active_manage_tab == 'genres' %} is-active{% endif %}"
@@ -31,6 +34,8 @@
     >
         Genres
     </a>
+    {% endif %}
+    {% if perms.dashboard.manage_catalogue %}
     <a
         href="{% url 'dashboard:manage_authors' %}"
         class="manage-tab{% if active_manage_tab == 'authors' %} is-active{% endif %}"
@@ -38,6 +43,8 @@
     >
         Authors
     </a>
+    {% endif %}
+    {% if perms.dashboard.manage_promotions %}
     <a
         href="{% url 'dashboard:manage_promotions' %}"
         class="manage-tab{% if active_manage_tab == 'promotions' %} is-active{% endif %}"
@@ -45,6 +52,8 @@
     >
         Promotions
     </a>
+    {% endif %}
+    {% if perms.dashboard.manage_orders %}
     <a
         href="{% url 'dashboard:manage_orders' %}"
         class="manage-tab{% if active_manage_tab == 'orders' %} is-active{% endif %}"
@@ -52,6 +61,8 @@
     >
         Orders
     </a>
+    {% endif %}
+    {% if perms.dashboard.manage_accounts %}
     <a
         href="{% url 'dashboard:manage_users' %}"
         class="manage-tab{% if active_manage_tab == 'users' %} is-active{% endif %}"
@@ -59,10 +70,13 @@
     >
         Users
     </a>
+    {% endif %}
+    {% if perms.dashboard.export_reports %}
     <a
         href="{% url 'dashboard:manage_overview' %}#csv-reports"
         class="manage-tab"
     >
         Export CSV
     </a>
+    {% endif %}
 </nav>

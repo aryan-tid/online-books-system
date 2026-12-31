@@ -6,15 +6,15 @@
                 {% include "components/_book_cover.html" with book=book %}
             </div>
             <div class="manage-book-meta">
-                <a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link">
+                {% if perms.dashboard.manage_catalogue %}<a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link">
                     <strong>{{ book.title }}</strong>
-                </a>
+                </a>{% else %}<strong>{{ book.title }}</strong>{% endif %}
                 <span class="form-help">{{ book.author.name }} &middot; {{ book.genre.name }}</span>
             </div>
         </div>
     </td>
     <td data-label="Status">
-        {% if book.stock == 0 %}
+        {% if not book.is_in_stock %}
             {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
         {% elif book.is_low_stock %}
             {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
@@ -27,6 +27,7 @@
     </td>
     <td data-label="Quick Restock">
         <div class="manage-inline-actions">
+            {% if perms.dashboard.manage_stock %}
             <form
                 method="post"
                 action="{% url 'dashboard:manage_book_stock' book.pk %}"
@@ -35,11 +36,13 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_book_stock' book.pk %}
                 <input type="hidden" name="partial_mode" value="watchlist">
                 <input type="hidden" name="delta" value="10">
                 <button type="submit" class="btn btn-secondary btn-sm" title="Add 10 copies">+10</button>
             </form>
+            {% endif %}
+            {% if perms.dashboard.manage_stock %}
             <form
                 method="post"
                 action="{% url 'dashboard:manage_book_stock' book.pk %}"
@@ -48,8 +51,9 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_book_stock' book.pk %}
                 <input type="hidden" name="partial_mode" value="watchlist">
+                <input type="hidden" name="expected_stock" value="{{ book.stock }}">
                 <label class="visually-hidden" for="watchlist-stock-{{ book.pk }}">Set stock for {{ book.title }}</label>
                 <input
                     id="watchlist-stock-{{ book.pk }}"
@@ -71,6 +75,7 @@
                     </svg>
                 </button>
             </form>
+            {% endif %}
         </div>
     </td>
 </tr>

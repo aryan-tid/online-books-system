@@ -4,22 +4,24 @@ from __future__ import annotations
 
 from datetime import timedelta
 import csv
+import logging
 from typing import Any
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from apps.catalogue.models import Author, Book, Genre
 from apps.core.http import get_validation_error_message, is_ajax_request, render_partial_response
-from apps.core.idempotency import consume_submission_token, is_submission_token_valid
+from apps.core.idempotency import single_submission
+from apps.core.ratelimit import rate_limit
 from apps.orders.models import Coupon, Offer, Order
 
 from .context_processors import notification_bell
@@ -27,6 +29,8 @@ from .decorators import admin_role_required
 from .forms import AdminAuthorForm, AdminBookForm, AdminCouponForm, AdminGenreForm, AdminOfferForm, AdminUserEditForm
 from .selectors import (
     build_csv_report,
+    notification_history,
+    get_admin_book,
     get_admin_author_row,
     get_admin_authors_context,
     get_admin_books_context,
@@ -41,6 +45,7 @@ from .selectors import (
     get_admin_user_row,
     get_admin_users_context,
     get_styleguide_preview_context,
+    search_promo_target_users,
 )
 from .services import (
     adjust_book_stock,
@@ -81,12 +86,8 @@ def _bell_response(request: HttpRequest, toast: str, *, variant: str = "success"
 
 def _save_book_post(request: HttpRequest, form: AdminBookForm, book: Book | None) -> HttpResponse:
     """Persist validated AdminBookForm with idempotency protection."""
-    if not is_submission_token_valid(request):
-        messages.info(request, "This request was already processed.")
-        return redirect("dashboard:manage_books")
     if form.is_valid():
-        consume_submission_token(request)
-        saved = save_book_from_admin(form.cleaned_data, book_id=book.pk if book else None)
+        saved = save_book_from_admin(form.cleaned_data, book_id=book.pk if book else None, actor=request.user)
         action = "updated" if book else "added to the catalogue"
         messages.success(request, f'"{saved.title}" was {action}.')
         return redirect("dashboard:manage_books")
@@ -125,11 +126,8 @@ def _user_row_response(request: HttpRequest, user_id: int, toast: str, *, varian
 
 def _user_edit_post(request: HttpRequest, managed_user: Any, form: AdminUserEditForm) -> HttpResponse:
     """Validate and save user edit form with idempotency and AJAX partial support."""
-    if not is_submission_token_valid(request):
-        return _user_row_response(request, managed_user.pk, "This request was already processed.", variant="info")
     if form.is_valid():
         try:
-            consume_submission_token(request)
             updated = update_user_from_admin(request.user, managed_user.pk, form.cleaned_data)
             return _user_row_response(request, updated.pk, f"Updated account for {updated.display_name}.")
         except ValidationError as exc:
@@ -155,14 +153,17 @@ def styleguide_home(request: HttpRequest) -> HttpResponse:
 
 @login_required
 @require_POST
+@rate_limit("mark_notifications_read", limit=60, window_seconds=60)
+@single_submission
 def mark_notifications_read_view(request: HttpRequest) -> HttpResponse:
     """Mark one or all unread notifications for the authenticated user as read."""
-    if not consume_submission_token(request):
-        return _bell_response(request, "Notifications already updated.", variant="info")
     notif_id = request.POST.get("notification_id", "").strip()
-    if notif_id.isdigit():
+    mark_all = request.POST.get("mark_all") == "1"
+    if not mark_all and notif_id.isascii() and notif_id.isdigit() and 0 < len(notif_id) <= 18 and int(notif_id):
         mark_notification_read(request.user, int(notif_id))
         return _bell_response(request, "Notification marked as read.")
+    if not mark_all or "notification_id" in request.POST:
+        return JsonResponse({"error": "Select a notification or explicitly mark all as read."}, status=400)
     mark_all_notifications_read(request.user)
     return _bell_response(request, "All notifications marked as read.")
 
@@ -173,18 +174,39 @@ def manage_overview_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_overview.html", get_admin_overview_context())
 
 
-@admin_role_required
+class _CsvEcho:
+    """Minimal buffer writing each CSV row directly to the HTTP stream."""
+
+    def write(self, value: str) -> str:
+        return value
+
+
+def _stream_csv(headers: list[str], rows: Any, report_type: str):
+    writer = csv.writer(_CsvEcho())
+    try:
+        yield writer.writerow(headers)
+        for row in rows:
+            yield writer.writerow(row)
+    except (BrokenPipeError, ConnectionResetError):
+        return
+    except Exception:
+        logging.getLogger("obs.security").warning("CSV export stream aborted type=%s", report_type)
+        raise
+
+
+@admin_role_required(permission="dashboard.export_reports")
+@require_safe
+@rate_limit("manage_report_export", limit=10, window_seconds=60, methods=("GET", "HEAD"))
 def manage_report_export_view(request: HttpRequest) -> HttpResponse:
     """Stream an Orders, Inventory, or Sales summary report as a downloadable CSV."""
+    report_type = request.GET.get("type", "orders")
     try:
-        filename, headers, rows = build_csv_report(request.GET.get("type", "orders"))
+        filename, headers, rows = build_csv_report(report_type)
     except ValidationError as exc:
         return HttpResponse(get_validation_error_message(exc), status=400, content_type="text/plain")
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response = StreamingHttpResponse(_stream_csv(headers, rows, report_type.strip().lower()[:16]), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    writer = csv.writer(response)
-    writer.writerow(headers)
-    writer.writerows(rows)
+    response["X-Content-Type-Options"] = "nosniff"
     return response
 
 
@@ -200,7 +222,9 @@ def manage_books_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_books.html", context)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
+@permission_required("dashboard.manage_stock", raise_exception=True)
+@single_submission
 def manage_book_create_view(request: HttpRequest) -> HttpResponse:
     """Create a new book in the catalogue with SSOT validators."""
     form = AdminBookForm(request.POST or None, request.FILES or None)
@@ -209,39 +233,39 @@ def manage_book_create_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_book_form.html", {"form": form, "book": None, "active_manage_tab": "books"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
+@single_submission
 def manage_book_edit_view(request: HttpRequest, book_id: int) -> HttpResponse:
     """Edit an existing catalogue book record."""
-    book = get_object_or_404(Book.objects.select_related("author", "genre"), pk=book_id)
+    book = get_admin_book(book_id)
     form = AdminBookForm(request.POST or None, request.FILES or None, instance=book)
     if request.method == "POST":
         return _save_book_post(request, form, book)
     return render(request, "dashboard/manage_book_form.html", {"form": form, "book": book, "active_manage_tab": "books"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_stock")
 @require_POST
+@single_submission
 def manage_book_stock_view(request: HttpRequest, book_id: int) -> HttpResponse:
     """Adjust inventory stock inline via AJAX partial swap or PRG."""
-    book = get_object_or_404(Book.objects.select_related("author", "genre"), pk=book_id)
-    if not consume_submission_token(request):
-        return _stock_swap_response(request, book, "This request was already processed.", variant="info")
     try:
-        updated = adjust_book_stock(book_id, new_stock=request.POST.get("stock"), delta=request.POST.get("delta"))
+        updated = adjust_book_stock(book_id, new_stock=request.POST.get("stock"), delta=request.POST.get("delta"),
+                                    expected_stock=request.POST.get("expected_stock", ""), actor=request.user)
         return _stock_swap_response(request, updated, f'Updated stock for "{updated.title}" to {updated.stock}.')
+    except Book.DoesNotExist:
+        return HttpResponse("Book not found.", status=404)
     except ValidationError as exc:
-        return _stock_swap_response(request, book, get_validation_error_message(exc), variant="danger", status=422)
+        return _stock_swap_response(request, get_admin_book(book_id), get_validation_error_message(exc), variant="danger", status=422)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
 @require_POST
+@single_submission
 def manage_book_delete_view(request: HttpRequest, book_id: int) -> HttpResponse:
     """Delete an unpurchased book with confirmation and idempotency token."""
-    if not consume_submission_token(request):
-        messages.info(request, "This request was already processed.")
-        return redirect("dashboard:manage_books")
     try:
-        title = delete_book_from_admin(book_id)
+        title = delete_book_from_admin(book_id, actor=request.user)
         messages.success(request, f'Removed "{title}" from the catalogue.')
     except Book.DoesNotExist:
         messages.error(request, "Book not found.")
@@ -250,7 +274,7 @@ def manage_book_delete_view(request: HttpRequest, book_id: int) -> HttpResponse:
     return redirect("dashboard:manage_books")
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_orders")
 def manage_orders_view(request: HttpRequest) -> HttpResponse:
     """Render filterable Admin Order Operations portal."""
     context = get_admin_orders_context(
@@ -261,14 +285,13 @@ def manage_orders_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_orders.html", context)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_orders")
 @require_POST
+@single_submission
 def manage_order_status_view(request: HttpRequest, order_id: int) -> HttpResponse:
     """Update an order's operational status in-place via AJAX partial swap."""
-    if not consume_submission_token(request):
-        return _order_row_response(request, order_id, "This request was already processed.", variant="info")
     try:
-        order = update_order_status(order_id, request.POST.get("status", ""))
+        order = update_order_status(order_id, request.POST.get("status", ""), actor=request.user)
         return _order_row_response(request, order.pk, f"Order #{order.pk} updated to {order.get_status_display()}.")
     except Order.DoesNotExist:
         return HttpResponse("Order not found.", status=404)
@@ -276,7 +299,7 @@ def manage_order_status_view(request: HttpRequest, order_id: int) -> HttpRespons
         return _order_row_response(request, order_id, get_validation_error_message(exc), variant="danger", status=422)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_accounts")
 def manage_users_view(request: HttpRequest) -> HttpResponse:
     """Render User & Role Management list with order and reading summaries."""
     context = get_admin_users_context(
@@ -287,12 +310,11 @@ def manage_users_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_users.html", context)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_accounts")
 @require_POST
+@single_submission
 def manage_user_role_view(request: HttpRequest, user_id: int) -> HttpResponse:
     """Toggle a user's CUSTOMER / ADMIN role while blocking self-demotion."""
-    if not consume_submission_token(request):
-        return _user_row_response(request, user_id, "This request was already processed.", variant="info")
     try:
         updated = toggle_user_role(request.user, user_id, new_role=request.POST.get("role"))
         return _user_row_response(request, updated.pk, f"{updated.display_name} is now {updated.get_role_display()}.")
@@ -302,25 +324,28 @@ def manage_user_role_view(request: HttpRequest, user_id: int) -> HttpResponse:
         return _user_row_response(request, user_id, get_validation_error_message(exc), variant="danger", status=422)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_accounts")
+@single_submission
 def manage_user_edit_view(request: HttpRequest, user_id: int) -> HttpResponse:
     """Edit a user account inline via AJAX partial swap or standalone form page."""
     managed_user = get_admin_user_row(user_id)
+    if managed_user.protected_from(request.user):
+        return render(request, "dashboard/forbidden.html", status=403)
     if request.method == "GET" and request.GET.get("cancel") == "1" and is_ajax_request(request):
         return render_partial_response(request, "dashboard/_manage_user_row.html", {"managed_user": managed_user})
-    form = AdminUserEditForm(request.POST or None, instance=managed_user)
+    form = AdminUserEditForm(request.POST or None, instance=managed_user, auto_id=f"id_managed_user_{managed_user.pk}_%s")
     if request.method == "POST":
         return _user_edit_post(request, managed_user, form)
     template = "dashboard/_manage_user_edit_row.html" if is_ajax_request(request) else "dashboard/manage_user_edit.html"
-    return render(request, template, {"managed_user": managed_user, "form": form, "active_manage_tab": "users"})
+    renderer = render_partial_response if is_ajax_request(request) else render
+    return renderer(request, template, {"managed_user": managed_user, "form": form, "active_manage_tab": "users"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_accounts")
 @require_POST
+@single_submission
 def manage_user_delete_view(request: HttpRequest, user_id: int) -> HttpResponse:
     """Delete a user account safely with idempotency, self-delete, and order checks."""
-    if not consume_submission_token(request):
-        return _user_row_response(request, user_id, "This request was already processed.", variant="info")
     try:
         msg = delete_user_from_admin(request.user, user_id)
     except User.DoesNotExist:
@@ -328,7 +353,7 @@ def manage_user_delete_view(request: HttpRequest, user_id: int) -> HttpResponse:
     except ValidationError as exc:
         return _user_row_response(request, user_id, get_validation_error_message(exc), variant="danger", status=422)
     if is_ajax_request(request):
-        res = HttpResponse("")
+        res = HttpResponse("", headers={"X-Partial": "delete"})
         res["X-Toast-Message"] = msg
         res["X-Toast-Variant"] = "success"
         return res
@@ -347,12 +372,8 @@ def _genre_row_response(request: HttpRequest, genre_id: int, toast: str, *, vari
 
 def _genre_create_post(request: HttpRequest, form: AdminGenreForm) -> HttpResponse:
     """Handle Admin genre creation POST with idempotency and PRG redirect."""
-    if not is_submission_token_valid(request):
-        messages.info(request, "This request was already processed.")
-        return redirect("dashboard:manage_genres")
     if form.is_valid():
-        consume_submission_token(request)
-        genre = save_genre_from_admin(form.cleaned_data)
+        genre = save_genre_from_admin(form.cleaned_data, actor=request.user)
         messages.success(request, f'Added genre "{genre.name}".')
         return redirect("dashboard:manage_genres")
     messages.error(request, "Please correct the highlighted genre details.")
@@ -361,11 +382,8 @@ def _genre_create_post(request: HttpRequest, form: AdminGenreForm) -> HttpRespon
 
 def _genre_edit_post(request: HttpRequest, genre: Genre, form: AdminGenreForm) -> HttpResponse:
     """Validate and save genre edit form with idempotency and AJAX partial support."""
-    if not is_submission_token_valid(request):
-        return _genre_row_response(request, genre.pk, "This request was already processed.", variant="info")
     if form.is_valid():
-        consume_submission_token(request)
-        updated = save_genre_from_admin(form.cleaned_data, genre_id=genre.pk)
+        updated = save_genre_from_admin(form.cleaned_data, genre_id=genre.pk, actor=request.user)
         return _genre_row_response(request, updated.pk, f'Updated genre "{updated.name}".')
     toast = "Please correct the highlighted genre details."
     if is_ajax_request(request):
@@ -374,7 +392,8 @@ def _genre_edit_post(request: HttpRequest, genre: Genre, form: AdminGenreForm) -
     return render(request, "dashboard/manage_genre_edit.html", {"genre": genre, "form": form, "active_manage_tab": "genres"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
+@single_submission
 def manage_genres_view(request: HttpRequest) -> HttpResponse:
     """List genres with book counts and create new genres in Admin Taxonomy."""
     form = AdminGenreForm(request.POST or None)
@@ -384,27 +403,28 @@ def manage_genres_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_genres.html", {**ctx, "form": AdminGenreForm()})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
+@single_submission
 def manage_genre_edit_view(request: HttpRequest, genre_id: int) -> HttpResponse:
     """Edit a genre inline via AJAX row swap or standalone edit page."""
     genre = get_admin_genre_row(genre_id)
     if request.method == "GET" and request.GET.get("cancel") == "1" and is_ajax_request(request):
         return render_partial_response(request, "dashboard/_manage_genre_row.html", {"genre": genre})
-    form = AdminGenreForm(request.POST or None, instance=genre)
+    form = AdminGenreForm(request.POST or None, instance=genre, auto_id=f"id_genre_{genre.pk}_%s")
     if request.method == "POST":
         return _genre_edit_post(request, genre, form)
     template = "dashboard/_manage_genre_edit_row.html" if is_ajax_request(request) else "dashboard/manage_genre_edit.html"
-    return render(request, template, {"genre": genre, "form": form, "active_manage_tab": "genres"})
+    renderer = render_partial_response if is_ajax_request(request) else render
+    return renderer(request, template, {"genre": genre, "form": form, "active_manage_tab": "genres"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
 @require_POST
+@single_submission
 def manage_genre_delete_view(request: HttpRequest, genre_id: int) -> HttpResponse:
     """Delete an unused genre with idempotency and book-assignment protection."""
-    if not consume_submission_token(request):
-        return _genre_row_response(request, genre_id, "This request was already processed.", variant="info")
     try:
-        name = delete_genre_from_admin(genre_id)
+        name = delete_genre_from_admin(genre_id, actor=request.user)
     except Genre.DoesNotExist:
         return HttpResponse("Genre not found.", status=404)
     except ValidationError as exc:
@@ -427,12 +447,8 @@ def _author_row_response(request: HttpRequest, author_id: int, toast: str, *, va
 
 def _author_create_post(request: HttpRequest, form: AdminAuthorForm) -> HttpResponse:
     """Handle Admin author creation POST with idempotency and PRG redirect."""
-    if not is_submission_token_valid(request):
-        messages.info(request, "This request was already processed.")
-        return redirect("dashboard:manage_authors")
     if form.is_valid():
-        consume_submission_token(request)
-        author = save_author_from_admin(form.cleaned_data)
+        author = save_author_from_admin(form.cleaned_data, actor=request.user)
         messages.success(request, f'Added author "{author.name}".')
         return redirect("dashboard:manage_authors")
     messages.error(request, "Please correct the highlighted author details.")
@@ -441,11 +457,8 @@ def _author_create_post(request: HttpRequest, form: AdminAuthorForm) -> HttpResp
 
 def _author_edit_post(request: HttpRequest, author: Author, form: AdminAuthorForm) -> HttpResponse:
     """Validate and save author edit form with idempotency and AJAX partial support."""
-    if not is_submission_token_valid(request):
-        return _author_row_response(request, author.pk, "This request was already processed.", variant="info")
     if form.is_valid():
-        consume_submission_token(request)
-        updated = save_author_from_admin(form.cleaned_data, author_id=author.pk)
+        updated = save_author_from_admin(form.cleaned_data, author_id=author.pk, actor=request.user)
         return _author_row_response(request, updated.pk, f'Updated author "{updated.name}".')
     toast = "Please correct the highlighted author details."
     if is_ajax_request(request):
@@ -454,7 +467,8 @@ def _author_edit_post(request: HttpRequest, author: Author, form: AdminAuthorFor
     return render(request, "dashboard/manage_author_edit.html", {"author": author, "form": form, "active_manage_tab": "authors"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
+@single_submission
 def manage_authors_view(request: HttpRequest) -> HttpResponse:
     """List authors with book counts and create new authors in Admin Taxonomy."""
     form = AdminAuthorForm(request.POST or None)
@@ -464,27 +478,28 @@ def manage_authors_view(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/manage_authors.html", {**ctx, "form": AdminAuthorForm()})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
+@single_submission
 def manage_author_edit_view(request: HttpRequest, author_id: int) -> HttpResponse:
     """Edit an author inline via AJAX row swap or standalone edit page."""
     author = get_admin_author_row(author_id)
     if request.method == "GET" and request.GET.get("cancel") == "1" and is_ajax_request(request):
         return render_partial_response(request, "dashboard/_manage_author_row.html", {"author": author})
-    form = AdminAuthorForm(request.POST or None, instance=author)
+    form = AdminAuthorForm(request.POST or None, instance=author, auto_id=f"id_author_{author.pk}_%s")
     if request.method == "POST":
         return _author_edit_post(request, author, form)
     template = "dashboard/_manage_author_edit_row.html" if is_ajax_request(request) else "dashboard/manage_author_edit.html"
-    return render(request, template, {"author": author, "form": form, "active_manage_tab": "authors"})
+    renderer = render_partial_response if is_ajax_request(request) else render
+    return renderer(request, template, {"author": author, "form": form, "active_manage_tab": "authors"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_catalogue")
 @require_POST
+@single_submission
 def manage_author_delete_view(request: HttpRequest, author_id: int) -> HttpResponse:
     """Delete an unused author with idempotency and book-assignment protection."""
-    if not consume_submission_token(request):
-        return _author_row_response(request, author_id, "This request was already processed.", variant="info")
     try:
-        name = delete_author_from_admin(author_id)
+        name = delete_author_from_admin(author_id, actor=request.user)
     except Author.DoesNotExist:
         return HttpResponse("Author not found.", status=404)
     except ValidationError as exc:
@@ -502,77 +517,82 @@ def _promo_window_initial() -> dict[str, Any]:
 
 
 def _promotions_render(request: HttpRequest, *, offer_form=None, coupon_form=None, promo_tab="offers") -> HttpResponse:
-    ctx = get_admin_promotions_context(tab=promo_tab)
-    ctx["offer_form"] = offer_form or AdminOfferForm(initial=_promo_window_initial())
-    ctx["coupon_form"] = coupon_form or AdminCouponForm(initial={**_promo_window_initial(), "per_user_limit": 1, "min_order_amount": 0})
+    ctx = get_admin_promotions_context(
+        tab=promo_tab,
+        offer_page=request.GET.get("offer_page", 1),
+        coupon_page=request.GET.get("coupon_page", 1),
+    )
+    ctx["offer_form"] = offer_form or AdminOfferForm(prefix="offer", initial=_promo_window_initial())
+    ctx["coupon_form"] = coupon_form or AdminCouponForm(prefix="coupon", initial={**_promo_window_initial(), "per_user_limit": 1, "min_order_amount": 0})
     return render(request, "dashboard/manage_promotions.html", ctx)
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
+@require_safe
+@rate_limit("promo_user_search", limit=60, window_seconds=60, methods=("GET",))
+def manage_promo_user_search_view(request: HttpRequest) -> JsonResponse:
+    """Return a small page of active users for promotion targeting pickers."""
+    return JsonResponse(search_promo_target_users(request.GET.get("q", ""), request.GET.get("page", 1)))
+
+
+@admin_role_required(permission="dashboard.manage_promotions")
 def manage_promotions_view(request: HttpRequest) -> HttpResponse:
     """Render the Admin Promotions Console with active Offers and Coupons."""
     return _promotions_render(request, promo_tab=request.GET.get("tab", "offers"))
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
 @require_POST
+@single_submission
 def manage_offer_create_view(request: HttpRequest) -> HttpResponse:
     """Create a storefront Offer from the Promotions Console."""
-    if not is_submission_token_valid(request):
-        messages.info(request, "This request was already processed.")
-        return redirect("dashboard:manage_promotions")
-    form = AdminOfferForm(request.POST)
+    form = AdminOfferForm(request.POST, prefix="offer")
     if form.is_valid():
-        consume_submission_token(request)
-        offer = save_offer_from_admin(form.cleaned_data)
+        offer = save_offer_from_admin(form.cleaned_data, actor=request.user)
         messages.success(request, f'Created offer "{offer.title}".')
         return redirect("dashboard:manage_promotions")
     messages.error(request, "Please correct the highlighted offer fields.")
     return _promotions_render(request, offer_form=form, promo_tab="offers")
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
+@single_submission
 def manage_offer_edit_view(request: HttpRequest, offer_id: int) -> HttpResponse:
     """Edit an existing Offer and return to Promotions Console."""
     offer = get_admin_offer_row(offer_id)
-    form = AdminOfferForm(request.POST or None, instance=offer)
+    form = AdminOfferForm(request.POST or None, instance=offer, prefix=f"offer-{offer.pk}")
     if request.method == "POST":
-        if not is_submission_token_valid(request):
-            messages.info(request, "This request was already processed.")
-            return redirect("dashboard:manage_promotions")
         if form.is_valid():
-            consume_submission_token(request)
-            updated = save_offer_from_admin(form.cleaned_data, offer_id=offer.pk)
+            updated = save_offer_from_admin(form.cleaned_data, offer_id=offer.pk, actor=request.user)
             messages.success(request, f'Updated offer "{updated.title}".')
             return redirect("dashboard:manage_promotions")
         messages.error(request, "Please correct the highlighted offer fields.")
     return render(request, "dashboard/manage_offer_edit.html", {"offer": offer, "form": form, "active_manage_tab": "promotions"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
 @require_POST
+@single_submission
 def manage_offer_toggle_view(request: HttpRequest, offer_id: int) -> HttpResponse:
     """Toggle an Offer active/paused state via AJAX or PRG."""
-    if not consume_submission_token(request):
-        toast, variant = "This request was already processed.", "info"
-        offer = get_admin_offer_row(offer_id)
-    else:
-        offer = toggle_offer_active(offer_id)
-        toast, variant = f'Offer "{offer.title}" is now {"Active" if offer.is_active else "Paused"}.', "success"
+    try:
+        offer = toggle_offer_active(offer_id, actor=request.user)
+    except Offer.DoesNotExist:
+        return HttpResponse("Offer not found.", status=404)
+    toast = f'Offer "{offer.title}" is now {"Active" if offer.is_active else "Paused"}.'
     if is_ajax_request(request):
-        return render_partial_response(request, "dashboard/_manage_offer_row.html", {"offer": offer}, toast=toast, variant=variant)
+        return render_partial_response(request, "dashboard/_manage_offer_row.html", {"offer": offer}, toast=toast)
     messages.success(request, toast)
     return redirect("dashboard:manage_promotions")
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
 @require_POST
+@single_submission
 def manage_offer_delete_view(request: HttpRequest, offer_id: int) -> HttpResponse:
     """Delete an Offer with idempotency protection."""
-    if not consume_submission_token(request):
-        return redirect("dashboard:manage_promotions")
     try:
-        title = delete_offer_from_admin(offer_id)
+        title = delete_offer_from_admin(offer_id, actor=request.user)
     except Offer.DoesNotExist:
         return HttpResponse("Offer not found.", status=404)
     msg = f'Deleted offer "{title}".'
@@ -582,65 +602,62 @@ def manage_offer_delete_view(request: HttpRequest, offer_id: int) -> HttpRespons
     return redirect("dashboard:manage_promotions")
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
 @require_POST
+@single_submission
 def manage_coupon_create_view(request: HttpRequest) -> HttpResponse:
     """Create a Public, Unlisted, or Targeted Coupon."""
-    if not is_submission_token_valid(request):
-        messages.info(request, "This request was already processed.")
-        return redirect("dashboard:manage_promotions")
-    form = AdminCouponForm(request.POST)
+    form = AdminCouponForm(request.POST, prefix="coupon")
     if form.is_valid():
-        consume_submission_token(request)
-        coupon = save_coupon_from_admin(form.cleaned_data)
+        coupon = save_coupon_from_admin(form.cleaned_data, actor=request.user)
         messages.success(request, f'Created coupon "{coupon.code}".')
         return redirect("dashboard:manage_promotions")
     messages.error(request, "Please correct the highlighted coupon fields.")
     return _promotions_render(request, coupon_form=form, promo_tab="coupons")
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
+@single_submission
 def manage_coupon_edit_view(request: HttpRequest, coupon_id: int) -> HttpResponse:
     """Edit an existing Coupon and return to Promotions Console."""
     coupon = get_admin_coupon_row(coupon_id)
-    form = AdminCouponForm(request.POST or None, instance=coupon)
+    form = AdminCouponForm(request.POST or None, instance=coupon, prefix=f"coupon-{coupon.pk}")
     if request.method == "POST":
-        if not is_submission_token_valid(request):
-            messages.info(request, "This request was already processed.")
-            return redirect("dashboard:manage_promotions")
         if form.is_valid():
-            consume_submission_token(request)
-            updated = save_coupon_from_admin(form.cleaned_data, coupon_id=coupon.pk)
-            messages.success(request, f'Updated coupon "{updated.code}".')
-            return redirect("dashboard:manage_promotions")
+            try:
+                updated = save_coupon_from_admin(form.cleaned_data, coupon_id=coupon.pk, actor=request.user)
+            except ValidationError as exc:
+                form.add_error("usage_limit", exc)
+            else:
+                messages.success(request, f'Updated coupon "{updated.code}".')
+                return redirect("dashboard:manage_promotions")
         messages.error(request, "Please correct the highlighted coupon fields.")
     return render(request, "dashboard/manage_coupon_edit.html", {"coupon": coupon, "form": form, "active_manage_tab": "promotions"})
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
 @require_POST
+@single_submission
 def manage_coupon_toggle_view(request: HttpRequest, coupon_id: int) -> HttpResponse:
     """Toggle a Coupon active/paused state via AJAX or PRG."""
-    if not consume_submission_token(request):
-        toast, variant = "This request was already processed.", "info"
-        coupon = get_admin_coupon_row(coupon_id)
-    else:
-        coupon = toggle_coupon_active(coupon_id)
-        toast, variant = f'Coupon "{coupon.code}" is now {"Active" if coupon.is_active else "Paused"}.', "success"
+    try:
+        coupon = toggle_coupon_active(coupon_id, actor=request.user)
+    except Coupon.DoesNotExist:
+        return HttpResponse("Coupon not found.", status=404)
+    toast = f'Coupon "{coupon.code}" is now {"Active" if coupon.is_active else "Paused"}.'
     if is_ajax_request(request):
-        return render_partial_response(request, "dashboard/_manage_coupon_row.html", {"coupon": coupon}, toast=toast, variant=variant)
+        return render_partial_response(request, "dashboard/_manage_coupon_row.html", {"coupon": coupon}, toast=toast)
     messages.success(request, toast)
     return redirect("dashboard:manage_promotions")
 
 
-@admin_role_required
+@admin_role_required(permission="dashboard.manage_promotions")
 @require_POST
+@single_submission
 def manage_coupon_delete_view(request: HttpRequest, coupon_id: int) -> HttpResponse:
     """Delete a Coupon with idempotency protection."""
-    if not consume_submission_token(request):
-        return redirect("dashboard:manage_promotions")
     try:
-        code = delete_coupon_from_admin(coupon_id)
+        code = delete_coupon_from_admin(coupon_id, actor=request.user)
     except Coupon.DoesNotExist:
         return HttpResponse("Coupon not found.", status=404)
     msg = f'Deleted coupon "{code}".'
@@ -648,3 +665,9 @@ def manage_coupon_delete_view(request: HttpRequest, coupon_id: int) -> HttpRespo
         return render_partial_response(request, "dashboard/_empty_row.html", {}, toast=msg, variant="success")
     messages.success(request, msg)
     return redirect("dashboard:manage_promotions")
+
+
+@login_required
+def notification_history_view(request):
+    page = notification_history(request.user, request.GET.get("page"))
+    return render(request, "dashboard/notifications.html", {"page_obj": page})

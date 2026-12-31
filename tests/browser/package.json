@@ -1,0 +1,15 @@
+{
+  "name": "leaf-and-spine-browser-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Test-only Playwright and axe-core harness for Leaf & Spine (excluded from production requirements).",
+  "type": "module",
+  "scripts": {
+    "test:smoke": "node smoke.mjs",
+    "test:trusted-types": "OBS_ENFORCE_TT=1 node smoke.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "playwright": "1.52.0"
+  }
+}

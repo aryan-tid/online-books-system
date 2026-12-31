@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.utils import timezone
+from django.shortcuts import get_object_or_404
 
-from apps.reading.models import ReadingList, Wishlist
+from apps.reading.models import Wishlist
 
 from .models import UserAddress
 
@@ -23,25 +23,26 @@ def get_user_addresses(user: User) -> list[UserAddress]:
 
 def get_user_profile_context(user: User) -> dict[str, Any]:
     """Return profile metadata, favorite genres, and quick reading activity counts."""
-    current_year = timezone.localdate().year
+    from apps.reading.selectors import get_goal_metrics
+
+    metrics = get_goal_metrics(user)
     favorite_genres = list(user.favorite_genres.order_by("name"))
     wishlist_count = Wishlist.objects.filter(user=user).count()
-    reading_count = ReadingList.objects.filter(
-        user=user,
-        status=ReadingList.Status.READING,
-    ).count()
-    completed_this_year = ReadingList.objects.filter(
-        user=user,
-        status=ReadingList.Status.COMPLETED,
-        completed_at__year=current_year,
-    ).count()
 
     return {
         "profile_user": user,
         "favorite_genres": favorite_genres,
         "saved_addresses": get_user_addresses(user),
         "wishlist_count": wishlist_count,
-        "reading_count": reading_count,
-        "completed_this_year": completed_this_year,
-        "current_year": current_year,
+        "reading_count": metrics["counts"]["reading"],
+        "completed_this_year": metrics["completed_this_year"],
+        "current_year": metrics["current_year"],
     }
+
+
+def find_user_address(user: User, address_id: int) -> UserAddress | None:
+    return UserAddress.objects.filter(pk=address_id, user=user).first()
+
+
+def get_user_address(user: User, address_id: int) -> UserAddress:
+    return get_object_or_404(UserAddress, pk=address_id, user=user)

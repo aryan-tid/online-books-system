@@ -10,7 +10,7 @@
             novalidate
         >
             {% csrf_token %}
-            {% idempotency_token %}
+            {% idempotency_token 'dashboard:manage_genre_edit' genre.pk %}
             {% include "components/_form_errors.html" with form=form %}
 
             <div class="manage-taxonomy-edit-grid">
@@ -18,6 +18,7 @@
                     <label for="{{ form.name.id_for_label }}-row-{{ genre.pk }}" class="form-label">{{ form.name.label }}</label>
                     <input
                         id="{{ form.name.id_for_label }}-row-{{ genre.pk }}"
+                        {% if form.name.errors %}aria-invalid="true" aria-describedby="{{ form.name.id_for_label }}-row-{{ genre.pk }}-error"{% endif %}
                         type="text"
                         name="name"
                         value="{{ form.name.value|default:'' }}"
@@ -26,19 +27,20 @@
                         maxlength="120"
                         required
                     >
-                    {% if form.name.errors %}<div class="field-error">{{ form.name.errors }}</div>{% endif %}
+                    {% if form.name.errors %}<div class="field-error" id="{{ form.name.id_for_label }}-row-{{ genre.pk }}-error">{{ form.name.errors }}</div>{% endif %}
                 </div>
 
                 <div class="form-field">
                     <label for="{{ form.description.id_for_label }}-row-{{ genre.pk }}" class="form-label">{{ form.description.label }}</label>
                     <textarea
                         id="{{ form.description.id_for_label }}-row-{{ genre.pk }}"
+                        {% if form.description.errors %}aria-invalid="true" aria-describedby="{{ form.description.id_for_label }}-row-{{ genre.pk }}-error"{% endif %}
                         name="description"
                         rows="2"
                         maxlength="1000"
                         class="form-control"
                     >{{ form.description.value|default:'' }}</textarea>
-                    {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
+                    {% if form.description.errors %}<div class="field-error" id="{{ form.description.id_for_label }}-row-{{ genre.pk }}-error">{{ form.description.errors }}</div>{% endif %}
                 </div>
             </div>
 

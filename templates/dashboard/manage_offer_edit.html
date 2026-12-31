@@ -18,3 +18,7 @@
     </div>
 </section>
 {% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/promotions.js' %}" defer nonce="{{ csp_nonce }}"></script>
+{% endblock %}

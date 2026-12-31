@@ -15,7 +15,7 @@
         <div class="form-help">
             {{ coupon.get_target_segment_display }}
             {% if coupon.target_segment == "SPECIFIC_USERS" %}
-                ({{ coupon.allowed_users.all|length }} user{{ coupon.allowed_users.all|length|pluralize }})
+                ({{ coupon.allowed_user_count }} user{{ coupon.allowed_user_count|pluralize }})
             {% endif %}
         </div>
     </td>
@@ -54,7 +54,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_coupon_toggle' coupon.pk %}
                 <button type="submit" class="btn btn-secondary btn-sm">
                     {% if coupon.is_active %}Pause{% else %}Activate{% endif %}
                 </button>
@@ -71,7 +71,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_coupon_delete' coupon.pk %}
                 <button type="submit" class="btn btn-danger-outline btn-sm">Delete</button>
             </form>
         </div>

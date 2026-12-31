@@ -11,6 +11,8 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.testing import form_token
+
 from apps.accounts.models import UserAddress
 from apps.accounts.services import save_user_address
 from apps.catalogue.models import Book
@@ -109,8 +111,8 @@ class OrderServicesTests(TestCase):
         self.assertEqual(self.second_book.stock, initial_stock_2 - 1)
 
         payment = Payment.objects.get(order=order)
-        self.assertEqual(payment.status, Payment.Status.COMPLETED)
-        self.assertTrue(payment.transaction_id.startswith("TXN-"))
+        self.assertEqual(payment.status, Payment.Status.SIMULATED)
+        self.assertTrue(payment.transaction_id.startswith("SIM-"))
         self.assertIsNotNone(payment.paid_at)
 
         self.assertEqual(Cart.objects.get(user=self.user).items.count(), 0)
@@ -159,8 +161,8 @@ class OrderServicesTests(TestCase):
         self.assertEqual(self.book.stock, initial_stock)
 
         cancelled.payment.refresh_from_db()
-        self.assertEqual(cancelled.payment.status, Payment.Status.FAILED)
-        self.assertIn("Refunded", cancelled.payment.transaction_id)
+        self.assertEqual(cancelled.payment.status, Payment.Status.REFUNDED)
+        self.assertTrue(cancelled.payment.transaction_id.startswith("SIM-"))
 
         # Cannot cancel an already cancelled or shipped order
         with self.assertRaises(OrderCancellationError):
@@ -252,9 +254,7 @@ class OrderViewsAndAjaxTests(TestCase):
 
     def _get_token(self, url: str) -> str:
         res = self.client.get(url)
-        match = re.search(r'name="submission_token"\s+value="([^"]+)"', res.content.decode("utf-8"))
-        self.assertIsNotNone(match)
-        return match.group(1)
+        return form_token(res.content.decode(), url)
 
     def test_checkout_order_history_detail_cancel_and_invoice_views(self) -> None:
         self.client.login(username="reader", password="Reader@12345")
@@ -276,7 +276,11 @@ class OrderViewsAndAjaxTests(TestCase):
             checkout_url,
             {
                 "submission_token": self._get_token(checkout_url),
-                "shipping_address": "101 Literary Avenue, New Delhi 110001",
+                "quote": self.client.get(checkout_url).context["quote"],
+                "address_choice": "new", "recipient_name": "Aarav Kulkarni",
+                "address_line": "101 Literary Avenue", "city": "New Delhi",
+                "state": "Delhi", "pincode": "110001", "phone_number": "9876543210",
+                "expected_total": checkout_get.context["total_amount"],
                 "payment_method": Order.PaymentMethod.UPI,
             },
         )
@@ -300,7 +304,7 @@ class OrderViewsAndAjaxTests(TestCase):
 
         cancel_res = self.client.post(
             reverse("orders:cancel_order", kwargs={"order_id": order.pk}),
-            {"submission_token": self._get_token(detail_url)},
+            {"submission_token": form_token(detail_res.content.decode(), reverse("orders:cancel_order", args=[order.pk]))},
         )
         self.assertRedirects(cancel_res, detail_url)
         order.refresh_from_db()
@@ -337,12 +341,14 @@ class OrderViewsAndAjaxTests(TestCase):
         self.assertContains(checkout_get, "Aarav Kulkarni")
         self.assertContains(checkout_get, "payment-gateway-modal")
 
-        # AJAX checkout generates TXN-... strictly on server (ignores client ref) & returns redirect_url
+        # AJAX checkout generates SIM-... strictly on server (ignores client ref) & returns redirect_url
         ajax_res = self.client.post(
             checkout_url,
             {
                 "submission_token": self._get_token(checkout_url),
+                "quote": self.client.get(checkout_url).context["quote"],
                 "address_choice": str(saved_home.pk),
+                "expected_total": checkout_get.context["total_amount"],
                 "payment_method": Order.PaymentMethod.CARD,
                 "gateway_reference": "spoofed_client_ref",
             },
@@ -356,8 +362,8 @@ class OrderViewsAndAjaxTests(TestCase):
         )
         self.assertIn("9876543210", first_order.shipping_address)
         self.assertIn("Aarav Kulkarni", first_order.shipping_address)
-        self.assertTrue(first_order.payment.transaction_id.startswith("TXN-"))
-        self.assertEqual(first_order.payment.status, Payment.Status.COMPLETED)
+        self.assertTrue(first_order.payment.transaction_id.startswith("SIM-"))
+        self.assertEqual(first_order.payment.status, Payment.Status.SIMULATED)
 
         # Place second order using new address + save_address=True
         add_to_cart(self.user, plenty_book.pk, quantity=1)
@@ -365,8 +371,10 @@ class OrderViewsAndAjaxTests(TestCase):
             checkout_url,
             {
                 "submission_token": self._get_token(checkout_url),
+                "quote": self.client.get(checkout_url).context["quote"],
                 "address_choice": "new",
                 "label": "Hostel",
+                "expected_total": checkout_get.context["total_amount"],
                 "recipient_name": "Aarav Hostel",
                 "phone_number": "9988776655",
                 "address_line": "Room 12, North Wing",
@@ -389,6 +397,7 @@ class OrderViewsAndAjaxTests(TestCase):
             checkout_url,
             {
                 "submission_token": self._get_token(checkout_url),
+                "quote": self.client.get(checkout_url).context["quote"],
                 "address_choice": str(saved_home.pk),
                 "payment_method": Order.PaymentMethod.COD,
                 "expected_total": "1.00",
@@ -403,6 +412,7 @@ class OrderViewsAndAjaxTests(TestCase):
             checkout_url,
             {
                 "submission_token": self._get_token(checkout_url),
+                "quote": self.client.get(checkout_url).context["quote"],
                 "address_choice": "new",
                 "label": "Studio",
                 "recipient_name": "Aarav Studio",
@@ -445,12 +455,21 @@ class OrderViewsAndAjaxTests(TestCase):
 
         add_to_cart(self.user, plenty_book.pk, quantity=2)
 
-        # First submission uses DB truth (qty=3) and consumes token
+        old_quote = re.search(r'name="quote" value="([^"]+)"', checkout_html).group(1)
+        stale = self.client.post(reverse("orders:checkout"), {
+            "submission_token": token, "quote": old_quote, "address_choice": str(addr.pk),
+            "expected_total": plenty_book.price * 3, "payment_method": "COD",
+        }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(stale.status_code, 422)
+        self.assertFalse(Order.objects.filter(user=self.user).exists())
+        quote = self.client.get(reverse("orders:checkout")).context["quote"]
+        # Confirm the updated summary, then replay this exact request.
         first_res = self.client.post(
             reverse("orders:checkout"),
             {
-                "submission_token": token,
+                "submission_token": token, "quote": quote,
                 "address_choice": str(addr.pk),
+                "expected_total": plenty_book.price * 3,
                 "payment_method": Order.PaymentMethod.COD,
             },
         )
@@ -464,8 +483,9 @@ class OrderViewsAndAjaxTests(TestCase):
         replay_res = self.client.post(
             reverse("orders:checkout"),
             {
-                "submission_token": token,
+                "submission_token": token, "quote": quote,
                 "address_choice": str(addr.pk),
+                "expected_total": plenty_book.price * 3,
                 "payment_method": Order.PaymentMethod.COD,
             },
             follow=True,

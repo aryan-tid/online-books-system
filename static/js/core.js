@@ -156,7 +156,7 @@
         }, 160);
     }
 
-    function showToast(message, variant = "info", durationMs = 3500) {
+    function showToast(message, variant = "info", durationMs = 6000) {
         const container = document.getElementById("toast-container");
         if (!container) return;
 
@@ -176,11 +176,16 @@
 
         toast.appendChild(textSpan);
         toast.appendChild(closeBtn);
+        if (variant === "danger") {
+            toast.setAttribute("role", "alert");
+            durationMs = 0;
+        }
+        while (container.childElementCount >= 3) container.firstElementChild.remove();
         container.appendChild(toast);
 
         if (durationMs > 0) {
             window.setTimeout(() => {
-                dismissToast(toast);
+                if (!toast.contains(document.activeElement)) dismissToast(toast);
             }, durationMs);
         }
     }
@@ -206,12 +211,24 @@
         }
         headers.set("X-Requested-With", "XMLHttpRequest");
 
-        const response = await fetch(url, {
-            credentials: "same-origin",
-            ...options,
-            headers,
-        });
-
+        let response;
+        try {
+            response = await fetch(url, { credentials: "same-origin", ...options, headers });
+        } catch (error) {
+            if (error.name !== "AbortError") showToast("Connection lost. Check your connection and try again.", "danger");
+            throw error;
+        }
+        if (response.redirected && new URL(response.url).origin === location.origin) {
+            navigateSmoothly(response.url);
+            throw new Error("Redirecting…");
+        }
+        if (response.status === 401) {
+            redirectToLogin();
+            throw new Error("Please sign in again.");
+        }
+        if (options.partial && (response.ok || response.status === 422) && response.headers.has("X-Partial")) {
+            return response;
+        }
         const contentType = response.headers.get("Content-Type") || "";
         const payload = contentType.includes("application/json")
             ? await response.json()
@@ -219,162 +236,29 @@
 
         if (!response.ok) {
             const errorMessage =
-                response.status === 403
+                response.status === 429 ? "Please try again in " + (response.headers.get("Retry-After") || "a few") + " seconds." : response.status === 403
                     ? "Your session changed or expired \u2014 please refresh the page."
                     : (payload && typeof payload === "object" && payload.error) ||
                       "Unable to complete request.";
             const error = new Error(errorMessage);
             error.status = response.status;
             error.payload = payload;
-            if (payload && typeof payload === "object" && payload.login_url) {
-                error.loginUrl = payload.login_url;
-            }
-            if (!(response.status === 401 && error.loginUrl)) {
-                showToast(errorMessage, "danger");
-            }
+            showToast(errorMessage, "danger");
             throw error;
         }
 
         return payload;
     }
 
-    function sanitizeDocumentFragment(rawHtml) {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(String(rawHtml || ""), "text/html");
-        doc.querySelectorAll("script, iframe, object, embed, base, meta").forEach((el) => el.remove());
-        doc.querySelectorAll("*").forEach((el) => {
-            Array.from(el.attributes).forEach((attr) => {
-                const name = attr.name.toLowerCase();
-                const value = attr.value.trim().toLowerCase();
-                if (name.startsWith("on")) {
-                    el.removeAttribute(attr.name);
-                } else if (
-                    (name === "href" || name === "src" || name === "action" || name === "formaction") &&
-                    (value.startsWith("javascript:") || value.startsWith("vbscript:"))
-                ) {
-                    el.removeAttribute(attr.name);
-                }
-            });
-        });
-        const fragment = document.createDocumentFragment();
-        Array.from(doc.body.childNodes).forEach((node) => {
-            fragment.appendChild(document.importNode(node, true));
-        });
-        return fragment;
+    function parsePartial(target, html) {
+        return window.OBSPartials.parsePartial(target, html);
     }
 
-    const htmlSanitizerPolicy =
-        window.trustedTypes && typeof window.trustedTypes.createPolicy === "function"
-            ? (() => {
-                  try {
-                      return window.trustedTypes.createPolicy("obs-html", {
-                          createHTML(input) {
-                              const holder = document.createElement("div");
-                              holder.appendChild(sanitizeDocumentFragment(input));
-                              return holder.innerHTML;
-                          },
-                      });
-                  } catch (_err) {
-                      return null;
-                  }
-              })()
-            : null;
-
-    function animateSwappedNode(targetSelector) {
-        if (!targetSelector || prefersReducedMotion()) return;
-        const swapped = document.querySelector(targetSelector);
-        if (!swapped || typeof swapped.animate !== "function") return;
-
-        if (targetSelector === "#notification-bell-wrapper") {
-            const dropdown = swapped.querySelector(".notification-dropdown");
-            if (dropdown && typeof dropdown.animate === "function") {
-                dropdown.animate(
-                    [{ opacity: 0.55 }, { opacity: 1 }],
-                    { duration: 160, easing: EDITORIAL_EASING }
-                );
-            }
-            return;
-        }
-
-        swapped.animate(
-            [
-                { opacity: 0, transform: "translateY(6px)" },
-                { opacity: 1, transform: "translateY(0)" },
-            ],
-            { duration: 220, easing: EDITORIAL_EASING }
-        );
+    function performAjaxSwap(url, options, targetSelector, focusSelector = "", fallbackSelector = "") {
+        return window.OBSPartials.performAjaxSwap(url, options, targetSelector, focusSelector, fallbackSelector);
     }
 
-    async function performAjaxSwap(url, options, targetSelector) {
-        const target = targetSelector ? document.querySelector(targetSelector) : null;
-        if (!target) return;
-
-        const headers = new Headers(options.headers || {});
-        const method = (options.method || "GET").toUpperCase();
-        if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
-            headers.set("X-CSRFToken", getCsrfToken());
-        }
-        headers.set("X-Requested-With", "XMLHttpRequest");
-
-        try {
-            const response = await fetch(url, {
-                credentials: "same-origin",
-                ...options,
-                headers,
-            });
-
-            if (response.status === 403) {
-                showToast("Your session changed or expired \u2014 please refresh the page.", "danger");
-                return;
-            }
-            if (response.status === 401) {
-                redirectToLogin();
-                return;
-            }
-
-            const contentType = response.headers.get("Content-Type") || "";
-            if (contentType.includes("application/json")) {
-                const data = await response.json();
-                if (!response.ok) {
-                    showToast((data && data.error) || "Unable to complete request.", "danger");
-                    return;
-                }
-                if (data.redirect_url) {
-                    window.location.replace(data.redirect_url);
-                }
-                return;
-            }
-
-            if (!response.ok && response.status !== 422) {
-                showToast("Unable to complete request. Please refresh and try again.", "danger");
-                return;
-            }
-
-            const html = await response.text();
-            // Avoid raw innerHTML/outerHTML string assignment; adopt sanitized DOM nodes.
-            if (htmlSanitizerPolicy) {
-                const sanitizedString = htmlSanitizerPolicy.createHTML(html);
-                target.replaceWith(sanitizeDocumentFragment(sanitizedString));
-            } else {
-                target.replaceWith(sanitizeDocumentFragment(html));
-            }
-
-            animateSwappedNode(targetSelector);
-            initScrollReveal();
-            document.dispatchEvent(
-                new CustomEvent("obs:dom-swapped", { detail: { targetSelector } })
-            );
-
-            const toastMessage = response.headers.get("X-Toast-Message");
-            if (toastMessage) {
-                const toastVariant = response.headers.get("X-Toast-Variant") || "success";
-                showToast(toastMessage, toastVariant);
-            }
-        } catch (_err) {
-            showToast("Network error \u2014 please check your connection and try again.", "danger");
-        }
-    }
-
+    const navSiblings = new Set();
     function setMobileNavOpen(isOpen) {
         const nav = document.getElementById("primary-nav");
         const backdrop = document.getElementById("nav-backdrop");
@@ -385,55 +269,34 @@
             closeDropdownWithGuard(document.getElementById("user-menu"), '[data-action="toggle-user-menu"]');
             closeDropdownWithGuard(document.getElementById("notification-bell-wrapper"), '[data-action="toggle-notification-menu"]');
         }
+        const wasOpen = nav.classList.contains("is-open");
         nav.classList.toggle("is-open", isOpen);
+        if (isOpen && !wasOpen) {
+            for (let el = nav; el !== document.body; el = el.parentElement) {
+                for (const other of el.parentElement.children) {
+                    if (other !== el && other !== backdrop && other instanceof HTMLElement &&
+                        !(other instanceof HTMLDialogElement) && !other.inert) {
+                        other.inert = true;
+                        navSiblings.add(other);
+                    }
+                }
+            }
+            nav.querySelector("a[href]")?.focus();
+        } else if (wasOpen && !isOpen) {
+            navSiblings.forEach(el => { el.inert = false; });
+            navSiblings.clear();
+            if (toggleBtn.offsetWidth) toggleBtn.focus();
+        }
         if (backdrop) backdrop.classList.toggle("is-open", isOpen);
         toggleBtn.setAttribute("aria-expanded", String(isOpen));
     }
 
-    const closingTimers = new WeakMap();
-
     function closeDropdownWithGuard(wrapper, triggerSelector) {
         if (!wrapper) return;
         wrapper.classList.remove("is-open");
-        delete wrapper.dataset.pinnedOpen;
-        const trigger = triggerSelector ? wrapper.querySelector(triggerSelector) : null;
-        if (trigger) {
-            trigger.setAttribute("aria-expanded", "false");
-        }
-        if (
-            document.activeElement &&
-            wrapper.contains(document.activeElement) &&
-            typeof document.activeElement.blur === "function"
-        ) {
-            document.activeElement.blur();
-        }
-
-        wrapper.classList.add("is-closing");
-        const prevTimer = closingTimers.get(wrapper);
-        if (prevTimer) window.clearTimeout(prevTimer);
-
-        const timerId = window.setTimeout(() => {
-            closingTimers.delete(wrapper);
-            if (wrapper.matches(":hover")) {
-                wrapper.dataset.clearClosingOnLeave = "true";
-            } else {
-                wrapper.classList.remove("is-closing");
-            }
-        }, 180);
-        closingTimers.set(wrapper, timerId);
-
-        if (wrapper.dataset.closingLeaveBound !== "true") {
-            wrapper.dataset.closingLeaveBound = "true";
-            wrapper.addEventListener("mouseleave", () => {
-                if (
-                    wrapper.dataset.clearClosingOnLeave === "true" ||
-                    wrapper.classList.contains("is-closing")
-                ) {
-                    delete wrapper.dataset.clearClosingOnLeave;
-                    wrapper.classList.remove("is-closing");
-                }
-            });
-        }
+        const trigger = wrapper.querySelector(triggerSelector);
+        trigger?.setAttribute("aria-expanded", "false");
+        if (wrapper.contains(document.activeElement)) trigger?.focus();
     }
 
     function dismissHeaderMenus() {
@@ -478,30 +341,15 @@
         trigger.setAttribute("aria-expanded", String(isOpen));
     }
 
-    function initUserMenuHoverIntent() {
-        const menu = document.getElementById("user-menu");
-        if (!menu) return;
-        const finePointer =
-            window.matchMedia &&
-            window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-        if (!finePointer) return;
+    document.addEventListener("focusin", event => {
+        for (const menu of document.querySelectorAll("#user-menu.is-open, #notification-bell-wrapper.is-open")) {
+            if (!menu.contains(event.target)) closeDropdownWithGuard(menu, "[aria-expanded]");
+        }
+    });
 
-        let closeTimer = null;
-        menu.addEventListener("mouseenter", () => {
-            if (closeTimer) {
-                window.clearTimeout(closeTimer);
-                closeTimer = null;
-            }
-            setUserMenuOpen(true);
-        });
-        menu.addEventListener("mouseleave", () => {
-            closeTimer = window.setTimeout(() => {
-                if (menu.dataset.pinnedOpen !== "true") {
-                    setUserMenuOpen(false);
-                }
-            }, 140);
-        });
-    }
+    window.matchMedia("(min-width: 768px)").addEventListener("change", event => {
+        if (event.matches) setMobileNavOpen(false);
+    });
 
     function resetSubmittingForms() {
         document.querySelectorAll('form[data-submitting="true"]').forEach((form) => {
@@ -512,86 +360,48 @@
         });
     }
 
-    async function revalidateOnPageShow(event) {
-        resetSubmittingForms();
-
-        if (!event || !event.persisted) return;
-
+    async function verifyPage(restored) {
         const body = document.body;
-        if (!body) return;
-
-        if (body.dataset.revalidateOnRestore === "true" && body.dataset.stateUrl) {
-            try {
-                const state = await apiFetch(body.dataset.stateUrl, {
-                    method: "GET",
-                    cache: "no-store",
-                });
-                document.dispatchEvent(new CustomEvent("obs:state-refreshed", { detail: state }));
-            } catch (_err) {
-                // Keep page functional on transient errors
+        if (!body.dataset.stateUrl) return;
+        try {
+            const state = await apiFetch(body.dataset.stateUrl, {cache: "no-store"});
+            if (state.identity !== body.dataset.identity || (restored && body.dataset.catalogue !== "true")) {
+                location.replace(location.href);
+                return;
             }
+            const bell = document.getElementById("notification-bell-wrapper");
+            if (bell && state.bell && !bell.contains(document.activeElement)) bell.replaceWith(parsePartial(bell, state.bell));
+            document.dispatchEvent(new CustomEvent("obs:state-refreshed", {detail: state}));
+            body.classList.remove("checking-session");
+        } catch {
+            if (restored) location.replace(location.href);
         }
     }
 
-    function revealInOrAboveViewport() {
-        const thresholdY = window.innerHeight + 160;
-        document.querySelectorAll("[data-reveal]:not(.is-revealed)").forEach((node) => {
-            if (node.getBoundingClientRect().top <= thresholdY) {
-                node.classList.add("is-revealed");
+    window.addEventListener("pagehide", event => {
+        if (event.persisted) document.body.classList.add("checking-session");
+    });
+    function revalidateOnPageShow(event) {
+        resetSubmittingForms();
+        if (event.persisted) verifyPage(true);
+    }
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !document.body.classList.contains("checking-session")) verifyPage(false);
+    });
+
+    let revealObserver;
+    function initScrollReveal(root = document) {
+        if (prefersReducedMotion() || !window.IntersectionObserver) return;
+        revealObserver ||= new IntersectionObserver((entries, observer) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                observer.unobserve(entry.target);
+                entry.target.classList.add("is-revealed");
             }
+        }, {rootMargin: "0px 0px 60px"});
+        root.querySelectorAll("[data-reveal]:not(.is-revealed)").forEach(node => {
+            if (node.getBoundingClientRect().top > window.innerHeight) revealObserver.observe(node);
         });
-    }
-
-    let revealScrollBound = false;
-
-    function initScrollReveal() {
-        const revealNodes = document.querySelectorAll("[data-reveal]:not(.is-revealed)");
-        if (!revealNodes.length) return;
-
-        if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
-            revealNodes.forEach((node) => node.classList.add("is-revealed"));
-            return;
-        }
-
-        revealInOrAboveViewport();
-
-        const pendingNodes = document.querySelectorAll("[data-reveal]:not(.is-revealed)");
-        if (!pendingNodes.length) return;
-
-        const observer = new IntersectionObserver(
-            (entries, obs) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 160) {
-                        entry.target.classList.add("is-revealed");
-                        obs.unobserve(entry.target);
-                    }
-                });
-            },
-            {
-                threshold: 0.01,
-                rootMargin: "0px 0px 160px 0px",
-            }
-        );
-
-        pendingNodes.forEach((node) => observer.observe(node));
-
-        // Safeguard against fast scrollbar / End jumps skipping IntersectionObserver callbacks.
-        if (!revealScrollBound) {
-            revealScrollBound = true;
-            let rafPending = false;
-            window.addEventListener(
-                "scroll",
-                () => {
-                    if (rafPending) return;
-                    rafPending = true;
-                    window.requestAnimationFrame(() => {
-                        rafPending = false;
-                        revealInOrAboveViewport();
-                    });
-                },
-                { passive: true }
-            );
-        }
     }
 
     // Editorial Scroll Progress Bar (CSS Scroll-Driven Animation when supported) + Back-to-Top Pill
@@ -815,7 +625,9 @@
 
         const action = trigger.dataset.action;
 
-        if (action === "toggle-mobile-nav") {
+        if (action === "close-mobile-nav") {
+            setMobileNavOpen(false);
+        } else if (action === "toggle-mobile-nav") {
             const nav = document.getElementById("primary-nav");
             const nextState = !(nav && nav.classList.contains("is-open"));
             setMobileNavOpen(nextState);
@@ -862,18 +674,11 @@
                 }
                 if (targetHref) {
                     try {
-                        await fetch(markUrl, {
-                            method: "POST",
-                            credentials: "same-origin",
-                            headers: {
-                                "X-CSRFToken": getCsrfToken(),
-                                "X-Requested-With": "XMLHttpRequest",
-                            },
-                            body: formData,
-                        });
-                    } finally {
-                        navigateSmoothly(targetHref);
+                        await apiFetch(markUrl, {method: "POST", body: formData});
+                    } catch {
+                        // The destination remains available if marking the notice failed.
                     }
+                    navigateSmoothly(targetHref);
                 } else {
                     await performAjaxSwap(
                         markUrl,
@@ -966,8 +771,19 @@
     window.addEventListener("pageshow", revalidateOnPageShow);
 
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
+        const nav = document.querySelector("#primary-nav.is-open");
+        if (nav && event.key === "Tab" && !document.querySelector("dialog[open]")) {
+            const stops = [...nav.querySelectorAll('a[href],button:not(:disabled)')].filter(el => el.offsetWidth);
+            if (event.target === (event.shiftKey ? stops[0] : stops.at(-1))) {
+                event.preventDefault();
+                (event.shiftKey ? stops.at(-1) : stops[0]).focus();
+            }
+        }
+        if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
             setMobileNavOpen(false);
+            for (const menu of document.querySelectorAll("#user-menu.is-open, #notification-bell-wrapper.is-open")) {
+                menu.querySelector("[aria-expanded]")?.focus();
+            }
             const userMenu = document.getElementById("user-menu");
             if (userMenu) delete userMenu.dataset.pinnedOpen;
             setUserMenuOpen(false);
@@ -978,7 +794,6 @@
     function initCore() {
         initThemeSystem();
         initScrollReveal();
-        initUserMenuHoverIntent();
         initConfirmDialog();
         initEditorialScrollControls();
     }
@@ -992,11 +807,13 @@
     window.OBS = {
         getCsrfToken,
         apiFetch,
+        performAjaxSwap,
         showToast,
         redirectToLogin,
         prefersReducedMotion,
         navigateSmoothly,
         applyTheme,
         getCurrentTheme,
+        initScrollReveal,
     };
 })();

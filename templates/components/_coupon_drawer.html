@@ -8,14 +8,14 @@
                 </div>
                 <span class="coupon-applied-savings">You save &#8377;{{ discount_amount }} on this order</span>
             </div>
-            <form method="post" action="{% url 'orders:remove_coupon' %}" class="coupon-remove-form">
+            <form data-action="coupon" data-custom-submit method="post" action="{% url 'orders:remove_coupon' %}" class="coupon-remove-form">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ next_url }}">
                 <button type="submit" class="btn btn-secondary btn-sm coupon-remove-btn">Remove</button>
             </form>
         </div>
     {% else %}
-        <form method="post" action="{% url 'orders:apply_coupon' %}" class="coupon-apply-form">
+        <form data-action="coupon" data-custom-submit method="post" action="{% url 'orders:apply_coupon' %}" class="coupon-apply-form">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ next_url }}">
             <label for="{{ input_id|default:'promo-code-input' }}" class="sr-only">Promo code</label>
@@ -69,7 +69,7 @@
                                     Min. &#8377;{{ coupon.min_order_amount|floatformat:0 }}
                                 </button>
                             {% else %}
-                                <form method="post" action="{% url 'orders:apply_coupon' %}">
+                                <form data-action="coupon" data-custom-submit method="post" action="{% url 'orders:apply_coupon' %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{{ next_url }}">
                                     <input type="hidden" name="coupon_code" value="{{ coupon.code }}">

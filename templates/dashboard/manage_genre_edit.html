@@ -14,7 +14,7 @@
     <div class="panel manage-form-panel">
         <form method="post" action="{% url 'dashboard:manage_genre_edit' genre.pk %}" class="form-grid" novalidate>
             {% csrf_token %}
-            {% idempotency_token %}
+            {% idempotency_token 'dashboard:manage_genre_edit' genre.pk %}
             {% include "components/_form_errors.html" with form=form %}
 
             <div class="form-field">

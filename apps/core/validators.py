@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 
-PERSON_NAME_PATTERN = r"[A-Za-z][A-Za-z .\-]{1,59}"
+PERSON_NAME_PATTERN = r"[\p{L}][\p{L}\p{M} .'’\-]{1,59}"
 USERNAME_PATTERN = r"[a-zA-Z0-9_]{3,30}"
 INDIAN_MOBILE_PATTERN = r"(?:\+91[\s\-]?)?[6-9]\d{9}"
 INDIAN_PINCODE_PATTERN = r"[1-9][0-9]{5}"
@@ -15,7 +16,6 @@ CITY_STATE_PATTERN = r"[A-Za-z][A-Za-z ]{1,49}"
 UPI_ID_PATTERN = r"[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}"
 ISBN13_PATTERN = r"97[89][0-9\-\s]{10,16}"
 
-_PERSON_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z .\-]{1,59}$")
 _USERNAME_RE = re.compile(r"^[a-z0-9_]{3,30}$")
 _INDIAN_MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
 _INDIAN_PINCODE_RE = re.compile(r"^[1-9][0-9]{5}$")
@@ -26,12 +26,11 @@ _ISBN13_RE = re.compile(r"^97[89]\d{10}$")
 
 
 def validate_person_name(value: str) -> str:
-    """Validate a person or recipient name (letters, spaces, dots, hyphens; 2-60 chars)."""
-    cleaned = " ".join(str(value or "").split())
-    if not _PERSON_NAME_RE.match(cleaned) or sum(ch.isalpha() for ch in cleaned) < 2:
-        raise ValidationError(
-            "Name must be 2 to 60 characters using letters, spaces, dots, or hyphens only."
-        )
+    """Accept Unicode letters, combining marks and common name punctuation."""
+    cleaned = unicodedata.normalize("NFC", " ".join(str(value or "").split()))
+    if (not 2 <= len(cleaned) <= 60 or not cleaned[0].isalpha() or
+            any(unicodedata.category(ch)[0] not in {"L", "M"} and ch not in " .-'’" for ch in cleaned)):
+        raise ValidationError("Use 2 to 60 characters, starting with a letter.")
     return cleaned
 
 
@@ -145,6 +144,10 @@ def validate_isbn13(value: str) -> str:
     return compact
 
 
+MAX_BOOK_PRICE = Decimal("999999.99")
+MAX_LINE_QUANTITY = 100_000
+
+
 def validate_positive_price(value: Decimal | int | float | str) -> Decimal:
     """Validate that a book price is a positive decimal value."""
     try:
@@ -153,7 +156,7 @@ def validate_positive_price(value: Decimal | int | float | str) -> Decimal:
         raise ValidationError("Enter a valid price in rupees.") from exc
     if parsed <= Decimal("0.00"):
         raise ValidationError("Book price must be greater than zero.")
-    if parsed > Decimal("999999.99"):
+    if parsed > MAX_BOOK_PRICE:
         raise ValidationError("Book price cannot exceed ₹9,99,999.99.")
     return parsed.quantize(Decimal("0.01"))
 

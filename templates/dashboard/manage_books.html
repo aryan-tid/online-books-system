@@ -74,8 +74,8 @@
         </div>
         {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string %}
     {% else %}
-        {% url 'dashboard:manage_book_create' as create_book_url %}
-        {% include "components/_empty_state.html" with title="No matching editions found" description="Try clearing your search filters or add a new book to the catalogue." action_label="Add New Book" action_url=create_book_url %}
+        {% url 'dashboard:manage_books' as reset_url %}
+        {% include "components/_empty_state.html" with title="No matching editions found" description="Try a different title, author or ISBN." action_label="Clear filters" action_url=reset_url %}
     {% endif %}
 </section>
 {% endblock %}

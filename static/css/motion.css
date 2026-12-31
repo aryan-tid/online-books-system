@@ -172,36 +172,15 @@
     }
 }
 
-/* Lightweight Staggered Grid Entrance (non-blocking, safe without JS) */
-@media (scripting: enabled) {
-    [data-reveal] {
-        opacity: 0;
-        transform: translateY(8px);
-        transition:
-            opacity var(--duration-base) var(--ease-out),
-            transform var(--duration-base) var(--ease-out);
+/* Only animate after observation. Content stays visible if the callback never runs. */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes reveal-book {
+        from { opacity: 0.55; transform: translateY(var(--space-2)); }
+        to { opacity: 1; transform: none; }
     }
 
-    [data-reveal].is-revealed {
-        opacity: 1;
-        transform: none;
-    }
-
-    @supports (transition-delay: calc(sibling-index() * 0.1s)) {
-        [data-reveal-delay] {
-            transition-delay: min(185ms, calc((sibling-index() - 1) * 30ms));
-        }
-    }
-
-    @supports not (transition-delay: calc(sibling-index() * 0.1s)) {
-        [data-reveal-delay="1"] { transition-delay: 0ms; }
-        [data-reveal-delay="2"] { transition-delay: 35ms; }
-        [data-reveal-delay="3"] { transition-delay: 65ms; }
-        [data-reveal-delay="4"] { transition-delay: 95ms; }
-        [data-reveal-delay="5"] { transition-delay: 120ms; }
-        [data-reveal-delay="6"] { transition-delay: 145ms; }
-        [data-reveal-delay="7"] { transition-delay: 165ms; }
-        [data-reveal-delay="8"] { transition-delay: 185ms; }
+    [data-reveal].is-revealed:not(:focus-within) {
+        animation: reveal-book var(--duration-base) var(--ease-editorial);
     }
 }
 
@@ -226,15 +205,13 @@
 .btn-icon,
 .alpha-pill,
 .payment-option-card,
-.payment-modal-tab,
-.gateway-upi-pill {
+.payment-modal-tab {
     transition:
         transform var(--duration-fast) var(--ease-out),
         opacity var(--duration-fast) var(--ease-out),
         background-color var(--duration-fast) var(--ease-out),
         border-color var(--duration-fast) var(--ease-out),
-        color var(--duration-fast) var(--ease-out),
-        box-shadow var(--duration-fast) var(--ease-out);
+        color var(--duration-fast) var(--ease-out);
 }
 
 .nav-link {
@@ -273,8 +250,7 @@
 }
 
 .notification-bell-wrapper.is-open .notification-dropdown,
-.user-menu.is-open .user-dropdown,
-.user-menu:focus-within .user-dropdown {
+.user-menu.is-open .user-dropdown {
     transform: translateY(0) scale(1);
 }
 
@@ -430,32 +406,32 @@
     .order-timeline-step:nth-child(4) { animation-delay: 105ms; }
 }
 
-/* Universal Tactile Press Feedback (:active) across Desktop & Touch */
-.btn:active:not(:disabled),
-.nav-toggle:active,
-.nav-cart-icon-link:active,
-.avatar-trigger:active,
-.back-to-top-pill:active,
-.cart-inline-btn:active:not(:disabled),
-.cart-qty-btn:active:not(:disabled),
-.pagination-page:active,
-.filter-chip:active,
-.genre-badge-link:active,
-.promo-copy-btn:active,
-.library-tab:active,
-.status-pill-btn:active,
-.manage-tab:active,
-.btn-icon:active:not(:disabled),
-.alpha-pill:active,
-.payment-modal-tab:active,
-.gateway-upi-pill:active {
-    transform: scale(0.97);
-    transition-duration: var(--duration-tap);
-}
+@media (hover: none) and (pointer: coarse) {
+    .btn:active:not(:disabled),
+    .nav-toggle:active,
+    .nav-cart-icon-link:active,
+    .avatar-trigger:active,
+    .back-to-top-pill:active,
+    .cart-inline-btn:active:not(:disabled),
+    .cart-qty-btn:active:not(:disabled),
+    .pagination-page:active,
+    .filter-chip:active,
+    .genre-badge-link:active,
+    .promo-copy-btn:active,
+    .library-tab:active,
+    .status-pill-btn:active,
+    .manage-tab:active,
+    .btn-icon:active:not(:disabled),
+    .alpha-pill:active,
+    .payment-modal-tab:active {
+        transform: scale(0.97);
+        transition-duration: var(--duration-tap);
+    }
 
-.genre-pill-option:active .genre-pill-label {
-    transform: scale(0.97);
-    transition-duration: var(--duration-tap);
+    .genre-pill-option:active .genre-pill-label {
+        transform: scale(0.97);
+        transition-duration: var(--duration-tap);
+    }
 }
 
 /* ==========================================================================
@@ -478,9 +454,6 @@
         transform: scaleX(1);
     }
 
-    .user-menu:hover .user-dropdown {
-        transform: translateY(0) scale(1);
-    }
 
     .book-card:hover {
         border-color: var(--border-strong);
@@ -565,7 +538,7 @@
 
 /* ==========================================================================
    Accessibility Guardrail — Reduced Motion Fallback
-   Keep gentle opacity fades for comprehension; remove all movement/transforms.
+   Disable all incidental animation, including delayed transitions.
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
     html {
@@ -577,55 +550,9 @@
         animation: none;
     }
 
-    [data-reveal] {
-        opacity: 1;
-        transform: none;
-        transition: none;
-        transition-delay: 0ms;
-    }
-
-    .primary-nav,
-    .search-suggest-dropdown,
-    .notification-dropdown,
-    .user-dropdown,
-    .toast,
-    #confirm-dialog,
-    #payment-gateway-modal,
-    #confirm-dialog::backdrop,
-    #payment-gateway-modal::backdrop {
-        transform: none;
-        transition: opacity 150ms ease, visibility 150ms linear;
-    }
-
-    .book-card,
-    .book-cover-frame,
-    .hero-cover-card,
-    .swatch-card,
-    .btn,
-    .nav-toggle,
-    .nav-link::after,
-    .nav-cart-dot,
-    .scroll-progress-bar,
-    .back-to-top-pill,
-    .bookmark-icon,
-    .filter-chip,
-    .genre-badge-link,
-    .promo-copy-btn,
-    .cart-inline-btn,
-    .cart-qty-btn,
-    .library-tab,
-    .status-pill-btn,
-    .manage-tab,
-    .btn-icon,
-    .alpha-pill,
-    .payment-option-card,
-    .payment-modal-tab,
-    .gateway-upi-pill {
-        transform: none;
-        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
-    }
-
-    .order-timeline-step {
-        animation: none;
+    *, *::before, *::after, dialog::backdrop {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
     }
 }

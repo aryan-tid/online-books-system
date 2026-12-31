@@ -1,0 +1,107 @@
+name: Django integrity checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_ENV: development
+      DATABASE_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+      - run: python -m pip check
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --noinput
+      - run: |
+          for file in static/js/*.js; do
+            node --check "$file" || exit 1
+          done
+      - run: shellcheck scripts/*.sh
+      - run: git diff --check
+      - name: Production deploy check and collectstatic
+        env:
+          DJANGO_ENV: production
+          DJANGO_DEBUG: "false"
+          DJANGO_SECRET_KEY: "ci-only-secret-key-with-at-least-fifty-distinct-chars-0123456789abcdef"
+          DJANGO_ALLOWED_HOSTS: "books.example.com"
+          DJANGO_CSRF_TRUSTED_ORIGINS: "https://books.example.com"
+          DATABASE_URL: "postgresql://postgres:test-only@127.0.0.1:5432/books"
+          CACHE_URL: "redis://127.0.0.1:6379/1"
+          DJANGO_TRUSTED_PROXY_COUNT: "1"
+        run: |
+          python manage.py check --deploy --fail-level WARNING
+          python manage.py collectstatic --noinput
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: books
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d books"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_ENV: development
+      DATABASE_URL: postgresql://postgres:test-only@127.0.0.1:5432/books
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+      - run: python -m pip check
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate --noinput
+      - run: python manage.py test --noinput
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_ENV: demo
+      DJANGO_DEBUG: "true"
+      DJANGO_ALLOWED_HOSTS: "127.0.0.1,localhost"
+      DATABASE_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+      - run: npm --prefix tests/browser install --no-audit --no-fund
+      - run: npx --prefix tests/browser playwright install --with-deps chromium
+      - name: Start isolated server and run Playwright smoke suite
+        run: |
+          python manage.py migrate --noinput
+          python manage.py load_demo_data
+          python manage.py runserver 127.0.0.1:8000 --noreload &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/ >/dev/null && break
+            sleep 0.5
+          done
+          OBS_BASE_URL=http://127.0.0.1:8000 npm --prefix tests/browser run test:smoke

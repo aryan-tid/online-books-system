@@ -1,33 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-cd "${REPO_ROOT}"
-
-if [[ "${EUID}" -eq 0 ]]; then
-  echo "WARNING: Running as root can leave root-owned files in staticfiles/ or media/." >&2
-  echo "         Prefer running as the app user (e.g. bash scripts/load_gcp_demo.sh)." >&2
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if [[ $EUID == 0 ]]; then
+    echo "Run the local demo as an unprivileged development user." >&2
+    exit 1
 fi
-
-PYTHON_BIN="${PYTHON_BIN:-}"
-if [[ -z "${PYTHON_BIN}" ]]; then
-  if [[ -x "${REPO_ROOT}/.venv/bin/python" ]]; then
-    PYTHON_BIN="${REPO_ROOT}/.venv/bin/python"
-  else
-    PYTHON_BIN="python3"
-  fi
-fi
-
-mkdir -p "${REPO_ROOT}/media"
-
-echo "==> Running Django database migrations..."
-"${PYTHON_BIN}" manage.py migrate --noinput
-
-echo "==> Collecting static assets..."
-"${PYTHON_BIN}" manage.py collectstatic --noinput
-
-echo "==> Loading reproducible demo dataset (offline, idempotent)..."
-"${PYTHON_BIN}" manage.py load_demo_data
-
-echo "==> GCP demo database initialization complete."
+python_bin="${PYTHON_BIN:-.venv/bin/python}"
+"$python_bin" manage.py shell -c 'from django.conf import settings; import sys; sys.exit(0 if settings.ALLOW_DEMO_DATA else "Demo loading requires local debug mode.")'
+"$python_bin" manage.py migrate --noinput
+"$python_bin" manage.py load_demo_data

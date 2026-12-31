@@ -5,28 +5,20 @@
         <div class="form-help">{{ order.order_date|date:"M j, Y, g:i a" }}</div>
         <div class="form-help">
             {% for item in order.items.all %}
-                {{ item.book.title }} (&times;{{ item.quantity }}){% if not forloop.last %}, {% endif %}
+                {{ item.book_title }} (&times;{{ item.quantity }}){% if not forloop.last %}, {% endif %}
             {% endfor %}
         </div>
     </td>
     <td data-label="Customer">
-        <strong>{{ order.user.display_name }}</strong>
-        <div class="form-help">{{ order.user.email }}</div>
+        <strong>{{ order.customer_name }}</strong>
+        <div class="form-help">{{ order.customer_email }}</div>
     </td>
     <td data-label="Total &amp; Payment" class="num-col">
         <strong>&#8377;{{ order.total_amount }}</strong>
         <div class="form-help">{{ order.get_payment_method_display }}{% if order.payment %} &middot; {{ order.payment.get_status_display }}{% endif %}</div>
     </td>
     <td data-label="Status">
-        {% if order.status == "DELIVERED" %}
-            {% include "components/_status_badge.html" with label=order.get_status_display variant="success" %}
-        {% elif order.status == "CANCELLED" %}
-            {% include "components/_status_badge.html" with label=order.get_status_display variant="danger" %}
-        {% elif order.status == "PROCESSING" or order.status == "SHIPPED" %}
-            {% include "components/_status_badge.html" with label=order.get_status_display variant="warning" %}
-        {% else %}
-            {% include "components/_status_badge.html" with label=order.get_status_display variant="neutral" %}
-        {% endif %}
+        {% include "components/_order_status_badge.html" with order=order %}
     </td>
     <td data-label="Fulfillment">
         {% if order.allowed_transitions %}
@@ -36,10 +28,13 @@
                     action="{% url 'dashboard:manage_order_status' order.pk %}"
                     data-ajax-form
                     data-swap-target="#manage-order-{{ order.pk }}"
+                    data-confirm-title="Update order status"
+                    data-confirm="Advance order #{{ order.pk }}? This change cannot be reversed."
+                    data-confirm-ok="Update status"
                     class="manage-inline-form manage-order-status-form"
                 >
                     {% csrf_token %}
-                    {% idempotency_token %}
+                    {% idempotency_token 'dashboard:manage_order_status' order.pk %}
                     <label class="visually-hidden" for="order-status-{{ order.pk }}">Next status for Order #{{ order.pk }}</label>
                     <select id="order-status-{{ order.pk }}" name="status" class="form-control manage-status-select">
                         {% for opt in order.allowed_transitions %}
@@ -58,7 +53,7 @@
                     </button>
                 </form>
 
-                {% if order.status == "PLACED" or order.status == "PROCESSING" %}
+                {% if order.can_admin_cancel %}
                     <form
                         method="post"
                         action="{% url 'dashboard:manage_order_status' order.pk %}"
@@ -70,7 +65,7 @@
                         class="manage-inline-form"
                     >
                         {% csrf_token %}
-                        {% idempotency_token %}
+                        {% idempotency_token 'dashboard:manage_order_status' order.pk %}
                         <input type="hidden" name="status" value="CANCELLED">
                         <button
                             type="submit"

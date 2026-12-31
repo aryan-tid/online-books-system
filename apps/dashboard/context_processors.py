@@ -6,7 +6,7 @@ from typing import Any
 
 from django.http import HttpRequest
 
-from .models import Notification
+from .selectors import bell_context
 
 
 def notification_bell(request: HttpRequest) -> dict[str, Any]:
@@ -18,9 +18,4 @@ def notification_bell(request: HttpRequest) -> dict[str, Any]:
             "recent_notifications": [],
         }
 
-    recent = list(Notification.objects.filter(user=user).order_by("-created_at")[:8])
-    unread_count = Notification.objects.filter(user=user, is_read=False).count()
-    return {
-        "unread_notification_count": unread_count,
-        "recent_notifications": recent,
-    }
+    return bell_context(user)

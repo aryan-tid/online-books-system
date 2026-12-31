@@ -13,6 +13,8 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.testing import form_token
+
 from apps.catalogue.models import Author, Book, Genre
 from apps.dashboard.models import Notification
 from apps.dashboard.services import (
@@ -149,7 +151,7 @@ class AdminCatalogueAndStockTests(TestCase):
             {
                 "submission_token": stock_token,
                 "partial_mode": "books",
-                "stock": "3",
+                "stock": "3", "expected_stock": "12",
             },
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
@@ -166,7 +168,7 @@ class AdminCatalogueAndStockTests(TestCase):
 
         # Delete unpurchased book
         del_page = self.client.get(reverse("dashboard:manage_books"))
-        del_token = _extract_tokens(del_page.content.decode("utf-8"))[0]
+        del_token = form_token(del_page.content.decode(), reverse("dashboard:manage_book_delete", args=[created_book.pk]))
         del_res = self.client.post(
             reverse("dashboard:manage_book_delete", kwargs={"book_id": created_book.pk}),
             {"submission_token": del_token},
@@ -261,7 +263,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
 
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.DELIVERED)
-        self.assertEqual(order.payment.status, Payment.Status.COMPLETED)
+        self.assertEqual(order.payment.status, Payment.Status.SIMULATED)
 
         cust_notifs = list(
             Notification.objects.filter(user=self.customer, category=Notification.Category.ORDER).order_by("created_at")
@@ -285,34 +287,16 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         self.book.refresh_from_db()
         self.assertEqual(cancelled.status, Order.Status.CANCELLED)
         self.assertEqual(self.book.stock, 6)
-        self.assertEqual(cancelled.payment.status, Payment.Status.FAILED)
+        self.assertEqual(cancelled.payment.status, Payment.Status.REFUNDED)
 
         latest_notif = Notification.objects.filter(user=self.customer).first()
         self.assertIn("Cancelled", latest_notif.title)
 
-        # Rolling back CANCELLED -> PROCESSING re-deducts stock and restores UPI payment
-        restored = update_order_status(order.pk, Order.Status.PROCESSING)
+        for status in Order.Status.values:
+            with self.assertRaises(ValidationError):
+                update_order_status(order.pk, status)
         self.book.refresh_from_db()
-        self.assertEqual(restored.status, Order.Status.PROCESSING)
-        self.assertEqual(self.book.stock, 4)
-        self.assertEqual(restored.payment.status, Payment.Status.COMPLETED)
-        self.assertNotIn("Refunded", restored.payment.transaction_id)
-
-        # Rolling back DELIVERED -> PROCESSING keeps stock unchanged and notifies customer
-        delivered = update_order_status(order.pk, Order.Status.DELIVERED)
-        self.assertEqual(delivered.status, Order.Status.DELIVERED)
-        rolled_back = update_order_status(order.pk, Order.Status.PROCESSING)
-        self.book.refresh_from_db()
-        self.assertEqual(rolled_back.status, Order.Status.PROCESSING)
-        self.assertEqual(self.book.stock, 4)
-
-        # Cannot reactivate CANCELLED order if stock is no longer sufficient
-        update_order_status(order.pk, Order.Status.CANCELLED)
-        adjust_book_stock(self.book.pk, new_stock=1)
-        with self.assertRaises(ValidationError):
-            update_order_status(order.pk, Order.Status.PROCESSING)
-        order.refresh_from_db()
-        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(self.book.stock, 6)
 
     def test_csv_report_exports_for_orders_inventory_and_sales(self) -> None:
         add_to_cart(self.customer, self.book.pk, quantity=2)
@@ -336,7 +320,8 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
             self.assertTrue(res["Content-Type"].startswith("text/csv"))
             self.assertIn(f"{report_type}-report.csv", res["Content-Disposition"])
 
-            rows = list(csv.reader(StringIO(res.content.decode("utf-8"))))
+            self.assertTrue(res.streaming)
+            rows = list(csv.reader(StringIO(b"".join(res.streaming_content).decode("utf-8"))))
             self.assertGreaterEqual(len(rows), 2)
             self.assertIn(expected_header, rows[0])
             if report_type == "orders":
@@ -364,20 +349,20 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         self.assertTrue(tokens)
         mark_res = self.client.post(
             reverse("dashboard:notifications_mark_read"),
-            {"submission_token": tokens[0]},
+            {"submission_token": tokens[0], "mark_all": "1"},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(mark_res.status_code, 200)
         self.assertEqual(Notification.objects.filter(user=self.customer, is_read=False).count(), 0)
         self.assertIn("All notifications marked as read.", mark_res.headers.get("X-Toast-Message", ""))
 
-        # Replaying consumed token does not error
+        # Replays are rejected without touching later notifications
         replay_res = self.client.post(
             reverse("dashboard:notifications_mark_read"),
-            {"submission_token": tokens[0]},
+            {"submission_token": tokens[0], "mark_all": "1"},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
-        self.assertEqual(replay_res.status_code, 200)
+        self.assertEqual(replay_res.status_code, 409)
 
     def test_user_role_toggle_and_self_demotion_guard(self) -> None:
         self.client.login(username="admin", password="Admin@12345")
@@ -404,7 +389,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
             {"submission_token": token_2, "role": User.Role.CUSTOMER},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
-        self.assertEqual(self_demote.status_code, 422)
+        self.assertEqual(self_demote.status_code, 409)
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_admin_role)
 
@@ -457,7 +442,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         self.assertEqual(edit_post.status_code, 200)
         extra_user.refresh_from_db()
         self.assertEqual(extra_user.last_name, "Desai")
-        self.assertEqual(extra_user.email, "meera.desai@booksystem.local")
+        self.assertEqual(extra_user.email, "extra@booksystem.local")
         self.assertTrue(extra_user.is_admin_role)
         self.assertEqual(extra_user.annual_reading_goal, 24)
 
@@ -487,7 +472,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
             {"submission_token": tokens[0]},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
-        self.assertEqual(self_del_res.status_code, 422)
+        self.assertEqual(self_del_res.status_code, 409)
         self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
 
         # User with existing order cannot be deleted
@@ -503,7 +488,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         # Delete extra_user cleanly via AJAX
         del_res = self.client.post(
             reverse("dashboard:manage_user_delete", kwargs={"user_id": extra_user.pk}),
-            {"submission_token": tokens[1]},
+            {"submission_token": form_token(users_html, reverse("dashboard:manage_user_delete", args=[extra_user.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(del_res.status_code, 200)
@@ -539,7 +524,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         ):
             form = AdminBookForm(data={**base_data, "cover_url": bad_url})
             self.assertFalse(form.is_valid(), f"Expected cover_url {bad_url!r} to be rejected")
-            self.assertIn("cover_url", form.errors)
+            self.assertIn("__all__", form.errors)
 
         gif_buf = BytesIO()
         Image.new("RGB", (10, 10)).save(gif_buf, format="GIF")
@@ -559,15 +544,25 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         self.assertFalse(big_form.is_valid())
         self.assertIn("cover_image", big_form.errors)
 
-        valid_form = AdminBookForm(data={**base_data, "cover_url": "https://example.com/cover.jpg"})
-        self.assertTrue(valid_form.is_valid(), valid_form.errors)
-        created = save_book_from_admin(valid_form.cleaned_data)
-        self.assertEqual(created.cover_url, "https://example.com/cover.jpg")
+        too_wide = BytesIO()
+        Image.new("RGB", (5001, 1)).save(too_wide, format="PNG")
+        for raw in (too_wide.getvalue(), b"invalid image", b"<svg/>"):
+            with self.subTest(raw_length=len(raw)):
+                uploaded = SimpleUploadedFile("cover.jpg", raw, content_type="image/jpeg")
+                invalid = AdminBookForm(data=base_data, files={"cover_image": uploaded})
+                self.assertIn("cover_image", invalid.errors)
 
-        cleared_form = AdminBookForm(data={**base_data, "cover_url": ""}, instance=created)
-        self.assertTrue(cleared_form.is_valid(), cleared_form.errors)
-        updated = save_book_from_admin(cleared_form.cleaned_data, book_id=created.pk)
-        self.assertTrue(updated.cover_url.startswith("data:image/svg+xml;base64,"))
+        remote = AdminBookForm(data={**base_data, "cover_url": "https://example.com/cover.jpg"})
+        self.assertFalse(remote.is_valid())
+        image = SimpleUploadedFile("odd.png", png_buf.getvalue() + b"trailing data", content_type="image/png")
+        valid_form = AdminBookForm(data=base_data, files={"cover_image": image})
+        self.assertTrue(valid_form.is_valid(), valid_form.errors)
+        normalized = valid_form.cleaned_data["cover_image"]
+        self.assertTrue(normalized.name.endswith(".jpg"))
+        self.assertNotIn(b"trailing data", normalized.read())
+        fallback = AdminBookForm(data=base_data)
+        self.assertTrue(fallback.is_valid(), fallback.errors)
+        self.assertTrue(save_book_from_admin(fallback.cleaned_data).cover_url.startswith("data:image/svg+xml;base64,"))
 
     def test_security_regressions_last_admin_open_redirect_csv_and_overview_stars(self) -> None:
         from apps.dashboard.selectors import _safe_csv_cell
@@ -582,14 +577,14 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
             reverse("dashboard:manage_user_role", kwargs={"user_id": 999999}),
             {"submission_token": token, "role": User.Role.CUSTOMER},
         )
-        self.assertEqual(missing_res.status_code, 404)
+        self.assertEqual(missing_res.status_code, 409)
 
         Notification.objects.create(user=self.admin, title="Test", message="Body")
         home_html = self.client.get(reverse("catalogue:home")).content.decode("utf-8")
         bell_token = _extract_tokens(home_html)[0]
         notif_res = self.client.post(
             reverse("dashboard:notifications_mark_read"),
-            {"submission_token": bell_token},
+            {"submission_token": bell_token, "mark_all": "1"},
             HTTP_REFERER="https://evil.example.com/steal",
         )
         self.assertRedirects(notif_res, reverse("catalogue:home"), fetch_redirect_response=False)
@@ -635,10 +630,9 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         # Assigned genre cannot be deleted
         assigned_genre = self.book.genre
         g_page_2 = self.client.get(reverse("dashboard:manage_genres")).content.decode("utf-8")
-        g_tokens_2 = _extract_tokens(g_page_2)
         blocked_g_del = self.client.post(
             reverse("dashboard:manage_genre_delete", kwargs={"genre_id": assigned_genre.pk}),
-            {"submission_token": g_tokens_2[-1]},
+            {"submission_token": form_token(g_page_2, reverse("dashboard:manage_genre_delete", args=[assigned_genre.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(blocked_g_del.status_code, 422)
@@ -649,7 +643,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         del_g_url = reverse("dashboard:manage_genre_delete", kwargs={"genre_id": new_genre.pk})
         del_g_res = self.client.post(
             del_g_url,
-            {"submission_token": _extract_tokens(g_page_3)[-1]},
+            {"submission_token": form_token(g_page_3, reverse("dashboard:manage_genre_delete", args=[new_genre.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(del_g_res.status_code, 200)
@@ -682,50 +676,34 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         a_page_2 = self.client.get(reverse("dashboard:manage_authors")).content.decode("utf-8")
         blocked_a_del = self.client.post(
             reverse("dashboard:manage_author_delete", kwargs={"author_id": assigned_author.pk}),
-            {"submission_token": _extract_tokens(a_page_2)[-1]},
+            {"submission_token": form_token(a_page_2, reverse("dashboard:manage_author_delete", args=[assigned_author.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(blocked_a_del.status_code, 422)
         self.assertTrue(Author.objects.filter(pk=assigned_author.pk).exists())
 
-        a_page_3 = self.client.get(reverse("dashboard:manage_authors")).content.decode("utf-8")
+        a_page_3 = self.client.get(reverse("dashboard:manage_authors"), {"q": new_author.name}).content.decode("utf-8")
         del_a_res = self.client.post(
             reverse("dashboard:manage_author_delete", kwargs={"author_id": new_author.pk}),
-            {"submission_token": _extract_tokens(a_page_3)[-1]},
+            {"submission_token": form_token(a_page_3, reverse("dashboard:manage_author_delete", args=[new_author.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(del_a_res.status_code, 200)
         self.assertFalse(Author.objects.filter(pk=new_author.pk).exists())
 
-    def test_admin_order_rollback_delivered_and_cancelled_via_manage_orders_view(self) -> None:
+    def test_delivered_order_is_final(self):
         add_to_cart(self.customer, self.book.pk, quantity=2)
-        order = place_order(
-            self.customer,
-            shipping_address="42 Archival Road, Pune 411001",
-            payment_method=Order.PaymentMethod.COD,
-        )
-        update_order_status(order.pk, Order.Status.DELIVERED)
+        order = place_order(self.customer, "42 Archival Road, Pune 411001", Order.PaymentMethod.COD)
+        for status in (Order.Status.PROCESSING, Order.Status.SHIPPED, Order.Status.DELIVERED):
+            update_order_status(order.pk, status)
+        for status in Order.Status.values:
+            with self.assertRaises(ValidationError):
+                update_order_status(order.pk, status)
         self.book.refresh_from_db()
         self.assertEqual(self.book.stock, 4)
-        self.assertEqual(Payment.objects.get(order=order).status, Payment.Status.COMPLETED)
-
-        self.client.login(username="admin", password="Admin@12345")
-        orders_html = self.client.get(reverse("dashboard:manage_orders")).content.decode("utf-8")
-        self.assertIn('<option value="PROCESSING">Processing</option>', orders_html)
-        token = _extract_tokens(orders_html)[0]
-
-        # DELIVERED -> PROCESSING via HTTP rolls back COD payment to PENDING without changing stock
-        res = self.client.post(
-            reverse("dashboard:manage_order_status", kwargs={"order_id": order.pk}),
-            {"submission_token": token, "status": Order.Status.PROCESSING},
-            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
-        )
-        self.assertEqual(res.status_code, 200)
-        order.refresh_from_db()
-        self.book.refresh_from_db()
-        self.assertEqual(order.status, Order.Status.PROCESSING)
-        self.assertEqual(self.book.stock, 4)
-        self.assertEqual(order.payment.status, Payment.Status.PENDING)
+        self.assertEqual(Payment.objects.get(order=order).status, Payment.Status.SIMULATED)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("dashboard:manage_orders")), "Finalized")
 
     def test_admin_book_mrp_validation_and_promotions_crud(self) -> None:
         from datetime import timedelta
@@ -760,22 +738,21 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
 
         # Create Coupon via Admin Console
         now = timezone.localtime().replace(second=0, microsecond=0)
-        tokens_1 = _extract_tokens(res.content.decode("utf-8"))
         create_coupon_res = self.client.post(
             reverse("dashboard:manage_coupon_create"),
             {
-                "submission_token": tokens_1[-1],
-                "code": "SPRING25",
-                "description": "Spring 25% off",
-                "visibility": Coupon.Visibility.PUBLIC,
-                "target_segment": PromoTargetSegment.ALL_USERS,
-                "discount_type": PromoDiscountType.PERCENTAGE,
-                "discount_value": "25.00",
-                "min_order_amount": "300.00",
-                "per_user_limit": 1,
-                "valid_from": now.strftime("%Y-%m-%dT%H:%M"),
-                "valid_until": (now + timedelta(days=15)).strftime("%Y-%m-%dT%H:%M"),
-                "is_active": "on",
+                "submission_token": form_token(res.content.decode(), reverse("dashboard:manage_coupon_create")),
+                "coupon-code": "SPRING25",
+                "coupon-description": "Spring 25% off",
+                "coupon-visibility": Coupon.Visibility.PUBLIC,
+                "coupon-target_segment": PromoTargetSegment.ALL_USERS,
+                "coupon-discount_type": PromoDiscountType.PERCENTAGE,
+                "coupon-discount_value": "25.00",
+                "coupon-min_order_amount": "300.00",
+                "coupon-per_user_limit": 1,
+                "coupon-valid_from": now.strftime("%Y-%m-%dT%H:%M"),
+                "coupon-valid_until": (now + timedelta(days=15)).strftime("%Y-%m-%dT%H:%M"),
+                "coupon-is_active": "on",
             },
         )
         self.assertEqual(create_coupon_res.status_code, 302)
@@ -788,15 +765,15 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
             reverse("dashboard:manage_offer_create"),
             {
                 "submission_token": _extract_tokens(res_2)[0],
-                "title": "Weekend Archive Deal",
-                "badge_text": "₹50 OFF",
-                "scope": Offer.Scope.ALL_BOOKS,
-                "target_segment": PromoTargetSegment.ALL_USERS,
-                "discount_type": PromoDiscountType.FIXED,
-                "discount_value": "50.00",
-                "valid_from": now.strftime("%Y-%m-%dT%H:%M"),
-                "valid_until": (now + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M"),
-                "is_active": "on",
+                "offer-title": "Weekend Archive Deal",
+                "offer-badge_text": "₹50 OFF",
+                "offer-scope": Offer.Scope.ALL_BOOKS,
+                "offer-target_segment": PromoTargetSegment.ALL_USERS,
+                "offer-discount_type": PromoDiscountType.FIXED,
+                "offer-discount_value": "50.00",
+                "offer-valid_from": now.strftime("%Y-%m-%dT%H:%M"),
+                "offer-valid_until": (now + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M"),
+                "offer-is_active": "on",
             },
         )
         self.assertEqual(create_offer_res.status_code, 302)
@@ -806,7 +783,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         res_3 = self.client.get(promos_url).content.decode("utf-8")
         toggle_res = self.client.post(
             reverse("dashboard:manage_offer_toggle", kwargs={"offer_id": offer.pk}),
-            {"submission_token": _extract_tokens(res_3)[1]},
+            {"submission_token": form_token(res_3, reverse("dashboard:manage_offer_toggle", args=[offer.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(toggle_res.status_code, 200)
@@ -816,7 +793,7 @@ class AdminOrderLifecycleAndNotificationsTests(TestCase):
         res_4 = self.client.get(promos_url).content.decode("utf-8")
         delete_res = self.client.post(
             reverse("dashboard:manage_offer_delete", kwargs={"offer_id": offer.pk}),
-            {"submission_token": _extract_tokens(res_4)[2]},
+            {"submission_token": form_token(res_4, reverse("dashboard:manage_offer_delete", args=[offer.pk]))},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(delete_res.status_code, 200)

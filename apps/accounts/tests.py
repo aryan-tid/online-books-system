@@ -9,6 +9,8 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.testing import form_token
+
 from apps.accounts.models import UserAddress
 from apps.accounts.services import (
     delete_user_address,
@@ -268,7 +270,7 @@ class AccountsViewTests(TestCase):
         create_res = self.client.post(
             reverse("accounts:save_address"),
             {
-                "submission_token": self._get_form_token(profile_url),
+                "submission_token": form_token(self.client.get(profile_url).content.decode(), reverse("accounts:save_address")),
                 "label": "Office",
                 "recipient_name": "Aarav Kulkarni",
                 "phone_number": "9123456789",
@@ -286,7 +288,7 @@ class AccountsViewTests(TestCase):
         self.client.post(
             reverse("accounts:save_address"),
             {
-                "submission_token": self._get_form_token(profile_url),
+                "submission_token": form_token(self.client.get(profile_url).content.decode(), reverse("accounts:save_address")),
                 "label": "Home",
                 "recipient_name": "Aarav Kulkarni",
                 "phone_number": "9123456789",
@@ -310,7 +312,7 @@ class AccountsViewTests(TestCase):
 
         self.client.post(
             reverse("accounts:set_default_address", kwargs={"address_id": home.pk}),
-            {"submission_token": self._get_form_token(profile_url)},
+            {"submission_token": form_token(self.client.get(profile_url).content.decode(), reverse("accounts:set_default_address", args=[home.pk]))},
         )
         home.refresh_from_db()
         office.refresh_from_db()
@@ -323,7 +325,7 @@ class AccountsViewTests(TestCase):
 
         self.client.post(
             reverse("accounts:delete_address", kwargs={"address_id": home.pk}),
-            {"submission_token": self._get_form_token(profile_url)},
+            {"submission_token": form_token(self.client.get(profile_url).content.decode(), reverse("accounts:delete_address", args=[home.pk]))},
         )
         self.assertFalse(UserAddress.objects.filter(pk=home.pk).exists())
 
@@ -331,7 +333,7 @@ class AccountsViewTests(TestCase):
         invalid_res = self.client.post(
             reverse("accounts:save_address"),
             {
-                "submission_token": self._get_form_token(profile_url),
+                "submission_token": form_token(self.client.get(profile_url).content.decode(), reverse("accounts:save_address")),
                 "label": "Campus Hostel",
                 "recipient_name": "Aarav Student",
                 "phone_number": "12",

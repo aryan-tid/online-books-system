@@ -6,7 +6,6 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
@@ -21,51 +20,30 @@ from apps.core.validators import (
     validate_person_name,
     validate_reading_goal,
 )
-from apps.orders.models import Coupon, Offer, Order, Payment, PromoDiscountType, PromoTargetSegment
+from apps.orders.models import Coupon, Offer, Order, Payment, PromoTargetSegment
+from apps.orders.validators import (
+    collect_coupon_field_errors,
+    collect_offer_scope_errors,
+    collect_promo_field_errors,
+)
 
-from .models import Notification
+from .models import Notification, OperationLog
 
 User = get_user_model()
 
-ACTIVE_ORDER_STATUSES = {
-    Order.Status.PLACED,
-    Order.Status.PROCESSING,
-    Order.Status.SHIPPED,
-    Order.Status.DELIVERED,
+ALLOWED_ORDER_TRANSITIONS = {
+    Order.Status.PLACED: (Order.Status.PROCESSING, Order.Status.CANCELLED),
+    Order.Status.PROCESSING: (Order.Status.SHIPPED, Order.Status.CANCELLED),
+    Order.Status.SHIPPED: (Order.Status.DELIVERED,),
 }
 
-ALLOWED_ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    Order.Status.PLACED: (
-        Order.Status.PROCESSING,
-        Order.Status.SHIPPED,
-        Order.Status.DELIVERED,
-        Order.Status.CANCELLED,
-    ),
-    Order.Status.PROCESSING: (
-        Order.Status.SHIPPED,
-        Order.Status.DELIVERED,
-        Order.Status.PLACED,
-        Order.Status.CANCELLED,
-    ),
-    Order.Status.SHIPPED: (
-        Order.Status.DELIVERED,
-        Order.Status.PROCESSING,
-        Order.Status.PLACED,
-        Order.Status.CANCELLED,
-    ),
-    Order.Status.DELIVERED: (
-        Order.Status.SHIPPED,
-        Order.Status.PROCESSING,
-        Order.Status.PLACED,
-        Order.Status.CANCELLED,
-    ),
-    Order.Status.CANCELLED: (
-        Order.Status.PLACED,
-        Order.Status.PROCESSING,
-        Order.Status.SHIPPED,
-        Order.Status.DELIVERED,
-    ),
-}
+
+def record_operation(actor, action, target_id, fields=(), *, delta=None, order_id=None):
+    """Record field names only. Never persist submitted credentials, addresses or email values."""
+    OperationLog.objects.create(
+        actor_id=actor.pk if actor else None, action=action, target_id=target_id,
+        fields=sorted(fields), stock_delta=delta, order_id=order_id,
+    )
 
 
 def notify_user(
@@ -92,11 +70,13 @@ def notify_admins(
     category: str = Notification.Category.SYSTEM,
 ) -> list[Notification]:
     """Create in-app notifications for all active administrators."""
-    admins = list(
-        User.objects.filter(is_active=True).filter(
-            Q(role=User.Role.ADMIN) | Q(is_staff=True)
-        )
-    )
+    admins = User.objects.filter(is_active=True).filter(Q(role=User.Role.ADMIN) | Q(is_superuser=True))
+    if category == Notification.Category.ORDER:
+        admins = admins.filter(
+            Q(is_superuser=True) | Q(user_permissions__codename="manage_orders")
+            | Q(groups__permissions__codename="manage_orders")
+        ).distinct()
+    admins = list(admins)
     if not admins:
         return []
     records = [
@@ -112,25 +92,30 @@ def notify_admins(
     return Notification.objects.bulk_create(records)
 
 
-def notify_book_stock_alert(book: Book) -> list[Notification]:
-    """Notify admins when a book reaches low-stock (<= 5) or out-of-stock (0)."""
-    edit_link = reverse("dashboard:manage_book_edit", kwargs={"book_id": book.pk})
-    if book.stock == 0:
+def notify_book_stock_alert(book: Book, previous_stock: int | None = None) -> list[Notification]:
+    """Notify admins when stock crosses downward into low-stock or out-of-stock."""
+    level = Book.stock_alert_level(book.stock)
+    if level is None:
+        return []
+    if previous_stock is not None:
+        previous_level = Book.stock_alert_level(previous_stock)
+        if book.stock >= previous_stock or (level == "low" and previous_level in {"low", "out"}):
+            return []
+    edit_link = reverse("dashboard:manage_books")
+    if level == "out":
         return notify_admins(
             title=f"Out of stock: {book.title}",
             message=f'"{book.title}" has reached 0 copies and needs restocking.',
             link=edit_link,
             category=Notification.Category.STOCK,
         )
-    if book.stock <= 5:
-        unit = "copy" if book.stock == 1 else "copies"
-        return notify_admins(
-            title=f"Low stock alert: {book.title}",
-            message=f'"{book.title}" has only {book.stock} {unit} left in inventory.',
-            link=edit_link,
-            category=Notification.Category.STOCK,
-        )
-    return []
+    unit = "copy" if book.stock == 1 else "copies"
+    return notify_admins(
+        title=f"Low stock alert: {book.title}",
+        message=f'"{book.title}" has only {book.stock} {unit} left in inventory.',
+        link=edit_link,
+        category=Notification.Category.STOCK,
+    )
 
 
 def mark_notification_read(user: Any, notification_id: int) -> bool:
@@ -202,7 +187,7 @@ def _resolve_genre(cleaned_data: dict[str, Any]) -> Genre:
 
 
 @transaction.atomic
-def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = None) -> Book:
+def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = None, *, actor=None) -> Book:
     """Create or update a catalogue Book record with auto-generated cover fallback."""
     author = _resolve_author(cleaned_data)
     genre = _resolve_genre(cleaned_data)
@@ -220,7 +205,8 @@ def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = Non
     book.isbn = cleaned_data["isbn"]
     book.price = cleaned_data["price"]
     book.mrp = cleaned_data.get("mrp")
-    book.stock = cleaned_data["stock"]
+    if book_id is None:
+        book.stock = validate_non_negative_stock(cleaned_data["stock"])
     book.page_count = cleaned_data["page_count"]
     book.publication_date = cleaned_data.get("publication_date")
     book.language = cleaned_data.get("language") or "English"
@@ -232,25 +218,18 @@ def save_book_from_admin(cleaned_data: dict[str, Any], book_id: int | None = Non
     elif cover_image_val:
         book.cover_image = cover_image_val
 
-    has_cover_url = "cover_url" in cleaned_data
-    cover_url = (cleaned_data.get("cover_url") or "").strip()
-    if cover_url:
-        book.cover_url = cover_url
-    elif has_cover_url or (not book.cover_image and not book.cover_url):
-        book.cover_url = (
-            ""
-            if book.cover_image
-            else build_book_cover_data_uri(
-                title=book.title,
-                author_name=author.name,
-                genre_slug=genre.slug,
-                genre_name=genre.name,
-                isbn=book.isbn,
-            )
+    if book.cover_image:
+        book.cover_url = ""
+    elif not book.cover_url.startswith("/static/images/covers/"):
+        book.cover_url = build_book_cover_data_uri(
+            title=book.title, author_name=author.name, genre_slug=genre.slug,
+            genre_name=genre.name, isbn=book.isbn,
         )
 
     book.save()
-    notify_book_stock_alert(book)
+    if book_id is None:
+        notify_book_stock_alert(book)
+    record_operation(actor, "book.edit" if book_id else "book.create", book.pk, cleaned_data, delta=book.stock if book_id is None else None)
     return book
 
 
@@ -260,10 +239,16 @@ def adjust_book_stock(
     *,
     new_stock: int | str | None = None,
     delta: int | str | None = None,
+    expected_stock: str | None = None,
+    actor=None,
 ) -> Book:
     """Atomically update book stock by exact count or relative delta."""
     book = Book.objects.select_for_update().get(pk=book_id)
+    if new_stock is not None and delta is not None:
+        raise ValidationError("Choose either a stock count or a relative change.")
     if new_stock is not None and str(new_stock).strip() != "":
+        if expected_stock is not None and expected_stock != str(book.stock):
+            raise ValidationError("Stock has changed. Review the current count before saving.")
         target_stock = validate_non_negative_stock(new_stock)
     elif delta is not None and str(delta).strip() != "":
         try:
@@ -274,14 +259,16 @@ def adjust_book_stock(
     else:
         raise ValidationError("Provide a stock quantity or adjustment amount.")
 
+    record_operation(actor, "stock.adjust", book.pk, ["stock"], delta=target_stock - book.stock)
+    previous_stock = book.stock
     book.stock = target_stock
     book.save(update_fields=["stock"])
-    notify_book_stock_alert(book)
+    notify_book_stock_alert(book, previous_stock)
     return book
 
 
 @transaction.atomic
-def delete_book_from_admin(book_id: int) -> str:
+def delete_book_from_admin(book_id: int, *, actor=None) -> str:
     """Delete a catalogue book if no customer orders reference it."""
     book = Book.objects.select_for_update().get(pk=book_id)
     if book.order_items.exists():
@@ -291,6 +278,7 @@ def delete_book_from_admin(book_id: int) -> str:
     title = book.title
     try:
         book.delete()
+        record_operation(actor, "book.delete", book_id)
     except ProtectedError as exc:
         raise ValidationError(
             f'"{title}" cannot be deleted because it is referenced by existing orders.'
@@ -298,70 +286,10 @@ def delete_book_from_admin(book_id: int) -> str:
     return title
 
 
-def _deduct_stock_for_reactivated_order(order: Order) -> None:
-    """Verify stock and re-deduct Book inventory when rolling back from CANCELLED."""
-    order_items = list(order.items.order_by("book_id"))
-    book_ids = [item.book_id for item in order_items]
-    locked_books = {
-        book.pk: book
-        for book in Book.objects.select_for_update().filter(pk__in=book_ids).order_by("pk")
-    }
-    for item in order_items:
-        book = locked_books[item.book_id]
-        if book.stock < item.quantity:
-            raise ValidationError(
-                f'Cannot restore Order #{order.pk}: only {book.stock} cop{"y" if book.stock == 1 else "ies"} of "{book.title}" in stock (needs {item.quantity}).'
-            )
-    for item in order_items:
-        book = locked_books[item.book_id]
-        book.stock -= item.quantity
-        book.save(update_fields=["stock"])
-
-
-def _sync_payment_on_admin_status_change(order: Order, previous_status: str, new_status: str) -> None:
-    """Keep Payment status consistent across cancellations, rollbacks, and deliveries."""
-    payment = Payment.objects.select_for_update().filter(order=order).first()
-    if payment is None:
-        return
-
-    if previous_status == Order.Status.CANCELLED and new_status in ACTIVE_ORDER_STATUSES:
-        if payment.transaction_id.endswith(" (Refunded)"):
-            payment.transaction_id = payment.transaction_id[: -len(" (Refunded)")]
-        elif payment.transaction_id == "CANCELLED":
-            payment.transaction_id = ""
-
-        if order.payment_method in {Order.PaymentMethod.UPI, Order.PaymentMethod.CARD}:
-            payment.status = Payment.Status.COMPLETED
-            payment.paid_at = payment.paid_at or timezone.now()
-        elif new_status == Order.Status.DELIVERED:
-            payment.status = Payment.Status.COMPLETED
-            payment.paid_at = payment.paid_at or timezone.now()
-        else:
-            payment.status = Payment.Status.PENDING
-            payment.paid_at = None
-        payment.save(update_fields=["status", "transaction_id", "paid_at"])
-        return
-
-    if new_status == Order.Status.DELIVERED and payment.status == Payment.Status.PENDING:
-        payment.status = Payment.Status.COMPLETED
-        payment.paid_at = timezone.now()
-        payment.save(update_fields=["status", "paid_at"])
-    elif (
-        previous_status == Order.Status.DELIVERED
-        and new_status != Order.Status.DELIVERED
-        and order.payment_method == Order.PaymentMethod.COD
-        and payment.status == Payment.Status.COMPLETED
-        and not payment.transaction_id
-    ):
-        payment.status = Payment.Status.PENDING
-        payment.paid_at = None
-        payment.save(update_fields=["status", "paid_at"])
-
-
 @transaction.atomic
-def update_order_status(order_id: int, new_status: str) -> Order:
-    """Update or roll back an order status atomically with strict stock & payment consistency."""
-    from apps.orders.services import restore_order_stock_and_cancel
+def update_order_status(order_id: int, new_status: str, *, actor=None) -> Order:
+    """Advance an order status atomically with strict stock & payment consistency."""
+    from apps.orders.services import lock_active_payment, restore_order_stock_and_cancel
 
     order = Order.objects.select_for_update().get(pk=order_id)
     normalized = str(new_status or "").strip().upper()
@@ -379,14 +307,17 @@ def update_order_status(order_id: int, new_status: str) -> Order:
         )
 
     if normalized == Order.Status.CANCELLED:
-        restore_order_stock_and_cancel(order)
+        order = restore_order_stock_and_cancel(order, actor=actor)
     else:
-        if previous_status == Order.Status.CANCELLED:
-            _deduct_stock_for_reactivated_order(order)
+        payment = lock_active_payment(order)
         order.status = normalized
         order.save(update_fields=["status"])
-        _sync_payment_on_admin_status_change(order, previous_status, normalized)
+        if normalized == Order.Status.DELIVERED and order.payment_method == Order.PaymentMethod.COD:
+            payment.status = Payment.Status.SIMULATED
+            payment.paid_at = timezone.now()
+            payment.save(update_fields=["status", "paid_at"])
 
+    record_operation(actor, f"order.{normalized.lower()}", order_id, ["status"], order_id=order_id)
     order_link = reverse("orders:order_detail", kwargs={"order_id": order.pk})
     status_label = order.get_status_display()
     notify_user(
@@ -399,16 +330,21 @@ def update_order_status(order_id: int, new_status: str) -> Order:
     return order
 
 
-def _lock_target_and_active_admins(target_user_id: int) -> tuple[Any, list[Any]]:
+def _lock_target_and_active_admins(actor: Any, target_user_id: int) -> tuple[Any, list[Any]]:
     """Lock target user and all active admins in deterministic pk order."""
     locked_rows = list(
         User.objects.select_for_update()
-        .filter(Q(pk=target_user_id) | (Q(is_active=True) & (Q(role=User.Role.ADMIN) | Q(is_staff=True))))
+        .filter(Q(pk__in=[actor.pk, target_user_id]) | (Q(is_active=True) & (Q(role=User.Role.ADMIN) | Q(is_superuser=True))))
         .order_by("pk")
     )
+    current = next((u for u in locked_rows if u.pk == actor.pk), None)
+    if not current or not current.is_admin_role or not current.has_perm("dashboard.manage_accounts"):
+        raise ValidationError("Account administration permission is required.")
     target = next((u for u in locked_rows if u.pk == target_user_id), None)
     if target is None:
         raise User.DoesNotExist("User not found.")
+    if target.protected_from(current):
+        raise ValidationError("This administrator account is protected. Use the administrative command line.")
     other_admins = [u for u in locked_rows if u.pk != target.pk and u.is_active and u.is_admin_role]
     return target, other_admins
 
@@ -416,12 +352,8 @@ def _lock_target_and_active_admins(target_user_id: int) -> tuple[Any, list[Any]]
 @transaction.atomic
 def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None = None) -> Any:
     """Switch a user between CUSTOMER and ADMIN roles while preventing self/last-admin demotion."""
-    target, other_admins = _lock_target_and_active_admins(target_user_id)
-    if new_role is None:
-        desired_role = User.Role.CUSTOMER if target.is_admin_role else User.Role.ADMIN
-    else:
-        desired_role = str(new_role).strip().upper()
-
+    target, other_admins = _lock_target_and_active_admins(acting_user, target_user_id)
+    desired_role = str(new_role or "").strip().upper()
     if desired_role not in User.Role.values:
         raise ValidationError("Invalid user role.")
 
@@ -432,10 +364,8 @@ def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None
         raise ValidationError("Cannot demote the last remaining administrator.")
 
     target.role = desired_role
-    target.is_staff = desired_role == User.Role.ADMIN
-    if desired_role != User.Role.ADMIN and target.is_superuser:
-        target.is_superuser = False
-    target.save(update_fields=["role", "is_staff", "is_superuser"])
+    target.save(update_fields=["role"])
+    record_operation(acting_user, "user.role", target.pk, ["role"])
 
     notify_user(
         target,
@@ -450,16 +380,11 @@ def toggle_user_role(acting_user: Any, target_user_id: int, new_role: str | None
 @transaction.atomic
 def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[str, Any]) -> Any:
     """Validate and update a user's profile, role, goal, and active status atomically."""
-    target, other_admins = _lock_target_and_active_admins(target_user_id)
+    target, other_admins = _lock_target_and_active_admins(acting_admin, target_user_id)
 
     first_name = validate_person_name(data.get("first_name", ""))
     raw_last = str(data.get("last_name") or "").strip()
     last_name = validate_person_name(raw_last) if raw_last else ""
-
-    email = str(data.get("email") or "").strip().lower()
-    validate_email(email)
-    if User.objects.filter(email__iexact=email).exclude(pk=target.pk).exists():
-        raise ValidationError("Another account already uses this email address.")
 
     role = str(data.get("role") or target.role).strip().upper()
     if role not in User.Role.values:
@@ -480,32 +405,26 @@ def update_user_from_admin(acting_admin: Any, target_user_id: int, data: dict[st
 
     target.first_name = first_name
     target.last_name = last_name
-    target.email = email
     target.role = role
-    target.is_staff = role == User.Role.ADMIN
-    if role != User.Role.ADMIN and target.is_superuser:
-        target.is_superuser = False
     target.annual_reading_goal = goal
     target.is_active = is_active
     target.save(
         update_fields=[
             "first_name",
             "last_name",
-            "email",
             "role",
-            "is_staff",
-            "is_superuser",
             "annual_reading_goal",
             "is_active",
         ]
     )
+    record_operation(acting_admin, "user.edit", target.pk, data)
     return target
 
 
 @transaction.atomic
 def delete_user_from_admin(acting_admin: Any, target_user_id: int) -> str:
     """Delete a non-self, non-last-admin user without existing orders."""
-    target, other_admins = _lock_target_and_active_admins(target_user_id)
+    target, other_admins = _lock_target_and_active_admins(acting_admin, target_user_id)
     if target.pk == acting_admin.pk:
         raise ValidationError("You cannot delete your own administrator account.")
 
@@ -521,6 +440,7 @@ def delete_user_from_admin(acting_admin: Any, target_user_id: int) -> str:
     username = target.username
     try:
         target.delete()
+        record_operation(acting_admin, "user.delete", target_user_id)
     except ProtectedError as exc:
         raise ValidationError(
             f'"{display}" is referenced by protected records and cannot be deleted.'
@@ -529,7 +449,7 @@ def delete_user_from_admin(acting_admin: Any, target_user_id: int) -> str:
 
 
 @transaction.atomic
-def save_genre_from_admin(cleaned_data: dict[str, Any], genre_id: int | None = None) -> Genre:
+def save_genre_from_admin(cleaned_data: dict[str, Any], genre_id: int | None = None, *, actor=None) -> Genre:
     """Create or update a catalogue Genre atomically with unique name & slug validation."""
     name = " ".join(str(cleaned_data.get("name") or "").split())
     if len(name) < 2 or sum(ch.isalpha() for ch in name) < 2:
@@ -550,11 +470,12 @@ def save_genre_from_admin(cleaned_data: dict[str, Any], genre_id: int | None = N
     genre.name = name
     genre.description = description
     genre.save()
+    record_operation(actor, "genre.edit" if genre_id else "genre.create", genre.pk, cleaned_data)
     return genre
 
 
 @transaction.atomic
-def delete_genre_from_admin(genre_id: int) -> str:
+def delete_genre_from_admin(genre_id: int, *, actor=None) -> str:
     """Delete a genre only if no books are currently assigned to it."""
     genre = Genre.objects.select_for_update().get(pk=genre_id)
     book_count = genre.books.count()
@@ -566,6 +487,7 @@ def delete_genre_from_admin(genre_id: int) -> str:
     name = genre.name
     try:
         genre.delete()
+        record_operation(actor, "genre.delete", genre_id)
     except ProtectedError as exc:
         raise ValidationError(
             f'"{name}" cannot be deleted because books reference it.'
@@ -573,32 +495,24 @@ def delete_genre_from_admin(genre_id: int) -> str:
     return name
 
 
-def _validate_promo_business_rules(cleaned_data: dict[str, Any]) -> None:
-    """Enforce domain invariants for Offer/Coupon discount, window, and targeting."""
-    discount_value = cleaned_data.get("discount_value")
-    if discount_value is None or discount_value <= 0:
-        raise ValidationError("Discount value must be greater than zero.")
-    if cleaned_data.get("discount_type") == PromoDiscountType.PERCENTAGE and discount_value > 100:
-        raise ValidationError("Percentage discount cannot exceed 100%.")
-    if cleaned_data["valid_until"] <= cleaned_data["valid_from"]:
-        raise ValidationError("End date/time must be after start date/time.")
-    if cleaned_data.get("target_segment") == PromoTargetSegment.SPECIFIC_USERS:
-        users = cleaned_data.get("allowed_users")
-        if not users or len(list(users)) == 0:
-            raise ValidationError("Specific Users targeting requires at least one user.")
+def _validate_promo_business_rules(cleaned_data: dict[str, Any], *, is_coupon: bool = False) -> None:
+    """Enforce shared domain invariants for Offer/Coupon discount, window, and targeting."""
+    errors = collect_promo_field_errors(cleaned_data)
+    if is_coupon:
+        errors.update(collect_coupon_field_errors(cleaned_data))
+    else:
+        errors.update(collect_offer_scope_errors(cleaned_data))
+    if errors:
+        raise ValidationError(errors)
 
 
 @transaction.atomic
-def save_offer_from_admin(cleaned_data: dict[str, Any], offer_id: int | None = None) -> Offer:
+def save_offer_from_admin(cleaned_data: dict[str, Any], offer_id: int | None = None, *, actor=None) -> Offer:
     """Create or update an Offer and its allowed_users M2M assignments atomically."""
-    _validate_promo_business_rules(cleaned_data)
+    _validate_promo_business_rules(cleaned_data, is_coupon=False)
     scope = cleaned_data["scope"]
     genre = cleaned_data.get("genre") if scope == Offer.Scope.GENRE else None
     book = cleaned_data.get("book") if scope == Offer.Scope.BOOK else None
-    if scope == Offer.Scope.GENRE and genre is None:
-        raise ValidationError("Choose a genre for a Genre-scoped offer.")
-    if scope == Offer.Scope.BOOK and book is None:
-        raise ValidationError("Choose a book for a Book-scoped offer.")
 
     offer = Offer.objects.select_for_update().get(pk=offer_id) if offer_id else Offer()
     offer.title = cleaned_data["title"].strip()
@@ -615,31 +529,34 @@ def save_offer_from_admin(cleaned_data: dict[str, Any], offer_id: int | None = N
     offer.save()
     allowed = cleaned_data.get("allowed_users") if offer.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
     offer.allowed_users.set(allowed or [])
+    record_operation(actor, "offer.edit" if offer_id else "offer.create", offer.pk, cleaned_data)
     return offer
 
 
 @transaction.atomic
-def toggle_offer_active(offer_id: int) -> Offer:
+def toggle_offer_active(offer_id: int, *, actor=None) -> Offer:
     """Toggle an Offer's active flag atomically."""
     offer = Offer.objects.select_for_update().get(pk=offer_id)
     offer.is_active = not offer.is_active
     offer.save(update_fields=["is_active"])
+    record_operation(actor, "offer.toggle", offer_id, ["is_active"])
     return offer
 
 
 @transaction.atomic
-def delete_offer_from_admin(offer_id: int) -> str:
+def delete_offer_from_admin(offer_id: int, *, actor=None) -> str:
     """Delete an Offer record atomically."""
     offer = Offer.objects.select_for_update().get(pk=offer_id)
     title = offer.title
     offer.delete()
+    record_operation(actor, "offer.delete", offer_id)
     return title
 
 
 @transaction.atomic
-def save_coupon_from_admin(cleaned_data: dict[str, Any], coupon_id: int | None = None) -> Coupon:
+def save_coupon_from_admin(cleaned_data: dict[str, Any], coupon_id: int | None = None, *, actor=None) -> Coupon:
     """Create or update a Coupon and its allowed_users M2M assignments atomically."""
-    _validate_promo_business_rules(cleaned_data)
+    _validate_promo_business_rules(cleaned_data, is_coupon=True)
     code = str(cleaned_data["code"]).strip().upper()
     dup_qs = Coupon.objects.filter(code=code)
     if coupon_id:
@@ -658,35 +575,40 @@ def save_coupon_from_admin(cleaned_data: dict[str, Any], coupon_id: int | None =
     coupon.max_discount_amount = cleaned_data.get("max_discount_amount")
     coupon.usage_limit = cleaned_data.get("usage_limit")
     coupon.per_user_limit = cleaned_data.get("per_user_limit") or 1
+    if coupon.usage_limit is not None and coupon.usage_limit < coupon.used_count:
+        raise ValidationError("Usage limit cannot be lower than existing redemptions.")
     coupon.valid_from = cleaned_data["valid_from"]
     coupon.valid_until = cleaned_data["valid_until"]
     coupon.is_active = bool(cleaned_data.get("is_active", True))
     coupon.save()
     allowed = cleaned_data.get("allowed_users") if coupon.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
     coupon.allowed_users.set(allowed or [])
+    record_operation(actor, "coupon.edit" if coupon_id else "coupon.create", coupon.pk, cleaned_data)
     return coupon
 
 
 @transaction.atomic
-def toggle_coupon_active(coupon_id: int) -> Coupon:
+def toggle_coupon_active(coupon_id: int, *, actor=None) -> Coupon:
     """Toggle a Coupon's active flag atomically."""
     coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
     coupon.is_active = not coupon.is_active
     coupon.save(update_fields=["is_active"])
+    record_operation(actor, "coupon.toggle", coupon_id, ["is_active"])
     return coupon
 
 
 @transaction.atomic
-def delete_coupon_from_admin(coupon_id: int) -> str:
+def delete_coupon_from_admin(coupon_id: int, *, actor=None) -> str:
     """Delete a Coupon atomically (historical orders preserve NULL FK via SET_NULL)."""
     coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
     code = coupon.code
     coupon.delete()
+    record_operation(actor, "coupon.delete", coupon_id)
     return code
 
 
 @transaction.atomic
-def save_author_from_admin(cleaned_data: dict[str, Any], author_id: int | None = None) -> Author:
+def save_author_from_admin(cleaned_data: dict[str, Any], author_id: int | None = None, *, actor=None) -> Author:
     """Create or update a catalogue Author atomically with unique name validation."""
     name = " ".join(str(cleaned_data.get("name") or "").split())
     if len(name) < 2 or sum(ch.isalpha() for ch in name) < 2:
@@ -707,11 +629,12 @@ def save_author_from_admin(cleaned_data: dict[str, Any], author_id: int | None =
     author.name = name
     author.bio = bio
     author.save()
+    record_operation(actor, "author.edit" if author_id else "author.create", author.pk, cleaned_data)
     return author
 
 
 @transaction.atomic
-def delete_author_from_admin(author_id: int) -> str:
+def delete_author_from_admin(author_id: int, *, actor=None) -> str:
     """Delete an author only if no books are currently assigned to them."""
     author = Author.objects.select_for_update().get(pk=author_id)
     book_count = author.books.count()
@@ -723,120 +646,9 @@ def delete_author_from_admin(author_id: int) -> str:
     name = author.name
     try:
         author.delete()
+        record_operation(actor, "author.delete", author_id)
     except ProtectedError as exc:
         raise ValidationError(
             f'"{name}" cannot be deleted because books reference this author.'
         ) from exc
     return name
-
-
-def _validate_promo_business_rules(cleaned_data: dict[str, Any]) -> None:
-    """Enforce domain invariants for Offer/Coupon discount, window, and targeting."""
-    discount_value = cleaned_data.get("discount_value")
-    if discount_value is None or discount_value <= 0:
-        raise ValidationError("Discount value must be greater than zero.")
-    if cleaned_data.get("discount_type") == PromoDiscountType.PERCENTAGE and discount_value > 100:
-        raise ValidationError("Percentage discount cannot exceed 100%.")
-    if cleaned_data["valid_until"] <= cleaned_data["valid_from"]:
-        raise ValidationError("End date/time must be after start date/time.")
-    if cleaned_data.get("target_segment") == PromoTargetSegment.SPECIFIC_USERS:
-        users = cleaned_data.get("allowed_users")
-        if not users or len(list(users)) == 0:
-            raise ValidationError("Specific Users targeting requires at least one user.")
-
-
-@transaction.atomic
-def save_offer_from_admin(cleaned_data: dict[str, Any], offer_id: int | None = None) -> Offer:
-    """Create or update an Offer and its allowed_users M2M assignments atomically."""
-    _validate_promo_business_rules(cleaned_data)
-    scope = cleaned_data["scope"]
-    genre = cleaned_data.get("genre") if scope == Offer.Scope.GENRE else None
-    book = cleaned_data.get("book") if scope == Offer.Scope.BOOK else None
-    if scope == Offer.Scope.GENRE and genre is None:
-        raise ValidationError("Choose a genre for a Genre-scoped offer.")
-    if scope == Offer.Scope.BOOK and book is None:
-        raise ValidationError("Choose a book for a Book-scoped offer.")
-
-    offer = Offer.objects.select_for_update().get(pk=offer_id) if offer_id else Offer()
-    offer.title = cleaned_data["title"].strip()
-    offer.badge_text = cleaned_data["badge_text"].strip()
-    offer.scope = scope
-    offer.genre = genre
-    offer.book = book
-    offer.target_segment = cleaned_data["target_segment"]
-    offer.discount_type = cleaned_data["discount_type"]
-    offer.discount_value = cleaned_data["discount_value"]
-    offer.valid_from = cleaned_data["valid_from"]
-    offer.valid_until = cleaned_data["valid_until"]
-    offer.is_active = bool(cleaned_data.get("is_active", True))
-    offer.save()
-    allowed = cleaned_data.get("allowed_users") if offer.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
-    offer.allowed_users.set(allowed or [])
-    return offer
-
-
-@transaction.atomic
-def toggle_offer_active(offer_id: int) -> Offer:
-    """Toggle an Offer's active flag atomically."""
-    offer = Offer.objects.select_for_update().get(pk=offer_id)
-    offer.is_active = not offer.is_active
-    offer.save(update_fields=["is_active"])
-    return offer
-
-
-@transaction.atomic
-def delete_offer_from_admin(offer_id: int) -> str:
-    """Delete an Offer record atomically."""
-    offer = Offer.objects.select_for_update().get(pk=offer_id)
-    title = offer.title
-    offer.delete()
-    return title
-
-
-@transaction.atomic
-def save_coupon_from_admin(cleaned_data: dict[str, Any], coupon_id: int | None = None) -> Coupon:
-    """Create or update a Coupon and its allowed_users M2M assignments atomically."""
-    _validate_promo_business_rules(cleaned_data)
-    code = str(cleaned_data["code"]).strip().upper()
-    dup_qs = Coupon.objects.filter(code=code)
-    if coupon_id:
-        dup_qs = dup_qs.exclude(pk=coupon_id)
-    if dup_qs.exists():
-        raise ValidationError("A coupon with this code already exists.")
-
-    coupon = Coupon.objects.select_for_update().get(pk=coupon_id) if coupon_id else Coupon()
-    coupon.code = code
-    coupon.description = cleaned_data["description"].strip()
-    coupon.visibility = cleaned_data["visibility"]
-    coupon.target_segment = cleaned_data["target_segment"]
-    coupon.discount_type = cleaned_data["discount_type"]
-    coupon.discount_value = cleaned_data["discount_value"]
-    coupon.min_order_amount = cleaned_data.get("min_order_amount") or 0
-    coupon.max_discount_amount = cleaned_data.get("max_discount_amount")
-    coupon.usage_limit = cleaned_data.get("usage_limit")
-    coupon.per_user_limit = cleaned_data.get("per_user_limit") or 1
-    coupon.valid_from = cleaned_data["valid_from"]
-    coupon.valid_until = cleaned_data["valid_until"]
-    coupon.is_active = bool(cleaned_data.get("is_active", True))
-    coupon.save()
-    allowed = cleaned_data.get("allowed_users") if coupon.target_segment == PromoTargetSegment.SPECIFIC_USERS else []
-    coupon.allowed_users.set(allowed or [])
-    return coupon
-
-
-@transaction.atomic
-def toggle_coupon_active(coupon_id: int) -> Coupon:
-    """Toggle a Coupon's active flag atomically."""
-    coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
-    coupon.is_active = not coupon.is_active
-    coupon.save(update_fields=["is_active"])
-    return coupon
-
-
-@transaction.atomic
-def delete_coupon_from_admin(coupon_id: int) -> str:
-    """Delete a Coupon atomically (historical orders preserve NULL FK via SET_NULL)."""
-    coupon = Coupon.objects.select_for_update().get(pk=coupon_id)
-    code = coupon.code
-    coupon.delete()
-    return code

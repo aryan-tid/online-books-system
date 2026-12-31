@@ -5,6 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/orders.css' %}">
+<link rel="stylesheet" href="{% static 'css/checkout.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -12,7 +13,7 @@
     <div class="section-header">
         <div>
             <h1>Checkout</h1>
-            <p class="section-subtitle">Choose your delivery address and complete payment securely.</p>
+            <p class="section-subtitle">Academic demo. All payment methods are simulated. No money will be collected.</p>
         </div>
         <a href="{% url 'orders:cart' %}" class="btn btn-secondary btn-sm">&larr; Back to Cart</a>
     </div>
@@ -28,7 +29,9 @@
                 data-custom-submit
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'orders:checkout' %}
+                <div id="checkout-feedback" class="field-error" tabindex="-1" role="alert" hidden></div>
+                <input type="hidden" name="quote" value="{{ quote }}">
                 <input type="hidden" name="expected_total" value="{{ total_amount }}">
                 <input type="hidden" name="coupon_code" value="{{ applied_coupon_code }}">
 
@@ -37,7 +40,7 @@
                 <div class="form-field">
                     <div class="checkout-section-head">
                         <span class="form-label">Delivery Address</span>
-                        <a href="{% url 'accounts:profile' %}#address-book" class="checkout-manage-link">Manage Address Book</a>
+                        <a href="{% url 'accounts:profile' %}#address-book-section" class="checkout-manage-link">Manage Address Book</a>
                     </div>
 
                     <div class="checkout-address-grid" role="radiogroup" aria-label="Select delivery address">
@@ -68,21 +71,8 @@
                         {% endfor %}
 
                         {% if not saved_addresses and user.address %}
-                            <label class="payment-option-card checkout-address-card" for="addr-choice-profile">
-                                <input
-                                    id="addr-choice-profile"
-                                    type="radio"
-                                    name="address_choice"
-                                    value="profile"
-                                    {% if form.address_choice.value == "profile" %}checked{% endif %}
-                                >
-                                <span class="checkout-address-content">
-                                    <span class="payment-option-title">Profile Address</span>
-                                    <span class="payment-option-desc">{{ user.address }}</span>
-                                </span>
-                            </label>
+                            <p class="form-help">Please enter your old profile address below to confirm the delivery details.</p>
                         {% endif %}
-
                         <label class="payment-option-card checkout-address-card" for="addr-choice-new">
                             <input
                                 id="addr-choice-new"
@@ -164,11 +154,11 @@
                                     <span class="payment-option-title">{{ choice.choice_label }}</span>
                                     <span class="payment-option-desc">
                                         {% if choice.data.value == "UPI" %}
-                                            Instant QR or UPI ID verification
+                                            Simulate a UPI transfer
                                         {% elif choice.data.value == "CARD" %}
-                                            Credit or debit card gateway
+                                            Simulate a card payment
                                         {% else %}
-                                            Pay upon archival parcel arrival
+                                            Simulate payment on delivery
                                         {% endif %}
                                     </span>
                                 </span>
@@ -182,56 +172,17 @@
 
                 <button id="checkout-submit-btn" type="submit" class="btn btn-primary summary-cta-full">
                     {% if form.payment_method.value == "COD" %}
-                        Place Order &mdash; &#8377;{{ total_amount }}
+                        Place Order &mdash; &#8377;<span data-payment-amount>{{ total_amount }}</span>
                     {% else %}
-                        Proceed to Pay &mdash; &#8377;{{ total_amount }}
+                        Simulate Payment &mdash; &#8377;<span data-payment-amount>{{ total_amount }}</span>
                     {% endif %}
                 </button>
+                <button type="button" id="stop-checkout" data-action="stop-checkout" class="btn btn-ghost" hidden>Stop waiting</button>
+                <a href="{% url 'orders:order_list' %}" class="checkout-manage-link">Check My Orders</a>
             </form>
         </div>
 
-        <aside class="cart-summary-card" aria-label="Itemized order summary">
-            <h2>Order Summary</h2>
-            <ul class="checkout-item-list">
-                {% for item in items %}
-                    <li class="checkout-item-row">
-                        <span class="checkout-item-name">
-                            {{ item.book.title }} &times; {{ item.quantity }}
-                        </span>
-                        <span class="checkout-item-amount">&#8377;{{ item.effective_sub_total }}</span>
-                    </li>
-                {% endfor %}
-            </ul>
-
-            {% include "components/_delivery_progress.html" %}
-            {% url 'orders:checkout' as checkout_next_url %}
-            {% include "components/_coupon_drawer.html" with next_url=checkout_next_url input_id="checkout-promo-input" %}
-
-            <div class="summary-rows">
-                <div class="summary-row">
-                    <span>Items</span>
-                    <span>{{ cart_count }} item{{ cart_count|pluralize }}</span>
-                </div>
-                <div class="summary-row">
-                    <span>Merchandise Subtotal</span>
-                    <span>&#8377;{{ subtotal_amount }}</span>
-                </div>
-                {% if discount_amount > 0 %}
-                    <div class="summary-row summary-row--discount">
-                        <span>Promo Discount{% if applied_coupon %} ({{ applied_coupon.code }}){% endif %}</span>
-                        <span>&minus;&#8377;{{ discount_amount }}</span>
-                    </div>
-                {% endif %}
-                <div class="summary-row">
-                    <span>Archival Delivery</span>
-                    <span>{% if delivery_fee <= 0 %}Free{% else %}&#8377;{{ delivery_fee }}{% endif %}</span>
-                </div>
-                <div class="summary-row summary-row--total">
-                    <span>Total Payable</span>
-                    <span>&#8377;{{ total_amount }}</span>
-                </div>
-            </div>
-        </aside>
+        {% include "orders/_checkout_summary.html" %}
     </div>
 </section>
 
@@ -244,7 +195,7 @@
                 <div class="payment-modal-pill">
                     <span>{{ cart_count }} item{{ cart_count|pluralize }}</span>
                     <span>&middot;</span>
-                    <strong>&#8377;{{ total_amount }}</strong>
+                    <strong>&#8377;<span data-payment-amount>{{ total_amount }}</span></strong>
                 </div>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" data-action="close-payment-modal" aria-label="Close payment gateway">
@@ -254,7 +205,7 @@
 
         <div class="payment-modal-tabs" role="tablist" aria-label="Payment gateway mode">
             <button id="gateway-tab-upi" type="button" class="payment-modal-tab is-active" data-action="switch-gateway-tab" data-mode="UPI" role="tab" aria-selected="true" aria-controls="gateway-panel-upi" tabindex="0">
-                UPI / QR
+                UPI
             </button>
             <button id="gateway-tab-card" type="button" class="payment-modal-tab" data-action="switch-gateway-tab" data-mode="CARD" role="tab" aria-selected="false" aria-controls="gateway-panel-card" tabindex="-1">
                 Credit / Debit Card
@@ -262,134 +213,26 @@
         </div>
 
         <div id="gateway-panel-upi" class="payment-modal-panel is-active" role="tabpanel" aria-labelledby="gateway-tab-upi">
-            <div class="gateway-qr-row">
-                <div class="gateway-qr-box" aria-hidden="true">
-                    <svg viewBox="0 0 64 64" class="gateway-qr-svg" fill="currentColor">
-                        <rect x="4" y="4" width="20" height="20" rx="2"/>
-                        <rect x="8" y="8" width="12" height="12" class="qr-cutout"/>
-                        <rect x="11" y="11" width="6" height="6"/>
-                        <rect x="40" y="4" width="20" height="20" rx="2"/>
-                        <rect x="44" y="8" width="12" height="12" class="qr-cutout"/>
-                        <rect x="47" y="11" width="6" height="6"/>
-                        <rect x="4" y="40" width="20" height="20" rx="2"/>
-                        <rect x="8" y="44" width="12" height="12" class="qr-cutout"/>
-                        <rect x="11" y="47" width="6" height="6"/>
-                        <rect x="28" y="8" width="6" height="6"/>
-                        <rect x="28" y="20" width="6" height="6"/>
-                        <rect x="28" y="28" width="8" height="8"/>
-                        <rect x="40" y="28" width="6" height="6"/>
-                        <rect x="52" y="28" width="8" height="8"/>
-                        <rect x="28" y="42" width="6" height="6"/>
-                        <rect x="40" y="40" width="10" height="6"/>
-                        <rect x="48" y="50" width="12" height="10"/>
-                        <rect x="34" y="52" width="8" height="8"/>
-                    </svg>
-                </div>
-                <div class="gateway-qr-copy">
-                    <strong>Scan QR with any UPI App</strong>
-                    <span class="form-help">Or choose a quick app &amp; enter your UPI ID below.</span>
-                    <div class="gateway-upi-apps">
-                        <button type="button" class="gateway-upi-pill" data-action="select-upi-app" data-upi-suffix="@okicici">GPay</button>
-                        <button type="button" class="gateway-upi-pill" data-action="select-upi-app" data-upi-suffix="@ybl">PhonePe</button>
-                        <button type="button" class="gateway-upi-pill" data-action="select-upi-app" data-upi-suffix="@paytm">Paytm</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-field">
-                <label for="gateway-upi-id" class="form-label">UPI ID</label>
-                <input
-                    id="gateway-upi-id"
-                    type="text"
-                    class="form-control"
-                    value="reader@okicici"
-                    placeholder="username@bank"
-                    pattern="[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}"
-                    maxlength="64"
-                    required
-                >
-            </div>
-
+            <p>Demo UPI transfer. No bank account will be charged.</p>
             <button type="button" class="btn btn-primary summary-cta-full" data-action="authorize-gateway-payment" data-mode="UPI">
-                Verify &amp; Pay &#8377;{{ total_amount }}
+                Simulate UPI payment of &#8377;<span data-payment-amount>{{ total_amount }}</span>
             </button>
         </div>
-
         <div id="gateway-panel-card" class="payment-modal-panel" role="tabpanel" aria-labelledby="gateway-tab-card" hidden>
-            <div class="form-field">
-                <label for="gateway-card-number" class="form-label">Card Number</label>
-                <input
-                    id="gateway-card-number"
-                    type="text"
-                    class="form-control"
-                    value="4111 2222 3333 1111"
-                    placeholder="4111 2222 3333 1111"
-                    autocomplete="cc-number"
-                    inputmode="numeric"
-                    minlength="16"
-                    maxlength="19"
-                    required
-                >
-            </div>
-            <div class="checkout-form-row">
-                <div class="form-field">
-                    <label for="gateway-card-expiry" class="form-label">Expiry (MM/YY)</label>
-                    <input
-                        id="gateway-card-expiry"
-                        type="text"
-                        class="form-control"
-                        value="12/28"
-                        placeholder="12/28"
-                        autocomplete="cc-exp"
-                        inputmode="numeric"
-                        pattern="(0[1-9]|1[0-2])\/\d{2}"
-                        minlength="5"
-                        maxlength="5"
-                        required
-                    >
-                </div>
-                <div class="form-field">
-                    <label for="gateway-card-cvv" class="form-label">CVV</label>
-                    <input
-                        id="gateway-card-cvv"
-                        type="password"
-                        class="form-control"
-                        value="123"
-                        placeholder="123"
-                        autocomplete="cc-csc"
-                        inputmode="numeric"
-                        pattern="\d{3,4}"
-                        minlength="3"
-                        maxlength="4"
-                        required
-                    >
-                </div>
-            </div>
-            <div class="form-field">
-                <label for="gateway-card-name" class="form-label">Cardholder Name</label>
-                <input
-                    id="gateway-card-name"
-                    type="text"
-                    class="form-control"
-                    value="{{ user.display_name }}"
-                    placeholder="Name on card"
-                    autocomplete="cc-name"
-                    minlength="2"
-                    maxlength="60"
-                    required
-                >
-            </div>
-
+            <p>Demo card payment. No card details are needed.</p>
             <button type="button" class="btn btn-primary summary-cta-full" data-action="authorize-gateway-payment" data-mode="CARD">
-                Pay &#8377;{{ total_amount }} Securely
+                Simulate card payment of &#8377;<span data-payment-amount>{{ total_amount }}</span>
             </button>
         </div>
-
         <div id="gateway-processing-state" class="gateway-processing is-hidden" role="status" aria-live="polite">
             <span class="gateway-spinner" aria-hidden="true"></span>
-            <strong>Authorizing payment with bank...</strong>
-            <span class="form-help">Please do not refresh or close this window.</span>
+            <strong>Recording simulated payment…</strong>
+            <span class="form-help">Closing stops waiting. Check My Orders before trying again.</span>
         </div>
     </div>
 </dialog>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/checkout.js' %}" defer nonce="{{ csp_nonce }}"></script>
 {% endblock %}

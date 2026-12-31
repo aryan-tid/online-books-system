@@ -1,589 +1,301 @@
 #!/usr/bin/env bash
+# Dedicated Ubuntu/Debian VM. Publish only a verified TLS virtual host.
 set -euo pipefail
+umask 027
+export LC_ALL=C
+source_dir="$(cd "$(dirname "$0")/.." && pwd)"
+domain="" email="" admin_email="" username=admin first=Store last="" interactive=true
+password="${OBS_ADMIN_PASSWORD:-}"
+unset OBS_ADMIN_PASSWORD
 
-# ==============================================================================
-# Online Books System — GCP VM Automated Installer (Ubuntu / Debian)
-# Installs system dependencies, configures PostgreSQL, Python .venv, Gunicorn
-# systemd service, Nginx reverse proxy for a chosen domain, optional HTTPS
-# via Let's Encrypt Certbot, and loads the reproducible demo dataset.
-# ==============================================================================
-
-SERVICE_NAME="online-books-system"
-DB_NAME="online_books_system"
-DB_USER="obs_user"
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-
-DOMAIN=""
-SSL_EMAIL=""
-SKIP_SSL="false"
-SKIP_DEMO="false"
-AUTO_YES="false"
-ADMIN_EMAIL=""
-ADMIN_USERNAME=""
-ADMIN_FIRST_NAME=""
-ADMIN_LAST_NAME=""
-ADMIN_PASSWORD="${OBS_ADMIN_PASSWORD:-}"
-
-usage() {
-  cat <<EOF
-Usage: sudo bash scripts/install_gcp.sh [OPTIONS]
-
-Options:
-  --domain <host>            Domain name or public IP to host on (prompted if omitted)
-  --email <email>            Email address for Let's Encrypt SSL alerts (optional)
-  --admin-email <email>      Administrator account email (prompted if omitted)
-  --admin-username <name>    Administrator username (3-30 lowercase chars/digits/_)
-  --admin-first-name <name>  Administrator first name (prompted if omitted)
-  --admin-last-name <name>   Administrator last name (optional)
-  --skip-ssl                 Skip automatic Certbot HTTPS setup (serve HTTP only)
-  --skip-demo                Skip loading demo_data/*.json after migrations
-  -y, --yes                  Accept default prompts non-interactively
-  -h, --help                 Show this help message
-
-Environment:
-  OBS_ADMIN_PASSWORD         Optional admin password for non-interactive runs
-EOF
-}
-
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --domain)
-      DOMAIN="${2:-}"
-      shift 2
-      ;;
-    --email)
-      SSL_EMAIL="${2:-}"
-      shift 2
-      ;;
-    --admin-email)
-      ADMIN_EMAIL="${2:-}"
-      shift 2
-      ;;
-    --admin-username)
-      ADMIN_USERNAME="${2:-}"
-      shift 2
-      ;;
-    --admin-first-name)
-      ADMIN_FIRST_NAME="${2:-}"
-      shift 2
-      ;;
-    --admin-last-name)
-      ADMIN_LAST_NAME="${2:-}"
-      shift 2
-      ;;
-    --skip-ssl)
-      SKIP_SSL="true"
-      shift
-      ;;
-    --skip-demo)
-      SKIP_DEMO="true"
-      shift
-      ;;
-    -y|--yes)
-      AUTO_YES="true"
-      shift
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      usage
-      exit 1
-      ;;
-  esac
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+while (($#)); do
+    case "$1" in
+        --domain) domain="${2:?Missing domain}"; shift 2 ;;
+        --email) email="${2:?Missing certificate email}"; shift 2 ;;
+        --admin-email) admin_email="${2:?Missing administrator email}"; shift 2 ;;
+        --admin-username) username="${2:?Missing username}"; shift 2 ;;
+        --admin-first-name) first="${2:?Missing first name}"; shift 2 ;;
+        --admin-last-name) last="${2:?Missing last name}"; shift 2 ;;
+        --skip-demo) shift ;; # Always disabled.
+        -y|--yes) interactive=false; shift ;;
+        -h|--help)
+            echo "Usage: sudo bash scripts/install_gcp.sh --domain books.example.com --admin-email owner@example.com [--email address] [--admin-username name] [--admin-first-name name] [--admin-last-name name] [--yes]"
+            exit 0 ;;
+        *) fail "Unsupported option: $1. HTTPS is required." ;;
+    esac
 done
-
-if [[ "${EUID}" -ne 0 ]]; then
-  echo "ERROR: Please run this installer with sudo or as root:" >&2
-  echo "  sudo bash ${SCRIPT_DIR}/install_gcp.sh" >&2
-  exit 1
-fi
-
-if ! command -v apt-get >/dev/null 2>&1; then
-  echo "ERROR: This script supports Ubuntu/Debian systems with apt-get." >&2
-  exit 1
-fi
-
-APP_USER="${SUDO_USER:-}"
-if [[ -z "${APP_USER}" || "${APP_USER}" == "root" ]]; then
-  APP_USER="$(stat -c '%U' "${REPO_ROOT}")"
-fi
-if [[ -z "${APP_USER}" || "${APP_USER}" == "root" ]]; then
-  APP_USER="www-data"
-fi
-APP_GROUP="$(id -gn "${APP_USER}")"
-
-run_as_app() {
-  if [[ "${APP_USER}" == "root" ]]; then
-    "$@"
-  else
-    sudo -u "${APP_USER}" -H "$@"
-  fi
-}
-
-run_as_app_with_admin_env() {
-  if [[ "${APP_USER}" == "root" ]]; then
-    "$@"
-  else
-    sudo -u "${APP_USER}" --preserve-env=OBS_ADMIN_EMAIL,OBS_ADMIN_USERNAME,OBS_ADMIN_FIRST_NAME,OBS_ADMIN_LAST_NAME,OBS_ADMIN_PASSWORD -H "$@"
-  fi
-}
-
-sanitize_domain() {
-  local raw="$1"
-  raw="${raw#http://}"
-  raw="${raw#https://}"
-  raw="${raw%%/*}"
-  raw="$(echo "${raw}" | xargs)"
-  echo "${raw}"
-}
-
-is_ip_or_local() {
-  local host="$1"
-  [[ "${host}" == "localhost" || "${host}" == "127.0.0.1" || "${host}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
-}
-
-# 1. Interactive Prompts
-if [[ -z "${DOMAIN}" ]]; then
-  echo ""
-  echo "=== Leaf & Spine — GCP VM Deployment ==="
-  read -r -p "Enter the domain name (or VM public IP) to host on (e.g. books.example.com): " DOMAIN
-fi
-DOMAIN="$(sanitize_domain "${DOMAIN}")"
-
-if [[ -z "${DOMAIN}" || "${DOMAIN}" =~ [[:space:]] ]]; then
-  echo "ERROR: A valid domain name or IP address is required." >&2
-  exit 1
-fi
-
-echo ""
-echo "--- Store Administrator Account Setup ---"
-while [[ -z "${ADMIN_EMAIL}" || ! "${ADMIN_EMAIL}" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; do
-  if [[ -n "${ADMIN_EMAIL}" ]]; then
-    echo "Please enter a valid administrator email address." >&2
-  fi
-  if [[ "${AUTO_YES}" == "true" ]]; then
-    echo "ERROR: --admin-email is required in non-interactive mode." >&2
-    exit 1
-  fi
-  read -r -p "Admin email (e.g. admin@${DOMAIN}): " ADMIN_EMAIL
-done
-ADMIN_EMAIL="$(echo "${ADMIN_EMAIL}" | tr '[:upper:]' '[:lower:]' | xargs)"
-
-if [[ -z "${ADMIN_USERNAME}" ]]; then
-  if [[ "${AUTO_YES}" == "true" ]]; then
-    ADMIN_USERNAME="admin"
-  else
-    read -r -p "Admin username [admin]: " ADMIN_USERNAME
-    ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
-  fi
-fi
-ADMIN_USERNAME="$(echo "${ADMIN_USERNAME}" | tr '[:upper:]' '[:lower:]' | xargs)"
-while [[ ! "${ADMIN_USERNAME}" =~ ^[a-z0-9_]{3,30}$ ]]; do
-  echo "Username must be 3 to 30 lowercase letters, numbers, or underscores." >&2
-  if [[ "${AUTO_YES}" == "true" ]]; then
-    exit 1
-  fi
-  read -r -p "Admin username [admin]: " ADMIN_USERNAME
-  ADMIN_USERNAME="$(echo "${ADMIN_USERNAME:-admin}" | tr '[:upper:]' '[:lower:]' | xargs)"
-done
-
-while [[ -z "${ADMIN_FIRST_NAME}" || ! "${ADMIN_FIRST_NAME}" =~ ^[A-Za-z][A-Za-z\ .\-]{1,59}$ ]]; do
-  if [[ -n "${ADMIN_FIRST_NAME}" ]]; then
-    echo "First name must be 2-60 characters (letters, spaces, dots, or hyphens)." >&2
-  fi
-  if [[ "${AUTO_YES}" == "true" ]]; then
-    ADMIN_FIRST_NAME="Store"
-    break
-  fi
-  read -r -p "Admin first name: " ADMIN_FIRST_NAME
-done
-
-if [[ -z "${ADMIN_LAST_NAME}" && "${AUTO_YES}" != "true" ]]; then
-  read -r -p "Admin last name (optional): " ADMIN_LAST_NAME
-fi
-
-if [[ -z "${ADMIN_PASSWORD}" ]]; then
-  if [[ "${AUTO_YES}" == "true" ]]; then
-    echo "ERROR: Set OBS_ADMIN_PASSWORD when using --yes." >&2
-    exit 1
-  fi
-  while true; do
-    read -r -s -p "Admin password (min 8 chars): " ADMIN_PASSWORD
-    echo ""
-    if [[ ${#ADMIN_PASSWORD} -lt 8 ]]; then
-      echo "Password must be at least 8 characters." >&2
-      continue
+if $interactive; then
+    [[ -n $domain ]] || read -r -p "Public DNS name: " domain
+    [[ -n $admin_email ]] || read -r -p "Administrator email: " admin_email
+    if [[ -z $password ]]; then
+        read -r -s -p "Initial password (12+ characters, blank for existing installations): " password
+        echo
     fi
-    read -r -s -p "Confirm admin password: " ADMIN_PASSWORD_CONFIRM
-    echo ""
-    if [[ "${ADMIN_PASSWORD}" != "${ADMIN_PASSWORD_CONFIRM}" ]]; then
-      echo "Passwords do not match. Please try again." >&2
-      continue
-    fi
-    unset ADMIN_PASSWORD_CONFIRM
-    break
-  done
-elif [[ ${#ADMIN_PASSWORD} -lt 8 ]]; then
-  echo "ERROR: OBS_ADMIN_PASSWORD must be at least 8 characters." >&2
-  exit 1
 fi
-
-ENABLE_SSL="false"
-if [[ "${SKIP_SSL}" != "true" ]] && ! is_ip_or_local "${DOMAIN}"; then
-  if [[ "${AUTO_YES}" == "true" ]]; then
-    ENABLE_SSL="true"
-  else
-    read -r -p "Enable free HTTPS via Let's Encrypt Certbot for ${DOMAIN}? [Y/n]: " ssl_reply
-    ssl_reply="${ssl_reply:-Y}"
-    if [[ "${ssl_reply}" =~ ^[Yy]$ ]]; then
-      ENABLE_SSL="true"
-      if [[ -z "${SSL_EMAIL}" ]]; then
-        read -r -p "Enter email for Let's Encrypt renewal notices [${ADMIN_EMAIL}]: " SSL_EMAIL
-        SSL_EMAIL="${SSL_EMAIL:-${ADMIN_EMAIL}}"
-      fi
-    fi
-  fi
-fi
-
-LOAD_DEMO="true"
-if [[ "${SKIP_DEMO}" == "true" ]]; then
-  LOAD_DEMO="false"
-elif [[ "${AUTO_YES}" != "true" ]]; then
-  read -r -p "Load the reproducible demo bookstore dataset into PostgreSQL? [Y/n]: " demo_reply
-  demo_reply="${demo_reply:-Y}"
-  if [[ ! "${demo_reply}" =~ ^[Yy]$ ]]; then
-    LOAD_DEMO="false"
-  fi
-fi
-
-echo ""
-echo "==> Configuration summary:"
-echo "    Repository : ${REPO_ROOT}"
-echo "    App User   : ${APP_USER}:${APP_GROUP}"
-echo "    Domain     : ${DOMAIN}"
-echo "    Admin      : ${ADMIN_FIRST_NAME} (${ADMIN_EMAIL} / @${ADMIN_USERNAME})"
-echo "    HTTPS SSL  : ${ENABLE_SSL}"
-echo "    Load Demo  : ${LOAD_DEMO}"
-echo ""
-
-# 2. System Packages
-echo "==> Installing system dependencies..."
+email="${email:-$admin_email}"
+[[ ${#domain} -le 253 && $domain =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] || fail "Invalid public DNS name."
+[[ $email =~ ^[a-zA-Z0-9._%+-]+@[^[:space:]@]+$ && -n $admin_email ]] || fail "Provide valid email addresses."
+[[ $EUID == 0 ]] || fail "Run this installer with sudo."
+command -v apt-get >/dev/null || fail "Requires Ubuntu or Debian."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-APT_PACKAGES=(
-  python3
-  python3-venv
-  python3-pip
-  python3-dev
-  postgresql
-  postgresql-contrib
-  libpq-dev
-  nginx
-  build-essential
-  libjpeg-dev
-  libwebp-dev
-  zlib1g-dev
-  git
-  curl
-  openssl
-)
-if [[ "${ENABLE_SSL}" == "true" ]]; then
-  APT_PACKAGES+=(certbot python3-certbot-nginx)
-fi
-apt-get install -y "${APT_PACKAGES[@]}"
+apt-get update
+apt-get install -y python3 python3-venv postgresql nginx certbot redis-server openssl curl rsync
+python3 -c 'import sys; sys.exit(0 if (3,12) <= sys.version_info[:2] <= (3,14) else "Use Python 3.12–3.14.")'
 
-# 3. PostgreSQL Setup
-echo "==> Configuring PostgreSQL database (${DB_NAME})..."
-systemctl enable --now postgresql
-
-ENV_FILE="${REPO_ROOT}/.env"
-EXISTING_SECRET=""
-EXISTING_DB_PASS=""
-EXISTING_HSTS=""
-EXISTING_SSL_REDIRECT=""
-EXISTING_COOKIE_SECURE=""
-if [[ -f "${ENV_FILE}" ]]; then
-  EXISTING_SECRET="$(grep -E '^DJANGO_SECRET_KEY=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
-  EXISTING_HSTS="$(grep -E '^DJANGO_SECURE_HSTS_SECONDS=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
-  EXISTING_SSL_REDIRECT="$(grep -E '^DJANGO_SECURE_SSL_REDIRECT=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
-  EXISTING_COOKIE_SECURE="$(grep -E '^DJANGO_COOKIE_SECURE=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
-  EXISTING_DB_URL="$(grep -E '^DATABASE_URL=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)"
-  if [[ "${EXISTING_DB_URL}" =~ ^postgresql://[^:]+:([^@]+)@ ]]; then
-    EXISTING_DB_PASS="${BASH_REMATCH[1]}"
-  fi
-fi
-
-# Pure hex avoids special characters that break systemd EnvironmentFile, dotenv, or sed.
-DJANGO_SECRET="${EXISTING_SECRET:-$(openssl rand -hex 32)}"
-DB_PASS="${EXISTING_DB_PASS:-$(openssl rand -hex 24)}"
-HSTS_SECONDS="${EXISTING_HSTS:-300}"
-CERT_EXISTS="false"
-if [[ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]]; then
-  CERT_EXISTS="true"
-fi
-
-sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
-DO \$\$
+base=/opt/leaf-spine
+envfile=/etc/leaf-spine.env
+site=/etc/nginx/sites-available/online-books-system
+systemctl enable --now postgresql nginx
+for account in obs_migrate obs_runtime; do
+    if ! id "$account" >/dev/null 2>&1; then
+        useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$account"
+    fi
+done
+# Peer authentication on the local PostgreSQL socket. Never interpolate a password into SQL.
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'CREATE ROLE obs_migrate LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='obs_migrate') \gexec
+SELECT 'CREATE ROLE obs_runtime LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='obs_runtime') \gexec
+SELECT 'CREATE DATABASE online_books_system OWNER obs_migrate'
+ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname='online_books_system') \gexec
+\connect online_books_system
+DO $$
 BEGIN
-   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '${DB_USER}') THEN
-      CREATE ROLE ${DB_USER} WITH LOGIN PASSWORD '${DB_PASS}';
-   ELSE
-      ALTER ROLE ${DB_USER} WITH PASSWORD '${DB_PASS}';
-   END IF;
-END
-\$\$;
+    IF NOT EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND datdba='obs_migrate'::regrole) THEN
+        RAISE EXCEPTION 'Legacy database detected. Back up and migrate ownership to obs_migrate before deploying.';
+    END IF;
+END $$;
+REVOKE ALL ON DATABASE online_books_system FROM PUBLIC;
+GRANT CONNECT ON DATABASE online_books_system TO obs_runtime;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO obs_migrate;
+GRANT USAGE ON SCHEMA public TO obs_runtime;
 SQL
 
-if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${DB_NAME}'" | grep -q 1; then
-  sudo -u postgres createdb -O "${DB_USER}" "${DB_NAME}"
-fi
-sudo -u postgres psql -v ON_ERROR_STOP=1 -c "GRANT ALL PRIVILEGES ON DATABASE ${DB_NAME} TO ${DB_USER};"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "GRANT ALL ON SCHEMA public TO ${DB_USER};"
+# Install a new release without executing repository code as root.
+install -d -m 0755 "$base" "$base/releases" /var/lib/leaf-spine /var/www/leaf-acme
+install -d -m 0750 -o obs_runtime -g www-data /var/lib/leaf-spine/media
+release="$(mktemp -d "$base/releases/release.XXXXXXXX")"
+chown obs_migrate:obs_migrate "$release"
+chmod 0755 "$release"
+cd "$source_dir"
+rsync -rpog --exclude=__pycache__ --chmod=D755,F644 --chown=obs_migrate:obs_migrate \
+    apps config static templates manage.py requirements.txt "$release/"
+cd "$release"
+runuser -u obs_migrate -- python3 -m venv .venv
+runuser -u obs_migrate -- .venv/bin/python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt
+runuser -u obs_migrate -- .venv/bin/python -m pip check
 
-DATABASE_URL="postgresql://${DB_USER}:${DB_PASS}@127.0.0.1:5432/${DB_NAME}"
-
-# 4. Python Virtual Environment & Dependencies
-echo "==> Setting up Python virtual environment & pip packages..."
-cd "${REPO_ROOT}"
-chown -R "${APP_USER}:${APP_GROUP}" "${REPO_ROOT}"
-
-if [[ ! -x "${REPO_ROOT}/.venv/bin/python" ]]; then
-  run_as_app python3 -m venv "${REPO_ROOT}/.venv"
-fi
-run_as_app "${REPO_ROOT}/.venv/bin/pip" install --upgrade pip wheel
-run_as_app "${REPO_ROOT}/.venv/bin/pip" install -r "${REPO_ROOT}/requirements.txt"
-
-# 5. Write Production .env
-# Start with SSL redirect disabled until Certbot completes (prevents redirect loops before cert exists)
-INITIAL_SSL_REDIRECT="False"
-INITIAL_COOKIE_SECURE="False"
-INITIAL_CSRF_ORIGINS="http://${DOMAIN}"
-if [[ "${ENABLE_SSL}" == "true" ]]; then
-  INITIAL_CSRF_ORIGINS="https://${DOMAIN},http://${DOMAIN}"
-fi
-if [[ "${CERT_EXISTS}" == "true" ]]; then
-  INITIAL_SSL_REDIRECT="${EXISTING_SSL_REDIRECT:-True}"
-  INITIAL_COOKIE_SECURE="${EXISTING_COOKIE_SECURE:-True}"
-  if [[ "${INITIAL_SSL_REDIRECT}" == "True" ]]; then
-    INITIAL_CSRF_ORIGINS="https://${DOMAIN}"
-  fi
-fi
-
-echo "==> Writing ${ENV_FILE}..."
-cat > "${ENV_FILE}" <<EOF
-DJANGO_SECRET_KEY=${DJANGO_SECRET}
-DJANGO_DEBUG=False
-DJANGO_ALLOWED_HOSTS=${DOMAIN},localhost,127.0.0.1
-DJANGO_CSRF_TRUSTED_ORIGINS=${INITIAL_CSRF_ORIGINS}
-DJANGO_SECURE_SSL_REDIRECT=${INITIAL_SSL_REDIRECT}
-DJANGO_COOKIE_SECURE=${INITIAL_COOKIE_SECURE}
-DJANGO_CSP_ENFORCE=True
-DJANGO_TRUSTED_PROXY_COUNT=1
-# Start with 300s on initial HTTPS rollout, then ramp to 31536000
-DJANGO_SECURE_HSTS_SECONDS=${HSTS_SECONDS}
-DATABASE_URL=${DATABASE_URL}
-STATIC_URL=/static/
-MEDIA_URL=/media/
-EOF
-chown "${APP_USER}:${APP_GROUP}" "${ENV_FILE}"
-chmod 600 "${ENV_FILE}"
-
-# 6. Migrations, Static Assets & Demo Data
-echo "==> Running database migrations..."
-run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" migrate --noinput
-
-echo "==> Collecting static files..."
-run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" collectstatic --noinput
-
-export OBS_ADMIN_EMAIL="${ADMIN_EMAIL}"
-export OBS_ADMIN_USERNAME="${ADMIN_USERNAME}"
-export OBS_ADMIN_FIRST_NAME="${ADMIN_FIRST_NAME}"
-export OBS_ADMIN_LAST_NAME="${ADMIN_LAST_NAME}"
-export OBS_ADMIN_PASSWORD="${ADMIN_PASSWORD}"
-
-if [[ "${LOAD_DEMO}" == "true" ]]; then
-  echo "==> Loading reproducible demo dataset with your administrator account..."
-  run_as_app_with_admin_env "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" load_demo_data
+hsts_seconds=300 hsts_subdomains=False hsts_preload=False
+if [[ -f $envfile ]]; then
+    hsts_seconds="$(sed -n 's/^DJANGO_SECURE_HSTS_SECONDS=//p' "$envfile")"
+    hsts_subdomains="$(sed -n 's/^DJANGO_HSTS_INCLUDE_SUBDOMAINS=//p' "$envfile")"
+    hsts_preload="$(sed -n 's/^DJANGO_HSTS_PRELOAD=//p' "$envfile")"
+    [[ $hsts_seconds =~ ^[0-9]+$ && $hsts_subdomains =~ ^(True|False)$ && $hsts_preload =~ ^(True|False)$ ]] \
+        || fail "Invalid HSTS configuration in $envfile"
+    secret="$(sed -n 's/^DJANGO_SECRET_KEY=//p' "$envfile")"
+    [[ $secret =~ ^[a-f0-9]{96}$ ]] || fail "Invalid existing secret in $envfile"
 else
-  echo "==> Creating administrator account..."
-  run_as_app_with_admin_env "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" load_demo_data --admin-only
+    secret="$(openssl rand -hex 48)"
 fi
-
-unset OBS_ADMIN_PASSWORD ADMIN_PASSWORD
-
-mkdir -p "${REPO_ROOT}/media"
-chown -R "${APP_USER}:${APP_GROUP}" "${REPO_ROOT}/staticfiles" "${REPO_ROOT}/media"
-# Allow Nginx (www-data) to traverse repo path and serve staticfiles/media cleanly
-usermod -aG "${APP_GROUP}" www-data || true
-chmod g+rx "${REPO_ROOT}" "${REPO_ROOT}/staticfiles" "${REPO_ROOT}/media"
-if [[ -d "/home/${APP_USER}" && "${REPO_ROOT}" == "/home/${APP_USER}/"* ]]; then
-  chmod g+rx "/home/${APP_USER}" || true
-fi
-
-# 7. Systemd Service
-SYSTEMD_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
-echo "==> Creating systemd service at ${SYSTEMD_FILE}..."
-cat > "${SYSTEMD_FILE}" <<EOF
+# Use a dedicated Redis process with a private socket and no TCP listener.
+cat > /etc/systemd/system/leaf-cache.service <<'UNIT'
 [Unit]
-Description=Online Books System (Django + Gunicorn)
-After=network.target postgresql.service
-Requires=postgresql.service
-
+Description=Leaf and Spine rate-limit cache
 [Service]
-Type=exec
-User=${APP_USER}
-Group=www-data
-WorkingDirectory=${REPO_ROOT}
-EnvironmentFile=${ENV_FILE}
-ExecStart=${REPO_ROOT}/.venv/bin/gunicorn \\
-    --workers 3 \\
-    --timeout 60 \\
-    --bind 127.0.0.1:8000 \\
-    --access-logfile - \\
-    --error-logfile - \\
-    config.wsgi:application
-Restart=always
-RestartSec=5
+User=redis
+Group=obs_runtime
+RuntimeDirectory=leaf-cache
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/redis-server --port 0 --unixsocket /run/leaf-cache/redis.sock --unixsocketperm 770 --save "" --maxmemory 128mb --maxmemory-policy noeviction
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
 PrivateTmp=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now leaf-cache
+install -m 0600 /dev/null "$envfile.new"
+cat > "$envfile.new" <<EOF
+DJANGO_SECRET_KEY=$secret
+DJANGO_ENV=production
+DJANGO_DEBUG=False
+DJANGO_ALLOWED_HOSTS=$domain
+DJANGO_CSRF_TRUSTED_ORIGINS=https://$domain
+DJANGO_TRUSTED_PROXY_COUNT=1
+DJANGO_SECURE_HSTS_SECONDS=$hsts_seconds
+DJANGO_HSTS_INCLUDE_SUBDOMAINS=$hsts_subdomains
+DJANGO_HSTS_PRELOAD=$hsts_preload
+DATABASE_URL=postgresql:///online_books_system
+CACHE_URL=unix:///run/leaf-cache/redis.sock
+MEDIA_ROOT=/var/lib/leaf-spine/media
+EOF
+# Only generated values and the strictly validated DNS name are present.
+set -a
+# shellcheck source=/dev/null
+source "$envfile.new"
+set +a
+manage() { runuser -u obs_migrate -- .venv/bin/python manage.py "$@"; }
+manage check --deploy --fail-level WARNING
+manage collectstatic --noinput
+manage migrate --noinput
+OBS_ADMIN_EMAIL="$admin_email" OBS_ADMIN_USERNAME="$username" OBS_ADMIN_PASSWORD="$password" \
+    OBS_ADMIN_FIRST_NAME="$first" OBS_ADMIN_LAST_NAME="$last" manage bootstrap_admin
+unset password
+runuser -u postgres -- psql -X -d online_books_system -v ON_ERROR_STOP=1 <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO obs_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO obs_runtime;
+REVOKE INSERT, UPDATE, DELETE ON django_migrations, auth_permission, auth_group, auth_group_permissions FROM obs_runtime;
+-- Django removes dependent rows when an operator deletes a customer account.
+REVOKE INSERT, UPDATE ON accounts_user_groups, accounts_user_user_permissions FROM obs_runtime;
+REVOKE UPDATE, DELETE ON dashboard_operationlog, orders_orderitem FROM obs_runtime;
+REVOKE DELETE ON orders_order, orders_payment FROM obs_runtime;
+REVOKE INSERT ON otp_totp_totpdevice FROM obs_runtime;
+REVOKE UPDATE ON orders_order, orders_payment FROM obs_runtime;
+GRANT UPDATE(status, paid_at) ON orders_payment TO obs_runtime;
+GRANT UPDATE(status, coupon_id) ON orders_order TO obs_runtime;
+SQL
+chmod -R a+rX "$release"
+runuser -u obs_runtime -- .venv/bin/python manage.py shell -c \
+    'from django.core.cache import cache; from django.db import connection; connection.ensure_connection(); cache.set("ready",1,10); assert cache.get("ready")==1'
+mv "$envfile.new" "$envfile"
+ln -sfn "$release" "$base/current"
+unset DJANGO_SECRET_KEY secret
 
+if command -v ufw >/dev/null && grep -q 'Status: active' <<<"$(ufw status)"; then
+    ufw allow 'Nginx Full'
+fi
+# Before certificate issuance port 80 serves ACME challenges only.
+cat > "$site.new" <<EOF
+server {
+    listen 80;
+    server_name $domain;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/leaf-acme; }
+    location / { return 301 https://$domain\$request_uri; }
+}
+EOF
+if [[ ! -f $site || ! -f /etc/letsencrypt/live/$domain/fullchain.pem ]]; then
+    install -m 0644 "$site.new" "$site"
+    ln -sfn "$site" /etc/nginx/sites-enabled/online-books-system
+    nginx -t
+    systemctl reload nginx
+fi
+certbot certonly --non-interactive --agree-tos --webroot -w /var/www/leaf-acme \
+    --email "$email" -d "$domain" --cert-name "$domain" --keep-until-expiring \
+    --deploy-hook 'systemctl reload nginx'
+openssl x509 -in "/etc/letsencrypt/live/$domain/fullchain.pem" -noout -checkend 86400
+
+cat >> "$site.new" <<EOF
+server {
+    listen 443 ssl;
+    server_name $domain;
+    ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    if (\$host != "$domain") { return 421; }
+    client_max_body_size 3m;
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+    location ~ "^/static/(.+\.[0-9a-f]{12}\.(?:css|js|woff2|svg|png|jpe?g|webp|avif))$" {
+        alias $release/staticfiles/\$1;
+        add_header Cache-Control "public, max-age=2592000, immutable";
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location /static/ {
+        alias $release/staticfiles/;
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location /media/ {
+        alias /var/lib/leaf-spine/media/;
+        disable_symlinks on;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy sandbox always;
+        add_header Cross-Origin-Resource-Policy same-origin always;
+    }
+    proxy_set_header Host $domain;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    # One-time credentials can occur in the request path or login return URL.
+    location ~ ^/accounts/(password/reset|email/confirm|login)/ {
+        access_log off;
+        proxy_pass http://unix:/run/leaf-spine/web.sock;
+    }
+    location = /core/csp-report/ {
+        client_max_body_size 16k;
+        proxy_pass http://unix:/run/leaf-spine/web.sock;
+    }
+    location / { proxy_pass http://unix:/run/leaf-spine/web.sock; }
+}
+EOF
+cat > /etc/systemd/system/online-books-system.service <<EOF
+[Unit]
+Description=Leaf and Spine
+After=postgresql.service leaf-cache.service
+Requires=postgresql.service leaf-cache.service
+[Service]
+User=obs_runtime
+Group=www-data
+SupplementaryGroups=obs_runtime
+WorkingDirectory=$release
+EnvironmentFile=$envfile
+EnvironmentFile=-/etc/leaf-spine-mail.env
+RuntimeDirectory=leaf-spine
+RuntimeDirectoryMode=0750
+UMask=0027
+ExecStart=$release/.venv/bin/gunicorn --workers 3 --no-control-socket --timeout 60 --umask 007 --bind unix:/run/leaf-spine/web.sock config.wsgi:application
+ExecStartPre=$release/.venv/bin/python manage.py check --deploy --fail-level WARNING
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/leaf-spine/media
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+Restart=on-failure
 [Install]
 WantedBy=multi-user.target
 EOF
-
-systemctl daemon-reload
-systemctl enable "${SERVICE_NAME}.service"
-systemctl restart "${SERVICE_NAME}.service"
-
-# 8. Ensure modern MIME types (AVIF & Web Manifest) exist for X-Content-Type-Options: nosniff
-if [[ -f /etc/nginx/mime.types ]]; then
-  if ! grep -q 'image/avif' /etc/nginx/mime.types; then
-    sed -i 's|^}$|    image/avif avif;\n}|' /etc/nginx/mime.types
-  fi
-  if ! grep -q 'application/manifest+json' /etc/nginx/mime.types; then
-    sed -i 's|^}$|    application/manifest+json webmanifest;\n}|' /etc/nginx/mime.types
-  fi
-fi
-
-# 9. Nginx Reverse Proxy
-NGINX_AVAILABLE="/etc/nginx/sites-available/${SERVICE_NAME}"
-NGINX_ENABLED="/etc/nginx/sites-enabled/${SERVICE_NAME}"
-echo "==> Configuring Nginx for ${DOMAIN}..."
-cat > "${NGINX_AVAILABLE}" <<EOF
-server {
-    listen 80;
-    server_name ${DOMAIN};
-
-    client_max_body_size 10M;
-
-    # Compression for text, CSS, JS, JSON, SVG, and Web Manifest assets
-    gzip on;
-    gzip_vary on;
-    gzip_comp_level 5;
-    gzip_min_length 256;
-    gzip_types text/plain text/css application/javascript application/json image/svg+xml application/manifest+json;
-
-    # Baseline edge security headers (repeated inside locations that call add_header)
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()" always;
-
-    # Content-hashed static assets (ManifestStaticFilesStorage) are safe to cache immutably.
-    location ~* ^/static/.*\.[0-9a-f]{12}\.(css|js|woff2|svg|png|jpe?g|webp|avif)$ {
-        rewrite ^/static/(.*)$ /\$1 break;
-        root ${REPO_ROOT}/staticfiles;
-        expires 30d;
-        add_header Cache-Control "public, max-age=2592000, immutable";
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cross-Origin-Resource-Policy "same-origin" always;
-    }
-
-    # Unhashed static assets (manifest.webmanifest, cover images referenced directly) revalidate cleanly.
-    location /static/ {
-        alias ${REPO_ROOT}/staticfiles/;
-        expires 7d;
-        add_header Cache-Control "public, max-age=604800, must-revalidate";
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cross-Origin-Resource-Policy "same-origin" always;
-    }
-
-    location /media/ {
-        alias ${REPO_ROOT}/media/;
-        expires 7d;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cross-Origin-Resource-Policy "same-origin" always;
-        add_header Content-Security-Policy "sandbox" always;
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_redirect off;
-    }
-}
+cat > /etc/systemd/system/leaf-purge.service <<EOF
+[Unit]
+Description=Remove expired Leaf and Spine form receipts
+[Service]
+Type=oneshot
+User=obs_runtime
+WorkingDirectory=$release
+EnvironmentFile=$envfile
+ExecStart=$release/.venv/bin/python manage.py purge_submissions
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
 EOF
-
-ln -sf "${NGINX_AVAILABLE}" "${NGINX_ENABLED}"
-if [[ -L /etc/nginx/sites-enabled/default ]]; then
-  rm -f /etc/nginx/sites-enabled/default
-fi
-
+cat > /etc/systemd/system/leaf-purge.timer <<'UNIT'
+[Unit]
+Description=Daily Leaf and Spine receipt cleanup
+[Timer]
+OnCalendar=daily
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now leaf-purge.timer
+systemctl enable online-books-system
+systemctl restart online-books-system
+mv "$site.new" "$site"
+ln -sfn "$site" /etc/nginx/sites-enabled/online-books-system
 nginx -t
-systemctl enable nginx
 systemctl reload nginx
-
-# 9. Firewall (UFW if active)
-if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
-  echo "==> Allowing Nginx HTTP/HTTPS traffic in UFW..."
-  ufw allow 'Nginx Full' || true
-fi
-
-# 10. Optional Let's Encrypt HTTPS
-SCHEME="http"
-if [[ "${ENABLE_SSL}" == "true" ]]; then
-  echo "==> Obtaining Let's Encrypt SSL certificate for ${DOMAIN}..."
-  if [[ "${CERT_EXISTS}" == "true" ]]; then
-    CERTBOT_ARGS=(--nginx -d "${DOMAIN}" --non-interactive --agree-tos --redirect --reinstall)
-  else
-    CERTBOT_ARGS=(--nginx -d "${DOMAIN}" --non-interactive --agree-tos --redirect)
-  fi
-  if [[ -n "${SSL_EMAIL}" ]]; then
-    CERTBOT_ARGS+=(--email "${SSL_EMAIL}")
-  else
-    CERTBOT_ARGS+=(--register-unsafely-without-email)
-  fi
-
-  if certbot "${CERTBOT_ARGS[@]}"; then
-    sed -i 's/^DJANGO_SECURE_SSL_REDIRECT=.*/DJANGO_SECURE_SSL_REDIRECT=True/' "${ENV_FILE}"
-    sed -i 's/^DJANGO_COOKIE_SECURE=.*/DJANGO_COOKIE_SECURE=True/' "${ENV_FILE}"
-    sed -i "s|^DJANGO_CSRF_TRUSTED_ORIGINS=.*|DJANGO_CSRF_TRUSTED_ORIGINS=https://${DOMAIN}|" "${ENV_FILE}"
-    systemctl restart "${SERVICE_NAME}.service"
-    SCHEME="https"
-  else
-    echo "WARNING: Certbot could not obtain a certificate right now (ensure DNS A-record points to this VM's external IP and GCP firewall allows ports 80 & 443)." >&2
-    echo "         HTTP is live. Once DNS propagates, run:" >&2
-    echo "         sudo certbot --nginx -d ${DOMAIN} && sudo sed -i -e 's/^DJANGO_SECURE_SSL_REDIRECT=.*/DJANGO_SECURE_SSL_REDIRECT=True/' -e 's/^DJANGO_COOKIE_SECURE=.*/DJANGO_COOKIE_SECURE=True/' ${ENV_FILE} && sudo systemctl restart ${SERVICE_NAME}" >&2
-  fi
-fi
-
-echo "==> Running Django deployment checks..."
-run_as_app "${REPO_ROOT}/.venv/bin/python" "${REPO_ROOT}/manage.py" check --deploy || true
-
-# 11. Final Health Summary
-echo ""
-echo "=================================================================="
-echo " Leaf & Spine deployment complete!"
-echo "=================================================================="
-echo " Live URL        : ${SCHEME}://${DOMAIN}"
-echo " Admin Account   : ${ADMIN_EMAIL} (@${ADMIN_USERNAME})"
-echo " Service Status  : $(systemctl is-active "${SERVICE_NAME}.service")"
-echo " Nginx Status    : $(systemctl is-active nginx)"
-echo " PostgreSQL      : $(systemctl is-active postgresql)"
-echo " Service Logs    : sudo journalctl -u ${SERVICE_NAME} -f"
-echo "=================================================================="
+status="$(curl --fail --silent --show-error --retry 5 --retry-connrefused --output /dev/null \
+    --write-out '%{http_code}' --resolve "$domain:443:127.0.0.1" "https://$domain/")"
+[[ $status == 200 ]] || fail "HTTPS readiness returned $status."
+systemctl is-active --quiet online-books-system
+echo "Leaf & Spine is ready at https://$domain/"
+echo "Before the first administrator login, follow the README to enroll an authenticator in a private terminal."

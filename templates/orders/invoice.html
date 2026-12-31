@@ -35,14 +35,16 @@
             <div>
                 <h3>Billed &amp; Shipped To</h3>
                 <p>
-                    <strong>{{ order.user.display_name }}</strong><br>
-                    {{ order.user.email }}<br>
+                    <strong>{{ order.customer_name }}</strong><br>
+                    {{ order.customer_email }}<br>
                     {{ order.shipping_address|linebreaksbr }}
                 </p>
             </div>
             <div>
                 <h3>Payment Details</h3>
                 <p>
+                    Academic simulation. No money collected.<br>
+                    Currency: {{ order.currency }}<br>
                     Method: {{ order.get_payment_method_display }}<br>
                     {% if order.payment %}
                         Status: {{ order.payment.get_status_display }}<br>
@@ -56,7 +58,7 @@
             </div>
         </div>
 
-        <div class="invoice-table-wrap">
+        <div class="invoice-table-wrap" role="region" aria-label="Invoice items" tabindex="0">
             <table class="invoice-table">
                 <caption class="sr-only">Order line items for invoice OBS-{{ order.pk|stringformat:"05d" }}</caption>
                 <thead>
@@ -72,13 +74,13 @@
                     {% for item in order.items.all %}
                         <tr>
                             <td>
-                                <strong>{{ item.book.title }}</strong><br>
-                                <span class="form-help">{{ item.book.author.name }}</span>
+                                <strong>{{ item.book_title }}</strong><br>
+                                <span class="form-help">{{ item.author_name }}</span>
                             </td>
-                            <td class="mono-code">{{ item.book.isbn }}</td>
-                            <td class="num-col">&#8377;{{ item.unit_price }}</td>
-                            <td class="num-col">{{ item.quantity }}</td>
-                            <td class="num-col">&#8377;{{ item.sub_total }}</td>
+                            <td data-label="ISBN-13" class="mono-code">{{ item.isbn }}</td>
+                            <td data-label="Unit price" class="num-col">&#8377;{{ item.unit_price }}</td>
+                            <td data-label="Quantity" class="num-col">{{ item.quantity }}</td>
+                            <td data-label="Line total" class="num-col">&#8377;{{ item.sub_total }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -89,11 +91,11 @@
             <div class="invoice-summary-stack">
                 <div class="summary-row">
                     <span>Merchandise Subtotal</span>
-                    <span>&#8377;{% if order.subtotal_amount > 0 %}{{ order.subtotal_amount }}{% else %}{{ order.total_amount }}{% endif %}</span>
+                    <span>&#8377;{{ order.subtotal_amount }}</span>
                 </div>
                 {% if order.discount_amount > 0 %}
                     <div class="summary-row summary-row--discount">
-                        <span>Promo Discount{% if order.coupon %} ({{ order.coupon.code }}){% endif %}</span>
+                        <span>Promo Discount{% if order.coupon_code %} ({{ order.coupon_code }}){% endif %}</span>
                         <span>&minus;&#8377;{{ order.discount_amount }}</span>
                     </div>
                 {% endif %}

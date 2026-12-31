@@ -32,6 +32,14 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        permissions = [
+            ("export_reports", "Export customer and sales reports"),
+            ("manage_accounts", "Manage portal users and roles"),
+            ("manage_stock", "Adjust inventory levels"),
+            ("manage_orders", "View and advance customer orders"),
+            ("manage_promotions", "Manage offers and coupons"),
+            ("manage_catalogue", "Manage catalogue records"),
+        ]
         indexes = [
             models.Index(
                 fields=["user", "is_read", "-created_at"],
@@ -42,3 +50,15 @@ class Notification(models.Model):
     def __str__(self) -> str:
         status = "Read" if self.is_read else "Unread"
         return f"[{self.category}] {self.title} ({status})"
+
+
+class OperationLog(models.Model):
+    """Append-only operational history. Scalar IDs survive account and book deletion."""
+
+    actor_id = models.PositiveBigIntegerField(null=True)
+    action = models.CharField(max_length=64)
+    target_id = models.PositiveBigIntegerField()
+    fields = models.JSONField(default=list)
+    stock_delta = models.IntegerField(null=True)
+    order_id = models.PositiveBigIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)

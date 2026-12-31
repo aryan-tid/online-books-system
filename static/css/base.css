@@ -205,7 +205,7 @@ code {
 
 @media (min-width: 600px) {
     .book-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
         gap: var(--space-4);
     }
 }
@@ -235,7 +235,6 @@ code {
 
 @media (min-width: 1024px) {
     .book-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: var(--space-5);
     }
 }
@@ -807,8 +806,7 @@ code {
     height: 12px;
 }
 
-.user-menu.is-open .user-dropdown,
-.user-menu:focus-within .user-dropdown {
+.user-menu.is-open .user-dropdown {
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
@@ -816,12 +814,6 @@ code {
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .user-menu:hover .user-dropdown {
-        opacity: 1;
-        visibility: visible;
-        transform: translateY(0);
-        pointer-events: auto;
-    }
 
     .user-dropdown-link:hover {
         background-color: var(--bg-subtle);
@@ -982,6 +974,7 @@ code {
     }
 
     .nav-toggle,
+    .primary-nav .nav-close,
     .nav-mobile-account {
         display: none;
     }
@@ -1302,3 +1295,15 @@ code {
         min-height: var(--touch-target-min);
     }
 }
+
+.checking-session { visibility: hidden; }
+html { scroll-padding-top: calc(4rem + var(--space-4)); }
+.site-main :is(h1, h2, h3, .mono-code, .form-help, td, .book-title-link) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.site-main :is(.form-control, .cart-qty-stepper, .payment-option-card, .cart-inline-stepper, .manage-stock-input) {
+    border-color: var(--border-control);
+}
+.site-main :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
+.site-main [aria-invalid="true"] { border-color: var(--status-danger-text); }

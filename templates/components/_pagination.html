@@ -1,8 +1,9 @@
+{% load core_tags %}
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="{{ pagination_label|default:'Pagination' }}">
     {% if page_obj.has_previous %}
         <a
-            href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
+            href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}{{ page_param|default:'page' }}={{ page_obj.previous_page_number }}"
             class="btn btn-secondary btn-sm pagination-link"
         >
             Previous
@@ -12,12 +13,14 @@
     {% endif %}
 
     <div class="pagination-pages">
-        {% for num in page_obj.paginator.page_range %}
-            {% if num == page_obj.number %}
+        {% for num in page_obj|elided_page_range %}
+            {% if num == page_obj.paginator.ELLIPSIS %}
+                <span class="pagination-ellipsis" aria-hidden="true">&hellip;</span>
+            {% elif num == page_obj.number %}
                 <span class="pagination-page is-current" aria-current="page">{{ num }}</span>
             {% else %}
                 <a
-                    href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}page={{ num }}"
+                    href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}{{ page_param|default:'page' }}={{ num }}"
                     class="pagination-page"
                 >
                     {{ num }}
@@ -28,7 +31,7 @@
 
     {% if page_obj.has_next %}
         <a
-            href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}page={{ page_obj.next_page_number }}"
+            href="?{% if base_query_string %}{{ base_query_string }}&amp;{% endif %}{{ page_param|default:'page' }}={{ page_obj.next_page_number }}"
             class="btn btn-secondary btn-sm pagination-link"
         >
             Next

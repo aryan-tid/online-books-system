@@ -1,7 +1,7 @@
 {
   "name": "Leaf & Spine — Independent Bookshop",
   "short_name": "Leaf & Spine",
-  "description": "Curated editions, verified reader reviews, and personal reading-goal tracking.",
+  "description": "Curated editions, reader reviews, and personal reading-goal tracking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

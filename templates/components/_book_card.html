@@ -51,10 +51,10 @@
                 <div class="book-price-group">
                     <span class="book-price">&#8377;{% if book.pricing %}{{ book.pricing.effective_price }}{% else %}{{ book.price }}{% endif %}</span>
                     {% if book.pricing and book.pricing.has_discount %}
-                        <s class="book-mrp-strike">&#8377;{{ book.pricing.strike_price }}</s>
+                        <s class="book-mrp-strike">{{ book.pricing.strike_label }} &#8377;{{ book.pricing.strike_price }}</s>
                         <span class="book-discount-badge">{{ book.pricing.total_savings_pct }}% OFF</span>
                     {% elif book.has_mrp_discount %}
-                        <s class="book-mrp-strike">&#8377;{{ book.mrp }}</s>
+                        <s class="book-mrp-strike">{{ book.pricing.strike_label }} &#8377;{{ book.mrp }}</s>
                         <span class="book-discount-badge">{{ book.mrp_discount_percent }}% OFF</span>
                     {% endif %}
                 </div>

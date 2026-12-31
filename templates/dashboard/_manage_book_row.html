@@ -6,9 +6,9 @@
                 {% include "components/_book_cover.html" with book=book %}
             </div>
             <div class="manage-book-meta">
-                <a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link">
+                {% if perms.dashboard.manage_catalogue %}<a href="{% url 'dashboard:manage_book_edit' book.pk %}" class="book-title-link">
                     <strong>{{ book.title }}</strong>
-                </a>
+                </a>{% else %}<strong>{{ book.title }}</strong>{% endif %}
                 <span class="form-help">{{ book.author.name }}</span>
                 <span class="mono-code">ISBN {{ book.isbn }}</span>
             </div>
@@ -23,13 +23,14 @@
     </td>
     <td data-label="Stock Status">
         <div class="manage-stock-cell">
-            {% if book.stock == 0 %}
+            {% if not book.is_in_stock %}
                 {% include "components/_status_badge.html" with label="Out of Stock" variant="danger" %}
             {% elif book.is_low_stock %}
                 {% include "components/_status_badge.html" with label="Low Stock" variant="warning" %}
             {% else %}
                 {% include "components/_status_badge.html" with label="In Stock" variant="success" %}
             {% endif %}
+            {% if perms.dashboard.manage_stock %}
             <form
                 method="post"
                 action="{% url 'dashboard:manage_book_stock' book.pk %}"
@@ -38,7 +39,8 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_book_stock' book.pk %}
+                <input type="hidden" name="expected_stock" value="{{ book.stock }}">
                 <input type="hidden" name="partial_mode" value="books">
                 <label class="visually-hidden" for="book-stock-{{ book.pk }}">Stock for {{ book.title }}</label>
                 <input
@@ -61,11 +63,12 @@
                     </svg>
                 </button>
             </form>
+            {% endif %}
         </div>
     </td>
     <td data-label="Actions">
         <div class="manage-inline-actions">
-            <a
+            {% if perms.dashboard.manage_catalogue %}<a
                 href="{% url 'dashboard:manage_book_edit' book.pk %}"
                 class="btn-icon btn-icon--secondary"
                 aria-label="Edit {{ book.title }}"
@@ -75,7 +78,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 7.125L16.862 4.487" />
                 </svg>
-            </a>
+            </a>{% endif %}
+            {% if perms.dashboard.manage_catalogue %}
             <form
                 method="post"
                 action="{% url 'dashboard:manage_book_delete' book.pk %}"
@@ -85,7 +89,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_book_delete' book.pk %}
                 <button
                     type="submit"
                     class="btn-icon btn-icon--danger"
@@ -97,6 +101,7 @@
                     </svg>
                 </button>
             </form>
+            {% endif %}
         </div>
     </td>
 </tr>

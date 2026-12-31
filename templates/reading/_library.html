@@ -1,0 +1,246 @@
+<div id="library-content"{% if page_obj %} data-current-page="{{ page_obj.number }}"{% endif %}>
+{% include "reading/_goal_banner.html" %}
+
+<section class="section">
+    <div class="library-summary-strip" aria-label="Shelf summary counts">
+        <div class="library-stat-card">
+            <span id="summary-reading-count" class="library-stat-value">{{ counts.reading }}</span>
+            <span class="library-stat-label">Currently Reading</span>
+        </div>
+        <div class="library-stat-card">
+            <span id="summary-want-to-read-count" class="library-stat-value">{{ counts.want_to_read }}</span>
+            <span class="library-stat-label">Want to Read</span>
+        </div>
+        <div class="library-stat-card">
+            <span id="summary-completed-count" class="library-stat-value">{{ counts.completed }}</span>
+            <span class="library-stat-label">Completed Books</span>
+        </div>
+        <div class="library-stat-card">
+            <span id="summary-wishlist-count" class="library-stat-value">{{ counts.wishlist }}</span>
+            <span class="library-stat-label">Wishlist Saved</span>
+        </div>
+    </div>
+
+    <nav class="library-tabs-nav" aria-label="My Library shelves">
+        <a
+            href="{% url 'reading:my_library' %}?tab=overview"
+            class="library-tab{% if active_tab == 'overview' %} is-active{% endif %}"
+            {% if active_tab == 'overview' %}aria-current="page"{% endif %}
+        >
+            <span>Overview</span>
+        </a>
+        <a
+            href="{% url 'reading:my_library' %}?tab=reading"
+            class="library-tab{% if active_tab == 'reading' %} is-active{% endif %}"
+            {% if active_tab == 'reading' %}aria-current="page"{% endif %}
+        >
+            <span>Currently Reading</span>
+            <span class="library-tab-count" data-tab-count="reading">{{ counts.reading }}</span>
+        </a>
+        <a
+            href="{% url 'reading:my_library' %}?tab=want_to_read"
+            class="library-tab{% if active_tab == 'want_to_read' %} is-active{% endif %}"
+            {% if active_tab == 'want_to_read' %}aria-current="page"{% endif %}
+        >
+            <span>Want to Read</span>
+            <span class="library-tab-count" data-tab-count="want_to_read">{{ counts.want_to_read }}</span>
+        </a>
+        <a
+            href="{% url 'reading:my_library' %}?tab=completed"
+            class="library-tab{% if active_tab == 'completed' %} is-active{% endif %}"
+            {% if active_tab == 'completed' %}aria-current="page"{% endif %}
+        >
+            <span>Completed</span>
+            <span class="library-tab-count" data-tab-count="completed">{{ counts.completed }}</span>
+        </a>
+        <a
+            href="{% url 'reading:my_library' %}?tab=wishlist"
+            class="library-tab{% if active_tab == 'wishlist' %} is-active{% endif %}"
+            {% if active_tab == 'wishlist' %}aria-current="page"{% endif %}
+        >
+            <span>Wishlist</span>
+            <span class="library-tab-count" data-tab-count="wishlist">{{ counts.wishlist }}</span>
+        </a>
+    </nav>
+
+    {% if active_tab == "overview" %}
+        {% if genre_breakdown %}
+            <div class="section panel reading-insights-card">
+                <div class="section-header">
+                    <div>
+                        <h2>Reading Taste by Genre</h2>
+                        <p class="section-subtitle">
+                            {{ total_pages_read }} pages read across {{ counts.completed }} completed edition{{ counts.completed|pluralize }}.
+                        </p>
+                    </div>
+                </div>
+                <div class="genre-taste-list">
+                    {% for item in genre_breakdown %}
+                        <div class="genre-taste-row">
+                            <div class="genre-taste-meta">
+                                <a href="{% url 'catalogue:genre_detail' item.genre_slug %}" class="genre-taste-name">{{ item.genre_name }}</a>
+                                <span class="genre-taste-count">{{ item.count }} book{{ item.count|pluralize }} ({{ item.pct }}%)</span>
+                            </div>
+                            <progress class="genre-taste-progress" value="{{ item.pct }}" max="100" aria-label="{{ item.genre_name }}: {{ item.pct }}%"></progress>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="section">
+            <div class="section-header">
+                <div>
+                    <h2>Currently Reading</h2>
+                    <p class="section-subtitle">Books active on your desk right now.</p>
+                </div>
+                <a href="{% url 'reading:my_library' %}?tab=reading" class="btn btn-ghost btn-sm">View Shelf</a>
+            </div>
+            {% if currently_reading %}
+                <div class="shelf-grid">
+                    {% for entry in currently_reading|slice:":4" %}
+                        {% include "reading/_reading_entry_card.html" with entry=entry reveal_delay=forloop.counter %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                {% url 'catalogue:book_list' as browse_url %}
+                {% include "components/_empty_state.html" with title="No books currently in progress" description="Pick a book from the catalogue and mark it as Currently Reading to track it here." action_label="Browse Catalogue" action_url=browse_url %}
+            {% endif %}
+        </div>
+
+        <div class="section">
+            <div class="section-header">
+                <div>
+                    <h2>Want to Read</h2>
+                    <p class="section-subtitle">Queued editions waiting for your next reading session.</p>
+                </div>
+                <a href="{% url 'reading:my_library' %}?tab=want_to_read" class="btn btn-ghost btn-sm">View All ({{ counts.want_to_read }})</a>
+            </div>
+            {% if want_to_read %}
+                <div class="shelf-grid">
+                    {% for entry in want_to_read|slice:":4" %}
+                        {% include "reading/_reading_entry_card.html" with entry=entry reveal_delay=forloop.counter %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                {% url 'catalogue:book_list' as browse_url %}
+                {% include "components/_empty_state.html" with title="Your reading queue is empty" description="Add upcoming titles to Want to Read from any book detail page." action_label="Discover Books" action_url=browse_url %}
+            {% endif %}
+        </div>
+
+        <div class="section">
+            <div class="section-header">
+                <div>
+                    <h2>Saved Wishlist</h2>
+                    <p class="section-subtitle">Editions bookmarked for future purchase.</p>
+                </div>
+                <a href="{% url 'reading:my_library' %}?tab=wishlist" class="btn btn-ghost btn-sm">View Wishlist ({{ counts.wishlist }})</a>
+            </div>
+            {% if wishlist_items %}
+                <div class="book-grid">
+                    {% for wish in wishlist_items|slice:":4" %}
+                        {% include "components/_book_card.html" with book=wish.book reveal=True reveal_delay=forloop.counter wishlist_mode=True %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                {% url 'catalogue:book_list' as browse_url %}
+                {% include "components/_empty_state.html" with title="Your wishlist is empty" description="Tap Save on any book card in the catalogue to collect editions for later." action_label="Explore Catalogue" action_url=browse_url %}
+            {% endif %}
+        </div>
+
+    {% elif active_tab == "reading" %}
+        <div class="section-header">
+            <div>
+                <h2>Currently Reading</h2>
+                <p class="section-subtitle">Switch status to Completed when you finish a volume.</p>
+            </div>
+        </div>
+        {% if currently_reading %}
+            <div class="shelf-grid">
+                {% for entry in currently_reading %}
+                    {% include "reading/_reading_entry_card.html" with entry=entry reveal_delay=forloop.counter %}
+                {% endfor %}
+            </div>
+            {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Currently reading pages" %}
+        {% else %}
+            {% url 'catalogue:book_list' as browse_url %}
+            {% include "components/_empty_state.html" with title="Nothing currently open" description="Choose a book from the catalogue to start reading." action_label="Browse Catalogue" action_url=browse_url %}
+        {% endif %}
+
+    {% elif active_tab == "want_to_read" %}
+        <div class="section-header">
+            <div>
+                <h2>Want to Read</h2>
+                <p class="section-subtitle">Your curated reading backlog.</p>
+            </div>
+        </div>
+        {% if want_to_read %}
+            <div class="shelf-grid">
+                {% for entry in want_to_read %}
+                    {% include "reading/_reading_entry_card.html" with entry=entry reveal_delay=forloop.counter %}
+                {% endfor %}
+            </div>
+            {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Want to read pages" %}
+        {% else %}
+            {% url 'catalogue:book_list' as browse_url %}
+            {% include "components/_empty_state.html" with title="No queued books yet" description="Save titles to Want to Read from any book page." action_label="Browse Catalogue" action_url=browse_url %}
+        {% endif %}
+
+    {% elif active_tab == "completed" %}
+        <div class="section-header">
+            <div>
+                <h2>Completed Editions</h2>
+                <p class="section-subtitle">Finished volumes contributing to your {{ current_year }} goal.</p>
+            </div>
+        </div>
+        {% if completed_books %}
+            <div class="shelf-grid">
+                {% for entry in completed_books %}
+                    {% include "reading/_reading_entry_card.html" with entry=entry reveal_delay=forloop.counter %}
+                {% endfor %}
+            </div>
+            {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Completed books pages" %}
+        {% else %}
+            {% url 'catalogue:book_list' as browse_url %}
+            {% include "components/_empty_state.html" with title="No completed books yet" description="Mark a book as Completed to log its finish date and grow your reading goal." action_label="Browse Catalogue" action_url=browse_url %}
+        {% endif %}
+
+    {% elif active_tab == "wishlist" %}
+        <div class="section-header">
+            <div>
+                <h2>Wishlist</h2>
+                <p class="section-subtitle">Move saved editions straight to your cart or remove them anytime.</p>
+            </div>
+        </div>
+        {% if wishlist_items %}
+            <div class="book-grid">
+                {% for wish in wishlist_items %}
+                    {% include "components/_book_card.html" with book=wish.book reveal=True reveal_delay=forloop.counter wishlist_mode=True %}
+                {% endfor %}
+            </div>
+            {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Wishlist pages" %}
+        {% else %}
+            {% url 'catalogue:book_list' as browse_url %}
+            {% include "components/_empty_state.html" with title="No books saved in your wishlist" description="Click Save on any catalogue card to keep track of editions you want to own." action_label="Browse Books" action_url=browse_url %}
+        {% endif %}
+    {% endif %}
+</section>
+
+{% if active_tab == "overview" and recommended_books %}
+<section class="section">
+    <div class="section-header">
+        <div>
+            <h2>Recommended for You</h2>
+            <p class="section-subtitle">Curated next reads shaped by your shelves, wishlist, and favorite genres.</p>
+        </div>
+        <a href="{% url 'catalogue:book_list' %}" class="btn btn-ghost btn-sm">Browse Catalogue</a>
+    </div>
+
+    <div class="book-grid">
+        {% for book in recommended_books %}
+            {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+</div>

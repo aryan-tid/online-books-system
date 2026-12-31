@@ -1,29 +1,42 @@
 """Database models for catalogue genres, authors, books, and reviews (DFD D2, D3, D4, D11)."""
 
-from functools import lru_cache
+import re
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
-from apps.core.validators import validate_review_comment
+from apps.core.validators import MAX_BOOK_PRICE, validate_review_comment
+
+_STATIC_COVER_RE = re.compile(
+    r"^/static/(images/covers/[0-9]{13})(?:\.[a-f0-9]{12})?\.(jpg|jpeg|png|webp|avif)$"
+)
 
 
-@lru_cache(maxsize=256)
-def _static_cover_variant(cover_url: str, suffix: str) -> str:
-    """Return companion WebP/AVIF URL if the local static cover derivative exists."""
-    static_url = getattr(settings, "STATIC_URL", "/static/")
-    prefix = f"{static_url}images/covers/"
-    if not cover_url or not cover_url.startswith(prefix) or not cover_url.lower().endswith((".jpg", ".jpeg", ".png")):
+def _resolve_static_cover_url(rel_path: str) -> str:
+    """Resolve a local static cover through Django's configured staticfiles storage."""
+    source_file = Path(settings.BASE_DIR) / "static" / rel_path
+    if not source_file.is_file():
         return ""
-    rel_path = cover_url.removeprefix(static_url)
-    candidate_rel = str(Path(rel_path).with_suffix(suffix)).replace("\\", "/")
-    candidate_file = Path(settings.BASE_DIR) / "static" / candidate_rel
-    if candidate_file.is_file():
-        return f"{static_url}{candidate_rel}"
-    return ""
+    try:
+        return staticfiles_storage.url(rel_path)
+    except ValueError:
+        return ""
+
+
+def _static_cover_variant(cover_url: str, suffix: str) -> str:
+    """Return hashed companion WebP/AVIF URL if the local static derivative exists."""
+    static_url = getattr(settings, "STATIC_URL", "/static/")
+    if not cover_url or not cover_url.startswith(f"{static_url}images/covers/"):
+        return ""
+    normalized = cover_url.removeprefix(static_url)
+    match = re.fullmatch(r"(images/covers/[0-9]{13})(?:\.[a-f0-9]{12})?\.(?:jpg|jpeg|png)", normalized, re.I)
+    if not match:
+        return ""
+    return _resolve_static_cover_url(f"{match.group(1)}{suffix}")
 
 
 class Genre(models.Model):
@@ -85,8 +98,8 @@ class Book(models.Model):
         ordering = ["-created_at", "title"]
         constraints = [
             models.CheckConstraint(
-                condition=Q(price__gte=0),
-                name="book_price_non_negative",
+                condition=Q(price__gt=0, price__lte=MAX_BOOK_PRICE),
+                name="book_price_in_range",
             ),
             models.CheckConstraint(
                 condition=Q(mrp__isnull=True) | Q(mrp__gte=F("price")),
@@ -97,6 +110,17 @@ class Book(models.Model):
     def __str__(self) -> str:
         return f"{self.title} ({self.isbn})"
 
+    LOW_STOCK_THRESHOLD = 5
+
+    @classmethod
+    def stock_alert_level(cls, stock: int) -> str | None:
+        """Classify inventory level into 'out', 'low', or None."""
+        if stock <= 0:
+            return "out"
+        if stock <= cls.LOW_STOCK_THRESHOLD:
+            return "low"
+        return None
+
     @property
     def is_in_stock(self) -> bool:
         """Return True when at least one copy is available."""
@@ -104,15 +128,21 @@ class Book(models.Model):
 
     @property
     def is_low_stock(self) -> bool:
-        """Return True when remaining inventory is between 1 and 5 copies."""
-        return 0 < self.stock <= 5
+        """Return True when remaining inventory is between 1 and LOW_STOCK_THRESHOLD copies."""
+        return self.stock_alert_level(self.stock) == "low"
 
     @property
     def display_cover(self) -> str:
-        """Return uploaded cover URL or fallback external cover URL."""
+        """Allow only local raster assets and server-generated fallback covers."""
         if self.cover_image:
             return self.cover_image.url
-        return self.cover_url
+        if self.cover_url.startswith("data:image/svg+xml;base64,"):
+            return self.cover_url
+        match = _STATIC_COVER_RE.fullmatch(self.cover_url)
+        if match:
+            resolved = _resolve_static_cover_url(f"{match.group(1)}.{match.group(2)}")
+            return resolved or self.cover_url
+        return ""
 
     @property
     def display_cover_webp(self) -> str:

@@ -7,7 +7,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from .selectors import get_goal_metrics
 from django.utils import timezone
 
 from apps.catalogue.models import Book
@@ -16,34 +16,6 @@ from apps.core.validators import validate_reading_goal
 from .models import ReadingList, Wishlist
 
 User = get_user_model()
-
-
-def _calculate_goal_metrics(user: User) -> dict[str, Any]:
-    """Compute annual reading goal progress and shelf counts for the current calendar year."""
-    current_year = timezone.localdate().year
-    completed_this_year = ReadingList.objects.filter(
-        user=user,
-        status=ReadingList.Status.COMPLETED,
-        completed_at__year=current_year,
-    ).count()
-    raw_counts = {
-        row["status"]: row["count"]
-        for row in ReadingList.objects.filter(user=user).values("status").annotate(count=Count("id"))
-    }
-    goal = user.annual_reading_goal
-    progress_pct = min(100, round((completed_this_year / goal) * 100)) if goal > 0 else 0
-    books_remaining = max(0, goal - completed_this_year)
-    return {
-        "completed_this_year": completed_this_year,
-        "goal": goal,
-        "progress_pct": progress_pct,
-        "books_remaining": books_remaining,
-        "counts": {
-            "reading": raw_counts.get(ReadingList.Status.READING, 0),
-            "want_to_read": raw_counts.get(ReadingList.Status.WANT_TO_READ, 0),
-            "completed": raw_counts.get(ReadingList.Status.COMPLETED, 0),
-        },
-    }
 
 
 @transaction.atomic
@@ -75,36 +47,27 @@ def toggle_wishlist(user: User, book_id: int) -> dict[str, Any]:
 @transaction.atomic
 def set_reading_status(user: User, book_id: int, status: str | None) -> dict[str, Any]:
     """Create, update, or remove a user's reading list entry and return updated goal progress."""
-    normalized = (status or "NONE").strip().upper()
+    normalized = (status or "").strip().upper()
     valid_statuses = set(ReadingList.Status.values) | {"NONE"}
     if normalized not in valid_statuses:
         raise ValidationError("Invalid reading list status.")
 
     book = Book.objects.get(pk=book_id)
 
+    user = User.objects.select_for_update().get(pk=user.pk)
     if normalized == "NONE":
         ReadingList.objects.filter(user=user, book=book).delete()
         label = "Not on shelf"
     else:
-        completed_at = timezone.now() if normalized == ReadingList.Status.COMPLETED else None
-        try:
-            with transaction.atomic():
-                entry, _ = ReadingList.objects.select_for_update().update_or_create(
-                    user=user,
-                    book=book,
-                    defaults={
-                        "status": normalized,
-                        "completed_at": completed_at,
-                    },
-                )
-        except IntegrityError:
-            entry = ReadingList.objects.select_for_update().get(user=user, book=book)
+        entry = ReadingList.objects.select_for_update().filter(user=user, book=book).first()
+        if not entry or entry.status != normalized:
+            entry = entry or ReadingList(user=user, book=book)
             entry.status = normalized
-            entry.completed_at = completed_at
-            entry.save(update_fields=["status", "completed_at", "updated_at"])
+            entry.completed_at = timezone.now() if normalized == ReadingList.Status.COMPLETED else None
+            entry.save()
         label = entry.get_status_display()
 
-    metrics = _calculate_goal_metrics(user)
+    metrics = get_goal_metrics(user)
     return {
         "status": normalized,
         "label": label,

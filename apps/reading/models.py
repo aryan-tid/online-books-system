@@ -61,6 +61,11 @@ class ReadingList(models.Model):
     class Meta:
         ordering = ["-updated_at"]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status="COMPLETED", completed_at__isnull=False)
+                | models.Q(status__in=["READING", "WANT_TO_READ"], completed_at__isnull=True),
+                name="reading_completion_matches_status",
+            ),
             models.UniqueConstraint(
                 fields=["user", "book"],
                 name="unique_reading_list_per_user_book",

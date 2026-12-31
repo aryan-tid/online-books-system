@@ -1,0 +1,26 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{{ heading }} — Leaf &amp; Spine</title>
+    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components.css' %}">
+    <link rel="stylesheet" href="{% static 'css/interaction.css' %}">
+</head>
+<body>
+    <main class="container section form-grid">
+        <p class="eyebrow">Leaf &amp; Spine · {{ code }}</p>
+        <h1>{{ heading }}</h1>
+        <p>{{ explanation }}</p>
+        {% if retry_after %}<p>Try again in {{ retry_after }} second{{ retry_after|pluralize }}.</p>{% endif %}
+        <div class="btn-group">
+            <a class="btn btn-primary" href="{% url 'catalogue:home' %}">Return to the bookshop</a>
+            <a class="btn btn-secondary" href="{% url 'orders:order_list' %}">Check My Orders</a>
+        </div>
+    </main>
+</body>
+</html>

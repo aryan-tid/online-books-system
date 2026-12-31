@@ -12,10 +12,12 @@ from django.core.management import call_command
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
+from apps.core.testing import form_token
+
 from apps.accounts.models import UserAddress
 from apps.accounts.services import save_user_address
 from apps.catalogue.models import Book
-from apps.core.idempotency import MAX_TOKENS, SESSION_KEY
+from apps.core.idempotency import issue_submission_token
 from apps.orders.admin import CartAdmin
 from apps.orders.models import Cart, Order
 from apps.orders.services import add_to_cart
@@ -144,9 +146,9 @@ class CacheControlStateAndIdempotencyTests(TestCase):
         anon_home = self.client.get(reverse("catalogue:home"))
         self.assertNotIn("no-store", anon_home.headers.get("Cache-Control", ""))
 
-    def test_state_endpoint_and_fifo_idempotency_token_eviction(self) -> None:
+    def test_state_endpoint_and_stateless_token_issuance(self) -> None:
         self.client.login(username="reader", password="Reader@12345")
-        self.client.post(reverse("orders:add_to_cart", kwargs={"book_id": self.book.pk}))
+        self.client.post(reverse("orders:add_to_cart", kwargs={"book_id": self.book.pk}), {"quantity": 1})
         state_res = self.client.get(reverse("core:state"))
         self.assertEqual(state_res.status_code, 200)
         payload = state_res.json()
@@ -154,11 +156,13 @@ class CacheControlStateAndIdempotencyTests(TestCase):
         self.assertEqual(payload["cart_item_count"], 1)
         self.assertIn(str(self.book.pk), payload["cart_items_by_book"])
 
-        # Issue > MAX_TOKENS tokens via profile GETs and verify bounded FIFO cap
-        for _ in range(MAX_TOKENS + 5):
-            self.client.get(reverse("accounts:profile"))
-        tokens = self.client.session.get(SESSION_KEY, [])
-        self.assertLessEqual(len(tokens), MAX_TOKENS)
+        page = self.client.get(reverse("accounts:profile"))
+        token = form_token(page.content.decode(), reverse("accounts:save_address"))
+        for _ in range(140):
+            issue_submission_token(page.wsgi_request, reverse("accounts:profile"))
+        self.assertNotIn("_obs_idempotency_tokens", self.client.session)
+        self.assertEqual(self.client.post(reverse("accounts:save_address"), {"submission_token": token},
+                                         HTTP_X_REQUESTED_WITH="XMLHttpRequest").status_code, 422)
 
     def test_stale_address_edit_conflict_and_cross_user_idor_protection(self) -> None:
         addr = save_user_address(
@@ -189,13 +193,13 @@ class CacheControlStateAndIdempotencyTests(TestCase):
                 "pincode": "411001",
                 "is_default": True,
             },
-            address_id=addr.pk,
+            address_id=addr.pk, expected_updated_at=stale_version,
         )
 
         # Tab 2 attempts to save with stale expected_updated_at (and valid submission_token)
         self.client.login(username="reader", password="Reader@12345")
-        profile_html_0 = self.client.get(reverse("accounts:profile")).content.decode("utf-8")
-        conflict_token = re.search(r'name="submission_token"\s+value="([^"]+)"', profile_html_0).group(1)
+        profile_html_0 = self.client.get(reverse("accounts:profile"), {"edit_address": addr.pk}).content.decode()
+        conflict_token = form_token(profile_html_0, reverse("accounts:edit_address", args=[addr.pk]))
         conflict_res = self.client.post(
             reverse("accounts:edit_address", kwargs={"address_id": addr.pk}),
             {
@@ -218,9 +222,7 @@ class CacheControlStateAndIdempotencyTests(TestCase):
 
         # Duplicate submission_token on save_address is rejected safely
         profile_html = self.client.get(reverse("accounts:profile")).content.decode("utf-8")
-        match = re.search(r'name="submission_token"\s+value="([^"]+)"', profile_html)
-        self.assertIsNotNone(match)
-        token = match.group(1)
+        token = form_token(profile_html, reverse("accounts:save_address"))
 
         first = self.client.post(
             reverse("accounts:save_address"),
@@ -250,29 +252,17 @@ class CacheControlStateAndIdempotencyTests(TestCase):
             },
             follow=True,
         )
-        self.assertContains(second, "This request was already processed.")
+        self.assertContains(second, "different details", status_code=409)
         self.assertFalse(UserAddress.objects.filter(user=self.user, label="Duplicate Office").exists())
 
         # IDOR: other user (even with a valid session submission_token) cannot edit/default/delete reader's address
         self.client.logout()
         self.client.login(username="admin", password="Admin@12345")
-        admin_html = self.client.get(reverse("accounts:profile")).content.decode("utf-8")
-        admin_tokens = re.findall(r'name="submission_token"\s+value="([^"]+)"', admin_html)
-        self.assertGreaterEqual(len(admin_tokens), 2)
-        self.assertEqual(
-            self.client.post(
-                reverse("accounts:set_default_address", kwargs={"address_id": addr.pk}),
-                {"submission_token": admin_tokens[0]},
-            ).status_code,
-            404,
-        )
-        self.assertEqual(
-            self.client.post(
-                reverse("accounts:delete_address", kwargs={"address_id": addr.pk}),
-                {"submission_token": admin_tokens[1]},
-            ).status_code,
-            404,
-        )
+        admin_page = self.client.get(reverse("accounts:profile"))
+        for route in ("set_default_address", "delete_address"):
+            path = reverse("accounts:" + route, args=[addr.pk])
+            token = issue_submission_token(admin_page.wsgi_request, path)
+            self.assertEqual(self.client.post(path, {"submission_token": token}).status_code, 404)
 
     def test_missing_submission_token_rejected_and_cart_admin_annotated(self) -> None:
         self.client.login(username="reader", password="Reader@12345")
@@ -284,7 +274,7 @@ class CacheControlStateAndIdempotencyTests(TestCase):
             {"shipping_address": "10 Archival Lane, Pune", "payment_method": Order.PaymentMethod.COD},
             follow=True,
         )
-        self.assertContains(no_token_res, "This request was already processed.")
+        self.assertContains(no_token_res, "Invalid form token", status_code=409)
         self.assertEqual(Order.objects.filter(user=self.user).count(), 0)
 
         # CartAdmin annotated queryset computes totals without N+1
@@ -443,7 +433,8 @@ class ModernWebBestPracticesTests(TestCase):
         checkout_res = self.client.get(reverse("orders:checkout"))
         checkout_html = checkout_res.content.decode("utf-8")
         self.assertIn('autocomplete="shipping street-address"', checkout_html)
-        self.assertIn('autocomplete="cc-number"', checkout_html)
+        self.assertNotIn('autocomplete="cc-number"', checkout_html)
+        self.assertIn("All payment methods are simulated", checkout_html)
         self.assertIn('role="tabpanel"', checkout_html)
         self.assertIn('aria-labelledby="gateway-tab-upi"', checkout_html)
 

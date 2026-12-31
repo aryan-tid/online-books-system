@@ -22,6 +22,9 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
 
     email = models.EmailField(unique=True)
+    email_confirmed_at = models.DateTimeField(null=True, editable=False)
+    pending_email = models.EmailField(blank=True, editable=False)
+    confirmation_digest = models.CharField(max_length=64, blank=True, editable=False)
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
@@ -40,6 +43,9 @@ class User(AbstractUser):
 
     class Meta:
         ordering = ["username"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(annual_reading_goal__range=(1, 365)), name="goal_1_to_365"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.display_name} ({self.role})"
@@ -47,7 +53,15 @@ class User(AbstractUser):
     @property
     def is_admin_role(self) -> bool:
         """Return True if the user has administrator privileges."""
-        return self.role == self.Role.ADMIN or self.is_staff
+        return self.is_active and self.has_admin_assignment
+
+    @property
+    def has_admin_assignment(self) -> bool:
+        """Inactive administrators still need protection from delegated account editors."""
+        return self.role == self.Role.ADMIN or self.is_superuser
+
+    def protected_from(self, actor: "User") -> bool:
+        return self.is_superuser or (self.has_admin_assignment and not actor.is_superuser and self.pk != actor.pk)
 
     @property
     def display_name(self) -> str:
@@ -91,6 +105,9 @@ class UserAddress(models.Model):
 
     class Meta:
         ordering = ["-is_default", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user"], condition=models.Q(is_default=True), name="one_default_address"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.label}: {self.recipient_name} ({self.city})"

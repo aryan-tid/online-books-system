@@ -22,15 +22,7 @@
         </div>
 
         <div class="btn-group">
-            {% if order.status == "DELIVERED" %}
-                {% include "components/_status_badge.html" with label=order.get_status_display variant="success" %}
-            {% elif order.status == "CANCELLED" %}
-                {% include "components/_status_badge.html" with label=order.get_status_display variant="danger" %}
-            {% elif order.status == "PROCESSING" or order.status == "SHIPPED" %}
-                {% include "components/_status_badge.html" with label=order.get_status_display variant="warning" %}
-            {% else %}
-                {% include "components/_status_badge.html" with label=order.get_status_display variant="neutral" %}
-            {% endif %}
+            {% include "components/_order_status_badge.html" with order=order %}
             <a href="{% url 'orders:order_invoice' order.pk %}" class="btn btn-secondary btn-sm">Printable Receipt</a>
         </div>
     </div>
@@ -56,10 +48,10 @@
                     <div class="order-line-item">
                         <div>
                             <strong>
-                                <a href="{% url 'catalogue:book_detail' item.book.slug %}" class="book-title-link">{{ item.book.title }}</a>
+                                <a href="{% url 'catalogue:book_detail' item.book.slug %}" class="book-title-link">{{ item.book_title }}</a>
                             </strong>
                             <div class="form-help">
-                                by {{ item.book.author.name }} &middot; &#8377;{{ item.unit_price }} &times; {{ item.quantity }}
+                                by {{ item.author_name }} &middot; &#8377;{{ item.unit_price }} &times; {{ item.quantity }}
                             </div>
                         </div>
                         <span class="order-total-amount">&#8377;{{ item.sub_total }}</span>
@@ -84,9 +76,6 @@
                         <dt>Payment Status</dt>
                         <dd>
                             {{ order.payment.get_status_display }}
-                            {% if order.status == "CANCELLED" and order.payment.status == "FAILED" %}
-                                &mdash; Refunded / Cancelled
-                            {% endif %}
                         </dd>
                     </div>
                     {% if order.payment.transaction_id %}
@@ -101,11 +90,11 @@
             <div class="summary-rows">
                 <div class="summary-row">
                     <span>Merchandise Subtotal</span>
-                    <span>&#8377;{% if order.subtotal_amount > 0 %}{{ order.subtotal_amount }}{% else %}{{ order.total_amount }}{% endif %}</span>
+                    <span>&#8377;{{ order.subtotal_amount }}</span>
                 </div>
                 {% if order.discount_amount > 0 %}
                     <div class="summary-row summary-row--discount">
-                        <span>Promo Discount{% if order.coupon %} ({{ order.coupon.code }}){% endif %}</span>
+                        <span>Promo Discount{% if order.coupon_code %} ({{ order.coupon_code }}){% endif %}</span>
                         <span>&minus;&#8377;{{ order.discount_amount }}</span>
                     </div>
                 {% endif %}
@@ -119,7 +108,7 @@
                 </div>
             </div>
 
-            {% if order.status == "PLACED" %}
+            {% if order.can_customer_cancel %}
                 <form
                     method="post"
                     action="{% url 'orders:cancel_order' order.pk %}"
@@ -128,7 +117,7 @@
                     data-confirm-ok="Yes, Cancel Order"
                 >
                     {% csrf_token %}
-                    {% idempotency_token %}
+                    {% idempotency_token 'orders:cancel_order' order.pk %}
                     <button type="submit" class="btn btn-danger-outline summary-cta-full">
                         Cancel Order
                     </button>

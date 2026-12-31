@@ -12,18 +12,18 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.core.http import is_ajax_request, render_partial_response
-from apps.core.idempotency import consume_submission_token, is_submission_token_valid
+from apps.core.idempotency import single_submission
 from apps.core.ratelimit import rate_limit
 
 from .forms import BookReviewForm
 from .models import Book
 from .selectors import (
     get_all_authors_directory,
-    get_all_genres_directory,
     get_author_profile,
     get_book_detail_with_related,
     get_book_list_context,
     get_genre_shelf,
+    get_genres_directory_context,
     get_search_suggestions,
     get_storefront_home_context,
 )
@@ -44,7 +44,7 @@ def book_list_view(request: HttpRequest) -> HttpResponse:
 
 def book_detail_view(request: HttpRequest, slug: str) -> HttpResponse:
     """Render a single book detail page with metadata, reviews, and related titles."""
-    context = get_book_detail_with_related(slug, user=request.user)
+    context = get_book_detail_with_related(slug, user=request.user, review_page=request.GET.get("page", 1))
     user_review = context.get("user_review")
     initial = {
         "rating": user_review.rating if user_review else 5,
@@ -57,15 +57,17 @@ def book_detail_view(request: HttpRequest, slug: str) -> HttpResponse:
 @rate_limit("suggest", limit=60, window_seconds=60, methods=("GET",))
 def book_suggest_view(request: HttpRequest) -> JsonResponse:
     """Return lightweight live search autocomplete suggestions as JSON."""
-    payload = get_search_suggestions(request.GET.get("q", ""), limit=5)
+    payload = get_search_suggestions(request.GET.get("q", ""), limit=5, user=request.user)
     return JsonResponse(payload)
 
 
 def genre_list_view(request: HttpRequest) -> HttpResponse:
     """Render the Genres Directory page with edition previews and live filtering."""
-    query = request.GET.get("q", "").strip()
-    genres = get_all_genres_directory(query=query)
-    return render(request, "catalogue/genre_list.html", {"genres": genres, "query": query})
+    context = get_genres_directory_context(
+        query=request.GET.get("q", ""),
+        page_number=request.GET.get("page", 1),
+    )
+    return render(request, "catalogue/genre_list.html", context)
 
 
 def author_list_view(request: HttpRequest) -> HttpResponse:
@@ -73,6 +75,7 @@ def author_list_view(request: HttpRequest) -> HttpResponse:
     context = get_all_authors_directory(
         query=request.GET.get("q", ""),
         letter=request.GET.get("letter", ""),
+        page_number=request.GET.get("page", 1),
     )
     return render(request, "catalogue/author_list.html", context)
 
@@ -80,14 +83,14 @@ def author_list_view(request: HttpRequest) -> HttpResponse:
 def genre_detail_view(request: HttpRequest, slug: str) -> HttpResponse:
     """Render a genre shelf page with description and sorted books."""
     sort_by = request.GET.get("sort", "newest")
-    context = get_genre_shelf(slug, sort_by=sort_by, user=request.user)
+    context = get_genre_shelf(slug, sort_by=sort_by, user=request.user, page_number=request.GET.get("page", 1))
     return render(request, "catalogue/genre_detail.html", context)
 
 
 def author_detail_view(request: HttpRequest, author_id: int) -> HttpResponse:
     """Render an author profile page with biography and bibliography."""
     sort_by = request.GET.get("sort", "newest")
-    context = get_author_profile(author_id, sort_by=sort_by, user=request.user)
+    context = get_author_profile(author_id, sort_by=sort_by, user=request.user, page_number=request.GET.get("page", 1))
     return render(request, "catalogue/author_detail.html", context)
 
 
@@ -105,17 +108,13 @@ def _review_ctx(slug: str, user: Any, form: BookReviewForm | None = None) -> dic
 
 @login_required
 @require_POST
+@rate_limit("submit_review", limit=10, window_seconds=60)
+@single_submission
 def submit_review_view(request: HttpRequest, slug: str) -> HttpResponse:
     """Create or update the authenticated user's review via AJAX partial or PRG."""
     book = get_object_or_404(Book, slug=slug)
-    if not is_submission_token_valid(request):
-        if is_ajax_request(request):
-            return render_partial_response(request, "catalogue/_reviews_section.html", _review_ctx(slug, request.user), toast="This request was already processed.", variant="info")
-        messages.info(request, "This request was already processed.")
-        return redirect(f"{reverse('catalogue:book_detail', kwargs={'slug': slug})}#reviews")
     form = BookReviewForm(request.POST)
     if form.is_valid():
-        consume_submission_token(request)
         submit_book_review(request.user, book.pk, form.cleaned_data["rating"], form.cleaned_data["comment"])
         if is_ajax_request(request):
             return render_partial_response(request, "catalogue/_reviews_section.html", _review_ctx(slug, request.user), toast="Thank you! Your review has been published.")

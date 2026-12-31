@@ -1,0 +1,46 @@
+<aside id="checkout-summary" tabindex="-1" data-quote="{{ quote }}" data-total="{{ total_amount }}"
+       data-count="{{ cart_count }}" data-code="{{ applied_coupon_code }}" class="cart-summary-card" aria-label="Itemized order summary">
+    <h2>Order Summary</h2>
+    {% if has_stock_issue %}
+        <p role="alert" class="field-error">Some quantities exceed current stock. <a href="{% url 'orders:cart' %}">Adjust your cart</a> before confirming.</p>
+    {% endif %}
+    <ul class="checkout-item-list">
+        {% for item in items %}
+            <li class="checkout-item-row">
+                <span class="checkout-item-name">
+                    {{ item.book.title }} &times; {{ item.quantity }}
+                </span>
+                <span class="checkout-item-amount">&#8377;{{ item.effective_sub_total }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+
+    {% include "components/_delivery_progress.html" %}
+    {% url 'orders:checkout' as checkout_next_url %}
+    {% include "components/_coupon_drawer.html" with next_url=checkout_next_url input_id="checkout-promo-input" %}
+
+    <div class="summary-rows">
+        <div class="summary-row">
+            <span>Items</span>
+            <span>{{ cart_count }} item{{ cart_count|pluralize }}</span>
+        </div>
+        <div class="summary-row">
+            <span>Merchandise Subtotal</span>
+            <span>&#8377;{{ subtotal_amount }}</span>
+        </div>
+        {% if discount_amount > 0 %}
+            <div class="summary-row summary-row--discount">
+                <span>Promo Discount{% if applied_coupon %} ({{ applied_coupon.code }}){% endif %}</span>
+                <span>&minus;&#8377;{{ discount_amount }}</span>
+            </div>
+        {% endif %}
+        <div class="summary-row">
+            <span>Archival Delivery</span>
+            <span>{% if delivery_fee <= 0 %}Free{% else %}&#8377;{{ delivery_fee }}{% endif %}</span>
+        </div>
+        <div class="summary-row summary-row--total">
+            <span>Total Payable</span>
+            <span>&#8377;{{ total_amount }}</span>
+        </div>
+    </div>
+</aside>

@@ -11,6 +11,7 @@
 <section class="section" data-reveal>
     {% include "dashboard/_manage_nav.html" with page_heading="Promotions & Coupons" page_subtitle="Manage storefront Offers and Public, Unlisted (secret), or User-Targeted Coupon codes." %}
 
+    <p class="section-subtitle">New Customers have no orders other than cancellations. Repeat Readers have at least two delivered orders with simulated payment.</p>
     <div class="manage-promo-grid">
         <div class="panel">
             <div class="section-header">
@@ -44,6 +45,7 @@
                     </tbody>
                 </table>
             </div>
+            {% include "components/_pagination.html" with page_obj=offers_page_obj base_query_string=offers_base_query page_param="offer_page" pagination_label="Offers pages" %}
         {% else %}
             {% include "components/_empty_state.html" with title="No active or scheduled offers yet" description="Use the form above to launch a genre, book, or storewide discount offer." %}
         {% endif %}
@@ -51,6 +53,7 @@
 </section>
 
 <section class="section" data-reveal>
+    <p class="section-subtitle">New Customers have no orders other than cancellations. Repeat Readers have at least two delivered orders with simulated payment.</p>
     <div class="manage-promo-grid">
         <div class="panel">
             <div class="section-header">
@@ -84,9 +87,14 @@
                     </tbody>
                 </table>
             </div>
+            {% include "components/_pagination.html" with page_obj=coupons_page_obj base_query_string=coupons_base_query page_param="coupon_page" pagination_label="Coupons pages" %}
         {% else %}
             {% include "components/_empty_state.html" with title="No promo coupons created yet" description="Create a public, unlisted, or user-targeted promo code above." %}
         {% endif %}
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/promotions.js' %}" defer nonce="{{ csp_nonce }}"></script>
 {% endblock %}

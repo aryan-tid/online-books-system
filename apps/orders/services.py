@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
@@ -14,14 +15,16 @@ from django.utils import timezone
 
 from apps.accounts.services import save_user_address
 from apps.catalogue.models import Book
+from apps.core.validators import MAX_LINE_QUANTITY
+from apps.dashboard.services import notify_book_stock_alert, record_operation
 from apps.reading.models import ReadingList
 
 from .models import Cart, CartItem, Coupon, Order, OrderItem, Payment
 from .selectors import (
     _get_user_promo_eligibility_context,
     calculate_cart_summary,
-    calculate_delivery_fee,
-    evaluate_coupon_for_subtotal,
+    checkout_quote_digest,
+    compute_order_quote,
     get_active_offers_for_user,
     get_book_effective_pricing,
 )
@@ -41,16 +44,18 @@ class OrderCancellationError(ValidationError):
     """Raised when an order cannot be cancelled in its current lifecycle state."""
 
 
-def _parse_quantity(quantity: Any, *, allow_zero_or_negative: bool = False) -> int:
+def _parse_quantity(quantity: Any, *, allow_zero: bool = False) -> int:
     """Parse quantity into an integer, validating positive bounds when required."""
+    if type(quantity) not in (int, str) or not str(quantity).isascii() or not str(quantity).isdigit():
+        raise ValidationError("Quantity must be a whole number.")
     try:
         parsed = int(quantity)
     except (TypeError, ValueError) as exc:
         raise ValidationError("Quantity must be a whole number.") from exc
 
-    if not allow_zero_or_negative and parsed < 1:
+    if not allow_zero and parsed < 1:
         raise ValidationError("Quantity must be at least 1.")
-    if parsed > 100000:
+    if parsed > MAX_LINE_QUANTITY:
         raise ValidationError("Quantity cannot exceed 100,000.")
     return parsed
 
@@ -120,12 +125,13 @@ def add_to_cart(
     coupon_code: str | None = None,
 ) -> dict[str, Any]:
     """Add copies of a book to the user's cart with canonical Cart -> CartItem -> Book locking."""
-    parsed_qty = _parse_quantity(quantity, allow_zero_or_negative=False)
+    parsed_qty = _parse_quantity(quantity, allow_zero=False)
     cart = _get_or_create_locked_cart(user)
     existing = CartItem.objects.select_for_update().filter(cart=cart, book_id=book_id).first()
     book = Book.objects.select_for_update().get(pk=book_id)
 
     new_qty = (existing.quantity if existing is not None else 0) + parsed_qty
+    _parse_quantity(new_qty)
     if book.stock < new_qty:
         raise InsufficientStockError(_insufficient_stock_message(book))
 
@@ -136,10 +142,12 @@ def add_to_cart(
     else:
         cart_item = CartItem.objects.create(cart=cart, book=book, quantity=new_qty)
 
+    cart_item.book = book
     return _build_cart_mutation_payload(
         user,
         coupon_code=coupon_code,
         item_id=cart_item.pk,
+        can_increment=cart_item.can_increment,
         item_qty=new_qty,
         book_id=book.pk,
         book_title=book.title,
@@ -153,8 +161,8 @@ def update_cart_item(
     quantity: int,
     coupon_code: str | None = None,
 ) -> dict[str, Any]:
-    """Update a cart item's quantity (or delete when <= 0) with canonical lock order."""
-    parsed_qty = _parse_quantity(quantity, allow_zero_or_negative=True)
+    """Update a cart item's quantity (or delete when zero) with canonical lock order."""
+    parsed_qty = _parse_quantity(quantity, allow_zero=True)
     cart = Cart.objects.select_for_update().filter(user=user).first()
     if cart is None:
         raise CartItem.DoesNotExist("Cart item not found.")
@@ -172,9 +180,10 @@ def update_cart_item(
         )
 
     book = Book.objects.select_for_update().get(pk=item.book_id)
-    if book.stock < parsed_qty:
+    if book.stock < parsed_qty and parsed_qty >= item.quantity:
         raise InsufficientStockError(_insufficient_stock_message(book))
 
+    item.book = book
     item.quantity = parsed_qty
     item.save(update_fields=["quantity"])
     unit_price = get_book_effective_pricing(book, user=user)["effective_price"]
@@ -184,6 +193,7 @@ def update_cart_item(
         coupon_code=coupon_code,
         item_id=item.pk,
         item_qty=parsed_qty,
+        can_increment=item.can_increment,
         sub_total=sub_total,
         removed=False,
     )
@@ -216,6 +226,7 @@ def place_order(
     payment_method: str,
     expected_total: Decimal | None = None,
     coupon_code: str | None = None,
+    *, quote: str | None = None,
 ) -> Order:
     """Atomically convert the user's cart into an Order, OrderItems, and Payment."""
     cleaned_address = (shipping_address or "").strip()
@@ -226,6 +237,7 @@ def place_order(
     if normalized_method not in Order.PaymentMethod.values:
         raise ValidationError("Please select a valid payment method.")
 
+    user = User.objects.select_for_update().get(pk=user.pk)
     cart = Cart.objects.select_for_update().filter(user=user).first()
     if cart is None:
         raise EmptyCartError("Your shopping cart is empty.")
@@ -239,7 +251,7 @@ def place_order(
     book_ids = [item.book_id for item in cart_items]
     locked_books = {
         book.pk: book
-        for book in Book.objects.select_for_update().filter(pk__in=book_ids).order_by("pk")
+        for book in Book.objects.select_for_update(of=("self",)).select_related("author").filter(pk__in=book_ids).order_by("pk")
     }
 
     normalized_coupon = str(coupon_code or "").strip().upper()
@@ -255,42 +267,43 @@ def place_order(
             raise ValidationError("Promo code not found. Please remove or re-apply it.")
 
     user_ctx = _get_user_promo_eligibility_context(user)
-    active_offers = get_active_offers_for_user(user, user_ctx=user_ctx)
-    subtotal_amount = Decimal("0.00")
-    line_prices: dict[int, Decimal] = {}
+    active_offers = get_active_offers_for_user(user, user_ctx=user_ctx, lock=True)
     for item in cart_items:
         book = locked_books[item.book_id]
         if book.stock < item.quantity:
             raise InsufficientStockError(_insufficient_stock_message(book))
-        unit_price = get_book_effective_pricing(
-            book,
-            user=user,
-            active_offers=active_offers,
-            user_ctx=user_ctx,
-        )["effective_price"]
-        line_prices[item.book_id] = unit_price
-        subtotal_amount += (unit_price * item.quantity).quantize(Decimal("0.01"))
+        item.book = book
 
-    discount_amount = Decimal("0.00")
-    if locked_coupon is not None:
-        discount_amount, coupon_error = evaluate_coupon_for_subtotal(
-            user,
-            locked_coupon,
-            subtotal_amount,
-            user_ctx=user_ctx,
-        )
-        if coupon_error:
-            raise ValidationError(coupon_error)
+    order_quote = compute_order_quote(
+        items=cart_items,
+        active_offers=active_offers,
+        user_ctx=user_ctx,
+        coupon=locked_coupon,
+    )
+    if locked_coupon is not None and order_quote.coupon_error:
+        raise ValidationError(order_quote.coupon_error)
 
-    net_merchandise_total = max(Decimal("0.00"), subtotal_amount - discount_amount)
-    delivery_fee = calculate_delivery_fee(net_merchandise_total)
-    total_amount = (net_merchandise_total + delivery_fee).quantize(Decimal("0.01"))
+    subtotal_amount = order_quote.subtotal_amount
+    discount_amount = order_quote.discount_amount
+    delivery_fee = order_quote.delivery_fee
+    total_amount = order_quote.total_amount
 
+    if max(subtotal_amount, total_amount) >= Decimal("100000000000000"):
+        raise ValidationError("This order exceeds the checkout limit. Please split your cart.")
     if expected_total is not None and total_amount != expected_total:
         raise ValidationError(
             "Cart items or prices changed since you opened checkout. "
             "Please review your updated order summary."
         )
+
+    if quote is not None:
+        current = checkout_quote_digest(user, order_quote)
+        try:
+            accepted = signing.TimestampSigner(salt="orders.checkout").unsign(quote, max_age=1800)
+        except signing.BadSignature as exc:
+            raise ValidationError("Your checkout expired. Review the updated summary and confirm again.") from exc
+        if accepted != current:
+            raise ValidationError("Your cart or promotions changed. Review the updated summary and confirm again.")
 
     order = Order.objects.create(
         user=user,
@@ -308,23 +321,24 @@ def place_order(
         locked_coupon.used_count += 1
         locked_coupon.save(update_fields=["used_count"])
 
-    for item in cart_items:
+    for item, qline in zip(cart_items, order_quote.lines, strict=True):
         book = locked_books[item.book_id]
-        unit_price = line_prices[item.book_id]
-        line_total = (unit_price * item.quantity).quantize(Decimal("0.01"))
         OrderItem.objects.create(
             order=order,
             book=book,
-            quantity=item.quantity,
-            unit_price=unit_price,
-            sub_total=line_total,
+            quantity=qline.quantity,
+            unit_price=qline.unit_price,
+            sub_total=qline.line_total,
         )
-        book.stock -= item.quantity
+        record_operation(user, "stock.purchase", book.pk, ["stock"], delta=-qline.quantity, order_id=order.pk)
+        previous_stock = book.stock
+        book.stock -= qline.quantity
         book.save(update_fields=["stock"])
+        notify_book_stock_alert(book, previous_stock)
 
     if normalized_method in {Order.PaymentMethod.UPI, Order.PaymentMethod.CARD}:
-        payment_status = Payment.Status.COMPLETED
-        transaction_id = f"TXN-{uuid.uuid4().hex[:12].upper()}"
+        payment_status = Payment.Status.SIMULATED
+        transaction_id = f"SIM-{uuid.uuid4().hex[:12].upper()}"
         paid_at = timezone.now()
     else:
         payment_status = Payment.Status.PENDING
@@ -356,13 +370,13 @@ def place_order(
     if new_entries:
         ReadingList.objects.bulk_create(new_entries, ignore_conflicts=True)
 
-    _emit_order_placed_notifications(user, order, list(locked_books.values()))
+    _emit_order_placed_notifications(user, order)
     return order
 
 
-def _emit_order_placed_notifications(user: User, order: Order, updated_books: list[Book]) -> None:
+def _emit_order_placed_notifications(user: User, order: Order) -> None:
     """Emit customer, admin, and low/out-of-stock notifications after order placement."""
-    from apps.dashboard.services import notify_admins, notify_book_stock_alert, notify_user
+    from apps.dashboard.services import notify_admins, notify_user
 
     order_link = reverse("orders:order_detail", kwargs={"order_id": order.pk})
     notify_user(
@@ -378,13 +392,24 @@ def _emit_order_placed_notifications(user: User, order: Order, updated_books: li
         link=reverse("dashboard:manage_orders"),
         category="ORDER",
     )
-    for book in updated_books:
-        notify_book_stock_alert(book)
+
+
+def lock_active_payment(order: Order) -> Payment:
+    """Check the payment under the order lock before advancing or cancelling it."""
+    payment = Payment.objects.select_for_update().filter(order=order).first()
+    expected = Payment.Status.PENDING if order.payment_method == Order.PaymentMethod.COD else Payment.Status.SIMULATED
+    if not payment or payment.status != expected or payment.amount != order.total_amount:
+        raise ValidationError("Order payment needs reconciliation.")
+    return payment
 
 
 @transaction.atomic
-def restore_order_stock_and_cancel(order: Order) -> Order:
+def restore_order_stock_and_cancel(order: Order, *, actor=None) -> Order:
     """Restore inventory and mark payment cancelled/refunded for an unshipped order."""
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status not in {Order.Status.PLACED, Order.Status.PROCESSING}:
+        raise OrderCancellationError("Only unshipped orders can be cancelled.")
+    payment = lock_active_payment(order)
     order_items = list(order.items.order_by("book_id"))
     book_ids = [item.book_id for item in order_items]
     locked_books = {
@@ -394,6 +419,7 @@ def restore_order_stock_and_cancel(order: Order) -> Order:
 
     for item in order_items:
         book = locked_books[item.book_id]
+        record_operation(actor, "stock.cancel", book.pk, ["stock"], delta=item.quantity, order_id=order.pk)
         book.stock += item.quantity
         book.save(update_fields=["stock"])
 
@@ -402,20 +428,14 @@ def restore_order_stock_and_cancel(order: Order) -> Order:
 
     if order.coupon_id:
         locked_coupon = Coupon.objects.select_for_update().filter(pk=order.coupon_id).first()
-        if locked_coupon is not None and locked_coupon.used_count > 0:
-            locked_coupon.used_count -= 1
-            locked_coupon.save(update_fields=["used_count"])
+        if locked_coupon is None or locked_coupon.used_count == 0:
+            raise OrderCancellationError("Coupon usage needs reconciliation.")
+        locked_coupon.used_count -= 1
+        locked_coupon.save(update_fields=["used_count"])
 
-    payment = Payment.objects.filter(order=order).first()
-    if payment is not None:
-        was_paid = payment.status == Payment.Status.COMPLETED
-        payment.status = Payment.Status.FAILED
-        if was_paid and payment.transaction_id and "REFUNDED" not in payment.transaction_id.upper():
-            payment.transaction_id = f"{payment.transaction_id} (Refunded)"[:100]
-        elif not payment.transaction_id:
-            payment.transaction_id = "CANCELLED"
-        payment.save(update_fields=["status", "transaction_id"])
-        order.payment = payment
+    payment.status = Payment.Status.REFUNDED if payment.status == Payment.Status.SIMULATED else Payment.Status.CANCELLED
+    payment.save(update_fields=["status"])
+    order.payment = payment
 
     return order
 
@@ -430,7 +450,8 @@ def checkout_with_address(user: User, cleaned_data: dict[str, Any]) -> Order:
         user,
         cleaned_data["shipping_address"],
         cleaned_data["payment_method"],
-        expected_total=cleaned_data.get("expected_total"),
+        expected_total=cleaned_data["expected_total"],
+        quote=cleaned_data["quote"],
         coupon_code=cleaned_data.get("coupon_code"),
     )
 
@@ -442,4 +463,4 @@ def cancel_order(user: User, order_id: int) -> Order:
     if order.status != Order.Status.PLACED:
         raise OrderCancellationError("Only orders currently in Placed status can be cancelled.")
 
-    return restore_order_stock_and_cancel(order)
+    return restore_order_stock_and_cancel(order, actor=user)

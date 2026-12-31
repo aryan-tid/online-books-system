@@ -5,6 +5,9 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Round
+
+from apps.core.validators import MAX_LINE_QUANTITY
 
 
 class PromoDiscountType(models.TextChoices):
@@ -93,6 +96,7 @@ class Coupon(models.Model):
                 condition=Q(usage_limit__isnull=True) | Q(usage_limit__gte=1),
                 name="coupon_usage_limit_gte_1",
             ),
+            models.CheckConstraint(condition=Q(used_count__lte=F("usage_limit")), name="coupon_usage_within_limit"),
             models.CheckConstraint(condition=Q(per_user_limit__gte=1), name="coupon_per_user_limit_gte_1"),
             models.CheckConstraint(condition=Q(valid_until__gt=F("valid_from")), name="coupon_valid_window"),
         ]
@@ -195,12 +199,17 @@ class Cart(models.Model):
         return f"Cart for {self.user}"
 
     @property
-    def total_amount(self) -> Decimal:
-        """Return the total monetary value of all items currently in the cart."""
+    def base_total_amount(self) -> Decimal:
+        """Return the un-discounted base total before offers, coupons, or delivery fees."""
         return sum(
-            (item.sub_total for item in self.items.select_related("book").all()),
+            (item.base_sub_total for item in self.items.select_related("book").all()),
             Decimal("0.00"),
         )
+
+    @property
+    def total_amount(self) -> Decimal:
+        """Compatibility alias for base_total_amount (use calculate_cart_summary for checkout)."""
+        return self.base_total_amount
 
     @property
     def total_items(self) -> int:
@@ -230,8 +239,8 @@ class CartItem(models.Model):
                 name="unique_cart_item_per_cart_book",
             ),
             models.CheckConstraint(
-                condition=Q(quantity__gte=1),
-                name="cart_item_quantity_gte_1",
+                condition=Q(quantity__range=(1, MAX_LINE_QUANTITY)),
+                name="cart_item_quantity_in_range",
             ),
         ]
 
@@ -239,9 +248,22 @@ class CartItem(models.Model):
         return f"{self.quantity} x {self.book.title}"
 
     @property
-    def sub_total(self) -> Decimal:
-        """Return line item subtotal calculated from current book price."""
+    def exceeds_stock(self):
+        return self.quantity > self.book.stock
+
+    @property
+    def can_increment(self):
+        return self.quantity < min(self.book.stock, MAX_LINE_QUANTITY)
+
+    @property
+    def base_sub_total(self) -> Decimal:
+        """Return line subtotal calculated from un-discounted book price."""
         return self.book.price * self.quantity
+
+    @property
+    def sub_total(self) -> Decimal:
+        """Compatibility alias for base_sub_total (use compute_order_quote for checkout)."""
+        return self.base_sub_total
 
 
 class Order(models.Model):
@@ -265,10 +287,10 @@ class Order(models.Model):
         related_name="orders",
     )
     order_date = models.DateTimeField(auto_now_add=True)
-    subtotal_amount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
-    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
-    delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
-    total_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    subtotal_amount = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    discount_amount = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    delivery_fee = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    total_amount = models.DecimalField(max_digits=16, decimal_places=2)
     coupon = models.ForeignKey(
         Coupon,
         null=True,
@@ -287,10 +309,26 @@ class Order(models.Model):
         default=PaymentMethod.COD,
     )
     shipping_address = models.TextField()
+    currency = models.CharField(max_length=3, default="INR", editable=False)
+    customer_name = models.CharField(max_length=301, editable=False, default="")
+    customer_email = models.EmailField(editable=False, default="")
+    coupon_code = models.CharField(max_length=32, editable=False, default="")
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.customer_name = self.user.display_name
+            self.customer_email = self.user.email
+            self.coupon_code = self.coupon.code if self.coupon_id else ""
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["-order_date"]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(discount_amount__lte=F("subtotal_amount"))
+                & Q(total_amount=Round(F("subtotal_amount") - F("discount_amount") + F("delivery_fee"), 2)),
+                name="order_total_matches_components",
+            ),
             models.CheckConstraint(
                 condition=Q(subtotal_amount__gte=0),
                 name="order_subtotal_amount_non_negative",
@@ -312,6 +350,22 @@ class Order(models.Model):
     def __str__(self) -> str:
         return f"Order #{self.pk} - {self.user} ({self.status})"
 
+    @property
+    def can_customer_cancel(self) -> bool:
+        """Return True when a customer may request cancellation from the UI."""
+        return self.status == self.Status.PLACED
+
+    @property
+    def status_badge_variant(self) -> str:
+        """Map lifecycle status to the design-system badge variant."""
+        if self.status == self.Status.DELIVERED:
+            return "success"
+        if self.status == self.Status.CANCELLED:
+            return "danger"
+        if self.status in {self.Status.PROCESSING, self.Status.SHIPPED}:
+            return "warning"
+        return "neutral"
+
 
 class OrderItem(models.Model):
     """Snapshot line item belonging to an order (DFD D9, ER ORDER_ITEMS)."""
@@ -326,15 +380,22 @@ class OrderItem(models.Model):
         on_delete=models.PROTECT,
         related_name="order_items",
     )
+    book_title = models.CharField(max_length=255, editable=False, default="")
+    author_name = models.CharField(max_length=255, editable=False, default="")
+    isbn = models.CharField(max_length=13, editable=False, default="")
     quantity = models.PositiveIntegerField()
-    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
-    sub_total = models.DecimalField(max_digits=10, decimal_places=2)
+    unit_price = models.DecimalField(max_digits=16, decimal_places=2)
+    sub_total = models.DecimalField(max_digits=16, decimal_places=2)
 
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=Q(quantity__gte=1),
-                name="order_item_quantity_gte_1",
+                condition=Q(sub_total=Round(F("unit_price") * F("quantity"), 2)),
+                name="order_item_total_matches_quantity",
+            ),
+            models.CheckConstraint(
+                condition=Q(quantity__range=(1, MAX_LINE_QUANTITY)),
+                name="order_item_quantity_in_range",
             ),
             models.CheckConstraint(
                 condition=Q(unit_price__gte=0),
@@ -347,9 +408,13 @@ class OrderItem(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.quantity} x {self.book.title} (Order #{self.order_id})"
+        return f"{self.quantity} x {self.book_title} (Order #{self.order_id})"
 
     def save(self, *args, **kwargs) -> None:
+        if self._state.adding:
+            self.book_title = self.book.title
+            self.author_name = self.book.author.name
+            self.isbn = self.book.isbn
         if self.sub_total is None and self.unit_price is not None and self.quantity is not None:
             self.sub_total = self.unit_price * self.quantity
         super().save(*args, **kwargs)
@@ -359,9 +424,10 @@ class Payment(models.Model):
     """Payment transaction record linked one-to-one with an order (DFD D10)."""
 
     class Status(models.TextChoices):
-        PENDING = "PENDING", "Pending"
-        COMPLETED = "COMPLETED", "Completed"
-        FAILED = "FAILED", "Failed"
+        PENDING = "PENDING", "Simulated COD pending"
+        SIMULATED = "SIMULATED", "Simulated payment"
+        REFUNDED = "REFUNDED", "Simulated refund"
+        CANCELLED = "CANCELLED", "Simulated COD cancelled"
 
     order = models.OneToOneField(
         Order,
@@ -369,7 +435,7 @@ class Payment(models.Model):
         related_name="payment",
     )
     transaction_id = models.CharField(max_length=100, blank=True)
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -379,6 +445,11 @@ class Payment(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["SIMULATED", "REFUNDED"], paid_at__isnull=False)
+                | Q(status__in=["PENDING", "CANCELLED"], paid_at__isnull=True),
+                name="payment_status_matches_time",
+            ),
             models.CheckConstraint(
                 condition=Q(amount__gte=0),
                 name="payment_amount_non_negative",

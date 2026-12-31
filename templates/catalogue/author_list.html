@@ -111,6 +111,7 @@
                 </article>
             {% endfor %}
         </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Authors pages" %}
     {% else %}
         {% url 'catalogue:author_list' as reset_url %}
         {% include "components/_empty_state.html" with title="No matching authors found" description="Clear the letter filter or try another author name." action_label="Show All Authors" action_url=reset_url %}

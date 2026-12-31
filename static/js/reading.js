@@ -32,26 +32,6 @@
         );
     }
 
-    function animateCardRemoval(card) {
-        if (!card) return;
-        if (isReducedMotion() || typeof card.animate !== "function") {
-            card.remove();
-            return;
-        }
-        const anim = card.animate(
-            [
-                { opacity: 1, transform: "translateX(0)" },
-                { opacity: 0, transform: "translateX(-12px)" },
-            ],
-            { duration: 220, easing: EDITORIAL_EASING, fill: "forwards" }
-        );
-        const removeFn = () => {
-            if (card.isConnected) card.remove();
-        };
-        anim.addEventListener("finish", removeFn, { once: true });
-        anim.addEventListener("cancel", removeFn, { once: true });
-    }
-
     function applyGoalProgressBar(pct) {
         const progress = document.getElementById("goal-progress-bar");
         if (!progress) return;
@@ -86,76 +66,25 @@
         });
     }
 
-    function updateLibraryCountsLive(counts) {
-        if (!counts || typeof counts !== "object") return;
-        const map = {
-            reading: "summary-reading-count",
-            want_to_read: "summary-want-to-read-count",
-            completed: "summary-completed-count",
-            wishlist: "summary-wishlist-count",
-        };
-        Object.entries(map).forEach(([key, summaryId]) => {
-            if (typeof counts[key] !== "number") return;
-            const summaryEl = document.getElementById(summaryId);
-            if (summaryEl) summaryEl.textContent = String(counts[key]);
-            document.querySelectorAll(`[data-tab-count="${key}"]`).forEach((badge) => {
-                badge.textContent = String(counts[key]);
-            });
-        });
-    }
-
-    function updateGoalBannerLive(data) {
-        const headline = document.getElementById("goal-banner-headline");
-        const pctLabel = document.getElementById("goal-progress-pct");
-        const remainingLabel = document.getElementById("goal-books-remaining");
-
-        if (headline && typeof data.completed_this_year === "number") {
-            const year = headline.dataset.year || new Date().getFullYear();
-            headline.textContent = `${data.completed_this_year} of ${data.goal} books completed in ${year}`;
-        }
-        if (pctLabel && typeof data.progress_pct === "number") {
-            pctLabel.textContent = `${data.progress_pct}% of annual goal`;
-        }
-        if (remainingLabel && typeof data.books_remaining === "number") {
-            remainingLabel.textContent =
-                data.books_remaining === 0
-                    ? "Annual reading goal reached!"
-                    : `${data.books_remaining} book${data.books_remaining === 1 ? "" : "s"} remaining`;
-        }
-        if (data.counts) {
-            updateLibraryCountsLive(data.counts);
-        }
-        if (typeof data.progress_pct === "number") {
-            applyGoalProgressBar(data.progress_pct);
-        }
-    }
-
-    function updateShelfCardState(card, status, label) {
-        if (!card) return;
-        if (status === "NONE") {
-            animateCardRemoval(card);
+    async function refreshLibrary(trigger) {
+        if (!document.getElementById("library-content")) return;
+        const {action, bookId, status} = trigger.dataset;
+        const control = '[data-action="' + CSS.escape(action) + '"][data-book-id="' + CSS.escape(bookId) + '"]';
+        const preferred = status ? control + '[data-status="' + CSS.escape(status) + '"]' : control;
+        const result = await window.OBS.performAjaxSwap(location.href, {cache: "no-store"},
+            "#library-content", preferred, '.library-tab[aria-current="page"]');
+        if (!result) {
+            location.reload();
             return;
         }
-
-        const badge = card.querySelector(".shelf-status-badge .badge");
-        if (badge) {
-            badge.textContent = label;
-            badge.classList.remove("badge--success", "badge--warning", "badge--neutral");
-            if (status === "COMPLETED") {
-                badge.classList.add("badge--success");
-            } else if (status === "READING") {
-                badge.classList.add("badge--warning");
-            } else {
-                badge.classList.add("badge--neutral");
+        if (result.dataset.currentPage) {
+            const url = new URL(location.href);
+            const requested = url.searchParams.get("page");
+            if (requested && requested !== result.dataset.currentPage) {
+                url.searchParams.set("page", result.dataset.currentPage);
+                history.replaceState(null, "", url.pathname + url.search + url.hash);
             }
         }
-
-        const pills = card.querySelectorAll('[data-action="set-reading-status"]');
-        pills.forEach((pill) => {
-            const isMatch = pill.dataset.status === status;
-            pill.classList.toggle("is-active", isMatch);
-            pill.setAttribute("aria-pressed", String(isMatch));
-        });
     }
 
     async function handleToggleWishlist(trigger) {
@@ -170,23 +99,13 @@
             const isAdded = data.status === "added";
             syncWishlistButtons(bookId, isAdded, true);
 
-            if (!isAdded && trigger.dataset.wishlistStyle === "remove") {
-                const card = trigger.closest(".book-card");
-                animateCardRemoval(card);
-            }
-
-            if (typeof data.wishlist_count === "number") {
-                updateLibraryCountsLive({ wishlist: data.wishlist_count });
-            }
-
+            await refreshLibrary(trigger);
             const toastMsg = isAdded
                 ? `Saved "${bookTitle}" to your wishlist.`
                 : `Removed "${bookTitle}" from your wishlist.`;
             window.OBS.showToast(toastMsg, isAdded ? "success" : "info");
-        } catch (err) {
-            if (err && err.status === 401 && window.OBS.redirectToLogin) {
-                window.OBS.redirectToLogin(err.loginUrl);
-            }
+        } catch {
+            // apiFetch reports the failure and redirects expired sessions.
         } finally {
             trigger.disabled = false;
         }
@@ -204,21 +123,20 @@
                 body: JSON.stringify({ status: statusValue || "NONE" }),
             });
 
-            const shelfCard = trigger.closest(".shelf-card");
-            if (shelfCard) {
-                updateShelfCardState(shelfCard, data.status, data.label);
+            if (trigger.matches("select")) {
+                for (const option of trigger.options) option.defaultSelected = option.value === data.status;
             }
-            updateGoalBannerLive(data);
-
+            await refreshLibrary(trigger);
             const toastMsg =
                 data.status === "NONE"
                     ? `Removed "${bookTitle}" from your reading list.`
                     : `Marked "${bookTitle}" as ${data.label}.`;
             window.OBS.showToast(toastMsg, "success");
-        } catch (err) {
-            if (err && err.status === 401 && window.OBS.redirectToLogin) {
-                window.OBS.redirectToLogin(err.loginUrl);
+        } catch {
+            if (trigger.matches("select")) {
+                trigger.value = [...trigger.options].find(option => option.defaultSelected)?.value || "NONE";
             }
+            // apiFetch reports the failure and redirects expired sessions.
         } finally {
             trigger.disabled = false;
         }

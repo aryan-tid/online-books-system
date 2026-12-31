@@ -44,7 +44,7 @@
                                         data-swap-target="#address-book-section"
                                     >
                                         {% csrf_token %}
-                                        {% idempotency_token %}
+                                        {% idempotency_token 'accounts:set_default_address' addr.pk %}
                                         <button type="submit" class="btn btn-ghost btn-sm">Make Default</button>
                                     </form>
                                 {% endif %}
@@ -58,7 +58,7 @@
                                     data-swap-target="#address-book-section"
                                 >
                                     {% csrf_token %}
-                                    {% idempotency_token %}
+                                    {% idempotency_token 'accounts:delete_address' addr.pk %}
                                     <button type="submit" class="btn btn-ghost btn-sm address-delete-btn">Delete</button>
                                 </form>
                             </div>
@@ -76,13 +76,18 @@
                 method="post"
                 action="{% if editing_address %}{% url 'accounts:edit_address' editing_address.pk %}{% else %}{% url 'accounts:save_address' %}{% endif %}"
                 class="form-grid"
+                {% if editing_address %}data-editing{% endif %}
                 data-ajax-form
                 data-swap-target="#address-book-section"
                 novalidate
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% if editing_address %}{% idempotency_token 'accounts:edit_address' editing_address.pk %}{% else %}{% idempotency_token 'accounts:save_address' %}{% endif %}
                 {% if editing_address %}
+                    {% if address_form.non_field_errors %}
+                        <p class="form-help">Currently saved delivery address</p>
+                        <p>{{ editing_address.formatted_address }}</p>
+                    {% endif %}
                     <input type="hidden" name="expected_updated_at" value="{{ editing_address.version_token }}">
                 {% endif %}
                 {% include "components/_form_errors.html" with form=address_form %}
@@ -132,10 +137,14 @@
                     </div>
                 </div>
 
+                {% if editing_address.is_default %}
+                <p class="form-help">To change the default, choose another saved address.</p>
+                {% else %}
                 <label class="checkbox-field" for="{{ address_form.is_default.id_for_label }}">
                     {{ address_form.is_default }}
                     <span>{{ address_form.is_default.label }}</span>
                 </label>
+                {% endif %}
 
                 <div class="btn-group">
                     <button type="submit" class="btn btn-primary btn-sm">

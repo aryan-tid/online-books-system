@@ -751,6 +751,16 @@
     color: var(--accent-on-primary);
 }
 
+.pagination-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    user-select: none;
+}
+
 .pagination-link.is-disabled {
     opacity: 0.5;
     pointer-events: none;
@@ -967,4 +977,21 @@
         transform: scale(0.97);
         transition-duration: var(--duration-tap);
     }
+}
+
+/* Shared catalogue and order breadcrumbs */
+.breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.breadcrumb a {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    color: var(--text-secondary);
 }

@@ -38,6 +38,8 @@ class NoStoreDynamicPagesMiddleware:
             response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response["Pragma"] = "no-cache"
             response["Expires"] = "0"
+        elif request.user.is_authenticated:
+            response["Cache-Control"] = "private, no-cache"
         return response
 
 
@@ -53,6 +55,10 @@ class SecurityHeadersMiddleware:
         static_url = getattr(settings, "STATIC_URL", "/static/")
         media_url = getattr(settings, "MEDIA_URL", "/media/")
         is_asset = path.startswith(static_url) or path.startswith(media_url)
+
+        if path.startswith(("/accounts/password/reset/", "/accounts/email/confirm/", "/accounts/login/")):
+            # Links and login return paths can contain one-time credentials.
+            response["Referrer-Policy"] = "strict-origin"
 
         if "Permissions-Policy" not in response and not is_asset:
             response["Permissions-Policy"] = getattr(

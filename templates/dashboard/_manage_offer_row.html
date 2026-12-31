@@ -18,7 +18,7 @@
     <td data-label="Audience">
         <span>{{ offer.get_target_segment_display }}</span>
         {% if offer.target_segment == "SPECIFIC_USERS" %}
-            <div class="form-help">{{ offer.allowed_users.all|length }} user{{ offer.allowed_users.all|length|pluralize }}</div>
+            <div class="form-help">{{ offer.allowed_user_count }} user{{ offer.allowed_user_count|pluralize }}</div>
         {% endif %}
     </td>
     <td data-label="Window">
@@ -42,7 +42,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_offer_toggle' offer.pk %}
                 <button type="submit" class="btn btn-secondary btn-sm">
                     {% if offer.is_active %}Pause{% else %}Activate{% endif %}
                 </button>
@@ -59,7 +59,7 @@
                 class="manage-inline-form"
             >
                 {% csrf_token %}
-                {% idempotency_token %}
+                {% idempotency_token 'dashboard:manage_offer_delete' offer.pk %}
                 <button type="submit" class="btn btn-danger-outline btn-sm">Delete</button>
             </form>
         </div>

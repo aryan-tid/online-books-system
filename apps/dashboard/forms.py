@@ -2,20 +2,27 @@
 
 from __future__ import annotations
 
-import base64
-import binascii
-import re
+import uuid
 from decimal import Decimal
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
-from django.core.validators import URLValidator
+from django.db.models import Q
+
+from apps.catalogue.images import MAX_BYTES, normalized_cover
 
 from apps.catalogue.models import Author, Book, Genre
-from apps.orders.models import Coupon, Offer, PromoDiscountType, PromoTargetSegment
+from apps.orders.models import Coupon, Offer
+from apps.orders.validators import (
+    collect_coupon_field_errors,
+    collect_offer_scope_errors,
+    collect_promo_field_errors,
+)
 from apps.core.validators import (
+    MAX_BOOK_PRICE,
     ISBN13_PATTERN,
     PERSON_NAME_PATTERN,
     validate_book_description,
@@ -111,6 +118,7 @@ class AdminBookForm(forms.ModelForm):
         max_digits=10,
         decimal_places=2,
         min_value=Decimal("0.01"),
+        max_value=MAX_BOOK_PRICE,
         label="Selling Price (INR)",
         widget=forms.NumberInput(
             attrs={
@@ -174,22 +182,11 @@ class AdminBookForm(forms.ModelForm):
         label="Language",
         widget=forms.TextInput(attrs={"class": "form-control", "maxlength": 50}),
     )
-    cover_image = forms.ImageField(
+    cover_image = forms.FileField(
         required=False,
         label="Upload Cover Image",
         widget=forms.ClearableFileInput(
             attrs={"class": "form-control", "accept": "image/jpeg,image/png,image/webp"}
-        ),
-    )
-    cover_url = forms.CharField(
-        required=False,
-        label="External Cover URL (Optional)",
-        help_text="Leave blank to auto-generate an archival SVG edition cover.",
-        widget=forms.TextInput(
-            attrs={
-                "class": "form-control",
-                "placeholder": "https://... or leave blank for auto SVG cover",
-            }
         ),
     )
     description = forms.CharField(
@@ -222,7 +219,6 @@ class AdminBookForm(forms.ModelForm):
             "publication_date",
             "language",
             "cover_image",
-            "cover_url",
             "description",
         ]
 
@@ -240,6 +236,11 @@ class AdminBookForm(forms.ModelForm):
 
     def clean_price(self) -> Decimal:
         return validate_positive_price(self.cleaned_data["price"])
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields.pop("stock")
 
     def clean_stock(self) -> int:
         return validate_non_negative_stock(self.cleaned_data["stock"])
@@ -266,41 +267,14 @@ class AdminBookForm(forms.ModelForm):
         image = self.cleaned_data.get("cover_image")
         if not image or not isinstance(image, UploadedFile):
             return image
-        if image.size > 2 * 1024 * 1024:
+        if image.size > MAX_BYTES:
             raise ValidationError("Cover image must be 2 MB or smaller.")
-        pil_image = getattr(image, "image", None)
-        img_format = getattr(pil_image, "format", None)
-        if img_format not in {"JPEG", "PNG", "WEBP"}:
-            raise ValidationError("Cover image must be a valid JPEG, PNG, or WebP image.")
-        width, height = getattr(pil_image, "size", (0, 0))
-        if width > 5000 or height > 5000:
-            raise ValidationError("Cover image dimensions cannot exceed 5000x5000 pixels.")
-        return image
-
-    def clean_cover_url(self) -> str:
-        raw = str(self.cleaned_data.get("cover_url") or "").strip()
-        if not raw:
-            return ""
-        svg_prefix = "data:image/svg+xml;base64,"
-        if raw.startswith(svg_prefix):
-            b64_part = raw[len(svg_prefix):]
-            try:
-                decoded = base64.b64decode(b64_part, validate=True).decode("utf-8")
-            except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
-                raise ValidationError("Invalid base64 SVG cover data URI.") from exc
-            if "<svg" not in decoded.lower() or re.search(r"<\s*script|\bon[a-z]+\s*=|javascript:", decoded, re.I):
-                raise ValidationError("SVG cover data URI contains unsafe or invalid markup.")
-            return raw
-        if raw.startswith(("/static/", "/media/")):
-            if ".." in raw or "//" in raw or any(ch.isspace() for ch in raw):
-                raise ValidationError("Invalid local cover path.")
-            return raw
-        validator = URLValidator(schemes=["http", "https"])
-        validator(raw)
-        return raw
+        return ContentFile(normalized_cover(image.read(MAX_BYTES + 1)), name=f"{uuid.uuid4().hex}.jpg")
 
     def clean(self) -> dict:
         cleaned = super().clean()
+        if self.data.get("cover_url"):
+            raise ValidationError("Upload a local image instead of supplying a cover URL.")
         author = cleaned.get("author")
         new_author = (cleaned.get("new_author_name") or "").strip()
         if not author and not new_author:
@@ -348,7 +322,7 @@ class AdminUserEditForm(forms.ModelForm):
         ),
     )
     email = forms.EmailField(
-        label="Email Address",
+        label="Email Address", disabled=True,
         widget=forms.EmailInput(attrs={"class": "form-control"}),
     )
     role = forms.ChoiceField(
@@ -498,25 +472,26 @@ class AdminAuthorForm(forms.ModelForm):
 _PROMO_DATETIME_INPUT_FORMATS = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
 
 
+def _bind_allowed_users_queryset(form: forms.ModelForm) -> None:
+    """Avoid loading every active user into promo HTML; bind only existing and submitted IDs."""
+    raw_ids: list[int] = []
+    if form.is_bound:
+        key = form.add_prefix("allowed_users")
+        for val in form.data.getlist(key):
+            cleaned = str(val).strip()
+            if cleaned.isascii() and cleaned.isdigit():
+                raw_ids.append(int(cleaned))
+    query = Q(pk__in=raw_ids) if raw_ids else Q(pk__in=[])
+    if form.instance and form.instance.pk:
+        query |= Q(pk__in=form.instance.allowed_users.values_list("pk", flat=True))
+    form.fields["allowed_users"].queryset = User.objects.filter(is_active=True).filter(query).order_by("username")
+
+
 def _validate_promo_shared_fields(form: forms.ModelForm, cleaned: dict) -> None:
     """Validate shared discount, validity window, and segment/user targeting rules."""
-    discount_type = cleaned.get("discount_type")
-    discount_value = cleaned.get("discount_value")
-    if discount_value is not None:
-        if discount_value <= Decimal("0.00"):
-            form.add_error("discount_value", "Discount value must be greater than zero.")
-        elif discount_type == PromoDiscountType.PERCENTAGE and discount_value > Decimal("100.00"):
-            form.add_error("discount_value", "Percentage discount cannot exceed 100%.")
-
-    valid_from = cleaned.get("valid_from")
-    valid_until = cleaned.get("valid_until")
-    if valid_from and valid_until and valid_until <= valid_from:
-        form.add_error("valid_until", "End date/time must be strictly after start date/time.")
-
-    segment = cleaned.get("target_segment")
-    allowed_users = cleaned.get("allowed_users")
-    if segment == PromoTargetSegment.SPECIFIC_USERS and (not allowed_users or not allowed_users.exists()):
-        form.add_error("allowed_users", "Select at least one customer when targeting Specific Users.")
+    for field, msg in collect_promo_field_errors(cleaned).items():
+        if cleaned.get(field) is not None or field == "allowed_users":
+            form.add_error(field, msg)
 
 
 class AdminOfferForm(forms.ModelForm):
@@ -537,11 +512,15 @@ class AdminOfferForm(forms.ModelForm):
         ),
     )
     allowed_users = forms.ModelMultipleChoiceField(
-        queryset=User.objects.filter(is_active=True).order_by("username"),
+        queryset=User.objects.none(),
         required=False,
         widget=forms.SelectMultiple(attrs={"class": "form-control", "size": 4}),
         label="Allowed Users (for Specific Users)",
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _bind_allowed_users_queryset(self)
 
     class Meta:
         model = Offer
@@ -579,12 +558,10 @@ class AdminOfferForm(forms.ModelForm):
             cleaned["book"] = None
         elif scope == Offer.Scope.GENRE:
             cleaned["book"] = None
-            if not cleaned.get("genre"):
-                self.add_error("genre", "Please choose a Genre for a Genre-scoped offer.")
         elif scope == Offer.Scope.BOOK:
             cleaned["genre"] = None
-            if not cleaned.get("book"):
-                self.add_error("book", "Please choose a Book for a Book-scoped offer.")
+        for field, msg in collect_offer_scope_errors(cleaned).items():
+            self.add_error(field, msg)
         return cleaned
 
 
@@ -606,11 +583,15 @@ class AdminCouponForm(forms.ModelForm):
         ),
     )
     allowed_users = forms.ModelMultipleChoiceField(
-        queryset=User.objects.filter(is_active=True).order_by("username"),
+        queryset=User.objects.none(),
         required=False,
         widget=forms.SelectMultiple(attrs={"class": "form-control", "size": 4}),
         label="Allowed Users (for Specific Users)",
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _bind_allowed_users_queryset(self)
 
     class Meta:
         model = Coupon
@@ -645,10 +626,9 @@ class AdminCouponForm(forms.ModelForm):
 
     def clean_code(self) -> str:
         code = str(self.cleaned_data.get("code") or "").strip().upper()
-        if len(code) < 3:
-            raise ValidationError("Coupon code must be at least 3 characters.")
-        if not re.fullmatch(r"[A-Z0-9_-]+", code):
-            raise ValidationError("Coupon code may only contain letters, numbers, underscores, or hyphens.")
+        err = collect_coupon_field_errors({"code": code}).get("code")
+        if err:
+            raise ValidationError(err)
         qs = Coupon.objects.filter(code=code)
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
@@ -659,16 +639,7 @@ class AdminCouponForm(forms.ModelForm):
     def clean(self) -> dict:
         cleaned = super().clean()
         _validate_promo_shared_fields(self, cleaned)
-        min_order = cleaned.get("min_order_amount")
-        if min_order is not None and min_order < Decimal("0.00"):
-            self.add_error("min_order_amount", "Minimum order amount cannot be negative.")
-        max_disc = cleaned.get("max_discount_amount")
-        if max_disc is not None and max_disc <= Decimal("0.00"):
-            self.add_error("max_discount_amount", "Max discount cap must be greater than zero.")
-        usage_limit = cleaned.get("usage_limit")
-        if usage_limit is not None and usage_limit < 1:
-            self.add_error("usage_limit", "Total usage limit must be at least 1.")
-        per_user = cleaned.get("per_user_limit")
-        if per_user is not None and per_user < 1:
-            self.add_error("per_user_limit", "Per-user limit must be at least 1.")
+        for field, msg in collect_coupon_field_errors(cleaned).items():
+            if field != "code" and cleaned.get(field) is not None:
+                self.add_error(field, msg)
         return cleaned

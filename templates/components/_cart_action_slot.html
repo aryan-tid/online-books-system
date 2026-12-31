@@ -4,7 +4,6 @@
         <div
             class="cart-action-slot{% if compact %} cart-action-slot--compact{% endif %}"
             data-book-id="{{ book.id }}"
-            data-book-stock="{{ book.stock }}"
             data-book-title="{{ book.title }}"
             data-book-slug="{{ book.slug }}"
             data-in-stock="{% if book.is_in_stock %}true{% else %}false{% endif %}"
@@ -42,7 +41,7 @@
                         class="cart-inline-btn"
                         data-action="inline-qty-inc"
                         aria-label="Increase quantity of {{ book.title }}"
-                        {% if cart_entry.quantity >= book.stock %}disabled{% endif %}
+                        {% if not cart_entry.can_increment %}disabled{% endif %}
                     >
                         +
                     </button>

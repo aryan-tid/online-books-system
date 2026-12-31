@@ -6,7 +6,7 @@
 
 A full-stack editorial online bookstore, personal reading tracker, promotions engine, and custom admin operations portal built with **Python 3.12+**, **Django**, **PostgreSQL**, **HTML5**, **Vanilla CSS3**, and **Vanilla ES6+**.
 
-Designed around a tactile independent-bookshop aesthetic (*Crisp Alabaster & Botanical Emerald* in light mode, *Obsidian & Emerald* in dark mode), the application includes a fully offline, reproducible 70-book demo dataset with locally cached cover images and one-command deployment scripts for Google Cloud Platform (GCP) VMs.
+Designed around a tactile independent-bookshop aesthetic (*Warm Archival Paper & Deep Ink* in light mode, *Obsidian & Emerald* in dark mode), the application includes a fully offline, reproducible 70-book demo dataset with locally cached cover images and one-command deployment scripts for Google Cloud Platform (GCP) VMs.
 
 ---
 
@@ -14,27 +14,34 @@ Designed around a tactile independent-bookshop aesthetic (*Crisp Alabaster & Bot
 
 ### 1. Storefront & Book Catalogue (`apps/catalogue`)
 - **Curated Storefront:** Editorial hero, featured books, genre highlights, active storefront promo strip, and personalized recommendations.
-- **Search & Discovery:** Full-text filtering across title, author, ISBN-13, and description; live search suggestions (`/books/suggest/`); multi-criteria filtering by genre, author, price range, and in-stock status; sorting (`newest`, `price_asc`, `price_desc`, `rating`).
-- **Directories & Detail Views:** Dedicated genre and author directory pages, book detail pages with rating breakdown bars, verified customer reviews (`1–5` stars), related titles, and instant cart/wishlist/shelf controls.
-- **Offline Cover Pipeline:** Book covers stored locally under `static/images/covers/` with generated **AVIF & WebP** `<picture>` derivatives (`optimize_covers`), LCP `fetchpriority="high"` / lazy loading, and an automatic deterministic 2:3 SVG cover fallback (`apps/catalogue/covers.py`).
+- **Search & Discovery:** Case-insensitive substring filtering (`icontains`) across title, author, ISBN-13, and description; live search suggestions (`/books/suggest/`); multi-criteria filtering by genre, author, price range, and in-stock status; sorting (`newest`, `price_asc`, `price_desc`, `rating`); paginated directories, shelves, and reviews (`12` books/genres, `24` authors, `10` reviews per page) with elided page links.
+- **Directories & Detail Views:** Dedicated genre and author directory pages (with SQL-bounded top-3 cover previews per displayed genre), book detail pages with rating breakdown bars, customer reviews with purchase and reading badges (`1–5` stars), related titles, and instant cart/wishlist/shelf controls.
+- **Offline Cover Pipeline:** Book covers stored locally under `static/images/covers/` with generated **AVIF & WebP** `<picture>` derivatives (`optimize_covers`) resolved independently through Django's staticfiles storage, hero LCP priority on the lead cover only, lazy loading below the fold, and an automatic deterministic 2:3 SVG cover fallback (`apps/catalogue/covers.py`).
+
+Displayed prices, suggestions, range filters and sorting use the best eligible offer before coupons. A Verified Purchase badge requires a delivered order with simulated payment. Marked as Read reflects a reader’s own shelf.
 
 ### 2. Customer Accounts & Address Book (`apps/accounts`)
 - **Authentication & Profiles:** Custom `User` model (`CUSTOMER` / `ADMIN` roles), registration, login/logout, favorite genre selection, and annual reading goal targets (`1–365` books).
 - **Multi-Address Book:** Multiple saved delivery addresses (`Home`, `Office`, `Hostel`, etc.) with Indian mobile (`+91` / 10-digit) and 6-digit PIN validation, optimistic concurrency checks, and default-address synchronization.
 
+Customers can change their password while signed in or request a one-hour reset link. Registration requests email confirmation. Existing accounts keep their sign-in addresses and can confirm them from Profile. An email change requires the current password and confirmation from the new inbox. Only the latest confirmation link works.
+
 ### 3. Personal Reading Library & Wishlist (`apps/reading`)
-- **My Library Dashboard:** Tabbed shelf manager (`Overview`, `Reading`, `Want to Read`, `Completed`, `Wishlist`).
-- **Goal & Analytics Tracking:** Annual reading goal progress bar, total pages read, completed-this-year counter, and genre breakdown charts.
+- **My Library Dashboard:** Tabbed shelf manager (`Overview`, `Reading`, `Want to Read`, `Completed`, `Wishlist`) with 4-item overview previews and 12-item paginated shelf/wishlist tabs.
+- **Goal & Analytics Tracking:** Annual reading goal progress bar (updated independently via lightweight AJAX partial), SQL-aggregated total pages read, completed-this-year counter (`Asia/Kolkata` boundary), and genre breakdown charts.
 - **AJAX Toggles:** Instant wishlist and reading-status updates (`WANT_TO_READ`, `READING`, `COMPLETED`) with real-time goal recalculation.
 
 ### 4. Cart, Promotions, Checkout & Orders (`apps/orders`)
+**All payments are academic simulations in every environment, including production.** No payment credentials, transfers or real refunds are involved. Card and UPI record a simulation at checkout. COD remains pending until simulated delivery. Reports show order values, not bank settlements.
+
 - **Persistent Cart & Atomic Checkout:** Row-level database locking (`select_for_update()`) inside `transaction.atomic()` for cart mutations, stock decrements, order snapshots, and payment records (`COD`, `UPI`, `CARD`).
-- **Pricing, Offers & Coupons:** MRP vs. selling price comparison, global/genre/book-scoped `Offer`s, and `PUBLIC` / `UNLISTED` / `TARGETED` `Coupon`s supporting `ALL_USERS`, `SPECIFIC_USERS`, `NEW_CUSTOMERS`, and `REPEAT_READERS` segments, plus free-delivery threshold progress (`₹499.00`).
-- **Orders & Invoices:** Order lifecycle tracking (`PLACED` → `PROCESSING` → `SHIPPED` → `DELIVERED` / `CANCELLED`), stock-restoring cancellation for placed orders, and printable invoices.
+- **Pricing, Offers & Coupons:** One zero-query quote calculator (`compute_order_quote` in `apps/orders/selectors.py`) drives previews, cart mutations, signed checkout digests, and locked order creation. Supports MRP vs. selling price comparison, global/genre/book-scoped `Offer`s, and `PUBLIC` / `UNLISTED` / `TARGETED` `Coupon`s supporting `ALL_USERS`, `SPECIFIC_USERS`, `NEW_CUSTOMERS`, and `REPEAT_READERS` segments, plus free-delivery threshold progress (`₹499.00` net merchandise after coupons, `₹49.00` delivery below threshold).
+- **Order confirmation.** Checkout uses a signed 30-minute summary of the customer, books, quantities, unit prices, offers, coupon, discount, delivery and total. Changed terms require another confirmation. A first-order promotion excludes customers with non-cancelled orders. Repeat Readers need two delivered orders with simulated payment.
+- **Orders & Invoices:** Order history is paginated at `12` orders per page with at most `3` snapshot preview lines per card. Detail views and printable invoices retain all checkout-time lines. Orders advance from `PLACED` → `PROCESSING` → `SHIPPED` → `DELIVERED`. Customers can cancel a placed order. Operators may also cancel during processing. Cancellation restores stock and releases coupon usage once.
 
 ### 5. Custom Admin Operations Portal & Notifications (`apps/dashboard`)
-- **Operations Overview:** Revenue KPIs, order status breakdown, top-selling & top-rated book tables, low/out-of-stock watchlist, and CSV report export (`/manage/reports/export/`).
-- **Full Management Consoles:** CRUD & inline management for Books (with stock controls and cover URL/upload validation), Genres, Authors, Offers & Coupons, Order Status transitions, and User roles/accounts.
+- **Operations Overview:** Revenue KPIs, order status breakdown, top-selling & top-rated book tables, low/out-of-stock watchlist, and streaming chunked CSV report export (`/manage/reports/export/`).
+- **Full Management Consoles:** CRUD & inline management for Books (with stock controls and normalized JPEG, PNG and WebP uploads), Genres, Authors, independently paginated Offers & Coupons (with rate-limited user-search targeting instead of unbounded `<select>` dumps), Order Status transitions, and User roles/accounts.
 - **In-App Notifications & Theme System:** Notification bell for order updates and low/out-of-stock alerts, zero-flicker light/dark theme switching synchronized via `<meta name="color-scheme">` and `light-dark()` (`static/js/theme-init.js`), self-hosted variable WOFF2 fonts (`static/fonts/`), PWA manifest & PNG icons, and accessible `350px+` mobile-first layouts with `44px` touch targets.
 
 ---
@@ -49,10 +56,10 @@ Every Django app inside `apps/` adheres to a strict **4-layer separation of conc
 4. **`views.py`** — Thin controllers (`<25` lines per view) validating inputs, calling selectors/services, and returning responses.
 
 Additional repository conventions:
-- **Security & Modern Web Hardening:** Django `6.1` native nonce-based **Content Security Policy** (`ContentSecurityPolicyMiddleware` + `POST /core/csp-report/` + Trusted Types Report-Only), `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `FetchMetadataMiddleware` (`Sec-Fetch-*`), `HttpOnly` CSRF via `<meta name="csrf-token">`, `Clear-Site-Data` on logout, cache-backed rate limiting (`apps/core/ratelimit.py`), `ManifestStaticFilesStorage` hashed assets in production, bfcache-friendly caching on public catalogue routes, inline SVG sprites (`#icon-star`, `#icon-bookmark`), and JSON-LD `Book` metadata.
-- **Validation SSOT:** All regex patterns and field validators live in `apps/core/validators.py`.
-- **Styling SSOT:** All color tokens (`light-dark()` + AA-verified contrast), self-hosted `@font-face` rules, fluid typography (`clamp()`), spacing, and motion variables (`sibling-index()`, scroll-driven progress bar, native `@view-transition`) live in `static/css/tokens.css` and `static/css/motion.css` (no raw hex/rgb/hsl in feature CSS; no inline styles/scripts in HTML templates).
-- **Frontend JS:** Centralized `data-action` event delegation, shared `apiFetch()`, CSRF meta lookup, Trusted-Types-ready `DOMParser` partial swaps, and safe scroll-reveal in `static/js/core.js`.
+- **Security & Modern Web Hardening:** Django `6.1` native nonce-based **Content Security Policy** (`ContentSecurityPolicyMiddleware` + `POST /core/csp-report/` + Trusted Types Report-Only by default, configurable via `DJANGO_TRUSTED_TYPES_ENFORCE`), `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `FetchMetadataMiddleware` (`Sec-Fetch-*`), `HttpOnly` CSRF via `<meta name="csrf-token">`, `Clear-Site-Data` on logout, cache-backed rate limiting (`apps/core/ratelimit.py`), `ManifestStaticFilesStorage` hashed assets in production (`immutable` cache for hashed paths, `no-cache` revalidation for unhashed paths), bfcache-friendly caching on public catalogue routes, inline SVG sprites (`#icon-star`, `#icon-bookmark`), and an inert `application/json` book metadata block (`#book-jsonld`, emitted by Django's `json_script` helper rather than `application/ld+json`).
+- **Validation SSOT:** All regex patterns and field validators live in `apps/core/validators.py`; shared promotion field/domain validators live in `apps/orders/validators.py`.
+- **Styling SSOT:** All color tokens (`light-dark()` and semantic contrast tokens), self-hosted `@font-face` rules, fluid typography (`clamp()`), spacing, and motion variables (`sibling-index()`, scroll-driven progress bar, native `@view-transition`) live in `static/css/tokens.css` and `static/css/motion.css` (no raw hex/rgb/hsl in feature CSS; no inline styles/scripts in HTML templates). Checkout/payment styles live in `static/css/checkout.css` (loaded only on `/orders/checkout/`).
+- **Frontend JS:** Centralized `data-action` event delegation, shared `apiFetch()`, CSRF meta lookup, and safe scroll-reveal in `static/js/core.js`; isolated `DOMParser` fragment parsing boundary in `static/js/partials.js`; cart controls in `static/js/orders.js`; checkout/simulated-payment modal in `static/js/checkout.js` (loaded only on `/orders/checkout/`); promotion targeting search in `static/js/promotions.js` (loaded only on promotion forms). Trusted Types stays in **report-only mode** until a real Chromium pass validates zero violations with an audited sanitizer policy (no pass-through or global default policy is shipped).
 
 ---
 
@@ -71,19 +78,21 @@ online-books-system/
 ├── demo_data/             # Committed offline JSON fixtures (genres, authors, books, activity)
 ├── scripts/
 │   ├── install_gcp.sh     # Full Ubuntu/Debian GCP VM installer (PostgreSQL, Gunicorn, Nginx, SSL)
-│   └── load_gcp_demo.sh   # Idempotent migrate + collectstatic + load_demo_data helper
+│   └── load_gcp_demo.sh   # Local demo only, refuses privileged execution
 ├── static/
-│   ├── css/               # Design tokens, base layout, components, motion, app styles
+│   ├── css/               # Design tokens, base layout, components, motion, orders, checkout, app styles
 │   ├── fonts/             # Self-hosted Fraunces & Plus Jakarta Sans variable WOFF2 fonts
 │   ├── images/covers/     # 60 local book cover sets (JPG, WebP & AVIF; zero external runtime calls)
-│   ├── js/                # Theme init, core delegation/CSRF, app-specific scripts
+│   ├── js/                # theme-init, partials, core, catalogue, reading, orders, checkout, promotions
 │   └── manifest.webmanifest # PWA web app manifest
 ├── templates/             # Base layout, reusable component partials, feature templates
+├── tests/browser/         # Test-only Playwright + axe-core smoke & Trusted Types harness
 ├── .env.example           # Environment variable template
 ├── AGENTS.md              # Engineering & design Single Source of Truth
 ├── LICENSE                # MIT License
 ├── manage.py
-└── requirements.txt
+├── requirements.in       # Direct dependency pins
+└── requirements.txt      # Hash-locked installation set
 ```
 
 ---
@@ -91,7 +100,7 @@ online-books-system/
 ## Quick Start (Local Development)
 
 ### Prerequisites
-- Python **3.12+** (tested on Python 3.14)
+- Python **3.12–3.14**
 - `git`
 - Optional: **PostgreSQL 15+** (automatically uses local `db.sqlite3` fallback when `DATABASE_URL` is unset)
 
@@ -107,11 +116,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # 3. Install Python dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+python -m pip check
 
-# 4. Configure environment variables (optional for SQLite dev)
-cp .env.example .env
+# 4. Select the local demo environment on first install. Keep any existing .env.
+test -e .env || cp .env.example .env
 
 # 5. Apply migrations and load the reproducible 70-book offline demo dataset
 python manage.py migrate
@@ -121,7 +130,7 @@ python manage.py load_demo_data
 python manage.py runserver
 ```
 
-Visit `http://127.0.0.1:8000/`.
+Visit `http://127.0.0.1:8000/`. For an existing local setup, explicitly set `DJANGO_ENV=demo` and `DJANGO_DEBUG=True` to use fixtures. The demo commands can replace accounts and activity. Use an isolated database. For normal development use `DJANGO_ENV=development` and skip fixture loading. Never copy local settings or demo credentials to a public service.
 
 > **Minimal test seed:** The lightweight 24-book fixture command `python manage.py seed_books` is also preserved for quick unit testing.
 
@@ -144,63 +153,55 @@ After running `python manage.py load_demo_data`, the following accounts and prom
 
 ## Production Deployment on Google Cloud Platform (GCP VM)
 
-### Prerequisites on GCP
-1. Create an **Ubuntu 22.04 / 24.04 LTS** or **Debian 12** Compute Engine VM.
-2. In your GCP VPC Firewall rules, allow **HTTP (port 80)** and **HTTPS (port 443)** traffic.
-3. If hosting on a custom domain, point your domain's DNS **A record** to the VM's external IP address.
+### Before deploying
 
-### One-Command Automated Installation
+Use a dedicated Ubuntu or Debian VM with systemd, Python 3.12–3.14 and a public DNS name pointing to the VM. Permit inbound TCP 80 for ACME and redirects, 443 for HTTPS and restricted administrative access. Keep the database, Redis and Gunicorn private. Verify DNS, firewall rules and time synchronization before installation.
 
-Clone the repository onto the VM and run [`scripts/install_gcp.sh`](scripts/install_gcp.sh) with `sudo`:
+For an upgrade, stop writes and back up PostgreSQL, uploaded media and the protected environment file to encrypted off-host storage. Test restoration in isolation. The installer requires database and application object ownership by `obs_migrate`. It stops on legacy database ownership. Rehearse ownership transfer and copy legacy media before switching over. Remove all old demo accounts and rotate exposed secrets. Disabling imports leaves existing records untouched.
+
+The account migration chooses the newest saved address for any user who has addresses but no default, then synchronizes the profile address. Existing email addresses start unconfirmed.
+
+The forward-only `orders.0004_reconcile_orders` migration takes legacy customer, catalogue and coupon descriptions from the values still available. Original values that changed before migration cannot be recovered automatically. Investigate amount mismatches, excess coupon use, invalid reading states, duplicate default addresses, out-of-range prices and quantities before retrying migrations. Rollback requires restoring a matching backup and release. New orders accept up to 100,000 copies per line, a maximum book price of ₹999,999.99 and totals below ₹100,000,000,000,000.00.
+
+### Installation and administrator enrollment
 
 ```bash
-git clone https://github.com/aryan-tid/online-books-system.git
-cd online-books-system
-sudo bash scripts/install_gcp.sh
+sudo bash scripts/install_gcp.sh --domain books.example.com --admin-email owner@example.com
 ```
 
-The installer interactively prompts you for:
-1. **Domain name or VM public IP** (e.g., `books.example.com`).
-2. **Store Administrator details & password** (email, username, first/last name, and password — saved directly as the live admin account instead of any default demo admin password).
-3. **Free HTTPS via Let's Encrypt Certbot** (automatically configures SSL & HTTP→HTTPS redirect if DNS is pointed).
-4. **Demo dataset loading** (loads `demo_data/*.json` into PostgreSQL offline while preserving your configured admin account).
+Enter a unique password of at least 12 characters at the private prompt for initial setup. An active superuser is left unchanged on reruns. For unattended installation pass `--yes` and inject `OBS_ADMIN_PASSWORD` through the deployment environment. Optional flags include `--email` for Certbot, `--admin-username`, `--admin-first-name` and `--admin-last-name`. There is no HTTP fallback or production demo import.
 
-What `install_gcp.sh` sets up automatically:
-- System packages (`python3`, `python3-venv`, `postgresql`, `nginx`, `certbot`, Pillow build dependencies including `libwebp-dev`).
-- PostgreSQL database `online_books_system` and dedicated user `obs_user` with a strong hex-generated password.
-- Python `.venv` with `requirements.txt` (including `gunicorn`).
-- Production `.env` (`DJANGO_DEBUG=False`, hex `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_CSP_ENFORCE=True`, `DJANGO_TRUSTED_PROXY_COUNT=1`, initial `DJANGO_SECURE_HSTS_SECONDS=300` rollout, `DATABASE_URL`) — safely preserving existing secret/HSTS/SSL settings on re-run.
-- `systemd` service `/etc/systemd/system/online-books-system.service` running Gunicorn on `127.0.0.1:8000` (auto-started on boot).
-- Nginx reverse proxy `/etc/nginx/sites-available/online-books-system` with `gzip`, modern MIME types (`image/avif`, `application/manifest+json`), edge security headers, `/media/` sandbox CSP, `immutable` caching **only** on content-hashed `ManifestStaticFilesStorage` assets, and `must-revalidate` caching on unhashed `/static/` files.
-- Re-run safe Certbot HTTPS setup (`--reinstall` if a cert already exists) followed by `manage.py check --deploy`.
-
-#### Non-Interactive Flags
+Before signing in, enroll the operator on a private, unrecorded terminal. Replace the final `admin` with the actual username. Enter the displayed key in a time-based authenticator, confirm the code and wait for the next code to sign in. Keep the key private. For verified device recovery, repeat with `--replace`.
 
 ```bash
-OBS_ADMIN_PASSWORD="StrongPassword123!" sudo --preserve-env=OBS_ADMIN_PASSWORD \
-  bash scripts/install_gcp.sh \
-  --domain books.example.com \
-  --admin-email admin@books.example.com \
-  --admin-username admin \
-  --admin-first-name Aryan \
-  --email you@example.com \
-  --yes
+sudo systemd-run --pty --wait --collect --uid=obs_migrate \
+  -p EnvironmentFile=/etc/leaf-spine.env -p WorkingDirectory=/opt/leaf-spine/current \
+  /opt/leaf-spine/current/.venv/bin/python manage.py enroll_admin admin
 ```
 
-Available flags: `--domain <host>`, `--email <email>`, `--admin-email <email>`, `--admin-username <name>`, `--admin-first-name <name>`, `--admin-last-name <name>`, `--skip-ssl`, `--skip-demo`, `-y/--yes`.
+Production portal sessions expire after an hour. The portal requires an active ADMIN or superuser and a verified authenticator. The conventional Django admin URL is disabled. Grant only the needed Django permissions through trusted operator tooling using the migration identity. Available permissions are `dashboard.manage_accounts`, `dashboard.manage_stock`, `dashboard.manage_catalogue`, `dashboard.manage_orders`, `dashboard.manage_promotions` and `dashboard.export_reports`. Creating a book requires both catalogue and stock permissions. Staff status alone does not confer access.
 
-#### Useful GCP Operations Commands
+### Configuration and operations
+
+- The default environment is production. Set a random `DJANGO_SECRET_KEY`, one public `DJANGO_ALLOWED_HOSTS` name, its HTTPS origin in `DJANGO_CSRF_TRUSTED_ORIGINS`, PostgreSQL `DATABASE_URL` and a dedicated Redis `CACHE_URL`. Leave debug off. HTTPS redirects, secure cookies and CSP enforcement are required. Set `DJANGO_TRUSTED_PROXY_COUNT=1` only behind the provided private Nginx proxy or equivalent header rewriting.
+- The installer writes root-only `/etc/leaf-spine.env`, releases under `/opt/leaf-spine` and media under `/var/lib/leaf-spine/media`. PostgreSQL uses peer authentication with separate migration and runtime roles. Redis uses a dedicated Unix socket. Daily `leaf-purge.timer` runs `purge_submissions` to remove expired signed-form receipts. On other platforms schedule this command daily.
+- HSTS starts at 300 seconds. Increase `DJANGO_SECURE_HSTS_SECONDS` after confirming reliable HTTPS. Enable `DJANGO_HSTS_INCLUDE_SUBDOMAINS=True` only after checking all subdomains. `DJANGO_HSTS_PRELOAD=True` also requires at least 31536000 seconds. Checks W005 and W021 are silenced only while the respective option is disabled. Restart the service after changes.
+- Check certificate renewal, HTTPS status, cache health, disk space, service errors, repeated throttling and backup restoration before opening access. Compare restored order counts, payment counts, payment amounts and order totals against the source.
 
 ```bash
-# Check application service status and live logs
-sudo systemctl status online-books-system
-sudo journalctl -u online-books-system -f
-
-# Re-run migrations, collectstatic, and idempotent demo data load
-bash scripts/load_gcp_demo.sh
+sudo systemctl status online-books-system leaf-cache leaf-purge.timer
+sudo journalctl -u online-books-system -n 100
+sudo nginx -t
+sudo certbot renew --dry-run
 ```
 
 ---
+
+### Account email delivery
+
+Development and demo environments print email to the local console. Keep the console private because links grant access to account actions. Tests use an in-memory mailbox.
+
+For production, set `EMAIL_HOST`, `EMAIL_PORT` (default `587`), `DEFAULT_FROM_EMAIL` and any required `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` credentials. The relay must support STARTTLS. The GCP service reads these settings from the optional root-owned, mode `0600` file `/etc/leaf-spine-mail.env`. Restart `online-books-system.service` after changing it. Without a host and sender the site displays an unavailable message for email changes and password recovery. Confirm delivery to a controlled mailbox before inviting users. Exclude tokens and login return URLs from proxy logs.
 
 ## Refreshing Demo Fixtures (Optional, Developer Use)
 
@@ -226,13 +227,35 @@ python manage.py optimize_covers
 
 ## Verification & Testing
 
-Run Django's migration check, system check, and test suite (89 tests):
+Run these with local configuration. Repeat on an isolated PostgreSQL database with permission to create test databases. SQLite skips the six concurrent row-lock tests. The suite uses an isolated in-memory cache. Verify the shared Redis instance independently during deployment.
 
 ```bash
 .venv/bin/python manage.py makemigrations --check --dry-run
 .venv/bin/python manage.py check
-.venv/bin/python manage.py test
+.venv/bin/python manage.py test --noinput
+for file in static/js/*.js; do node --check "$file" || exit 1; done
 ```
+
+Key Phase 3 suites included in `manage.py test`:
+- `apps.core.test_architecture` — AST checks for duplicate service definitions, `<25`-line views (including decorators), direct ORM calls in views, raw CSS colors outside `tokens.css`, inline styles/scripts/event handlers, plus rendered duplicate-ID and broken-label checks.
+- `apps.core.test_performance` — route SQL budgets, 70→700 concentrated growth checks across shelves/genres/authors/overview, 40-order pagination check, 1,200-row streaming CSV memory bound, and 40-offer pricing query budget.
+- `apps.core.test_phase3` — zero-query `compute_order_quote` parity, delivery thresholds (`₹498.99` / `₹499.00` / `₹499.01`), SQL recommendation ranking parity, scoped `/core/state/?book_ids=...`, admin promo pagination & user search permissions, `ManifestStaticFilesStorage` cover hashing, and `DJANGO_TRUSTED_TYPES_ENFORCE` CSP toggle.
+
+Test-only browser harness (excluded from `requirements.txt`):
+
+```bash
+npm --prefix tests/browser install --no-audit --no-fund
+npx --prefix tests/browser playwright install --with-deps chromium
+OBS_BASE_URL=http://127.0.0.1:8000 npm --prefix tests/browser run test:smoke
+OBS_BASE_URL=http://127.0.0.1:8000 npm --prefix tests/browser run test:trusted-types
+```
+
+For dependency updates, review direct pins in `requirements.in`, regenerate hashes with `uv pip compile --universal --python-version 3.12 --generate-hashes --no-header requirements.in -o requirements.txt`, and test a clean installation. CI runs SQLite (including deploy check and `collectstatic`), PostgreSQL 18, JS syntax checks, `shellcheck`, and the Playwright smoke suite.
+
+### Current Unverified Gates
+- PostgreSQL 18 runtime query plans and concurrent row-lock tests require a PostgreSQL service (configured in CI).
+- Live Chromium Playwright/axe-core execution, Trusted Types enforcement traces, and font preload LCP/CLS comparisons require a browser runner.
+- Physical screen-reader testing, live SMTP delivery, and GCP VM deployment rehearsal (Nginx headers, Certbot, Redis Unix socket, backup/restore) require staging infrastructure.
 
 ---
 

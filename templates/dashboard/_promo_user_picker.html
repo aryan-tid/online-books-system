@@ -1,0 +1,19 @@
+<div class="form-field promo-user-picker" data-user-search-url="{% url 'dashboard:manage_promo_user_search' %}" data-select-id="{{ field.id_for_label }}">
+    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+    <div class="promo-user-search-row">
+        <label for="{{ field.id_for_label }}-search" class="sr-only">Search active users to target</label>
+        <input
+            id="{{ field.id_for_label }}-search"
+            type="search"
+            class="form-control"
+            placeholder="Search username or email to add…"
+            autocomplete="off"
+            data-action="promo-user-search"
+        >
+        <button type="button" class="btn btn-secondary btn-sm" data-action="promo-user-search-run">Find</button>
+    </div>
+    <ul class="promo-user-results" aria-live="polite" hidden></ul>
+    {{ field }}
+    <p class="form-help">Search and add specific accounts above; selected accounts stay highlighted here.</p>
+    {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+</div>

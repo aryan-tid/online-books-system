@@ -60,7 +60,7 @@
     --accent-secondary-soft: #F9EFE6;
     --rating-star: #C96A12;
     --rating-star-text: #9A4D1C;
-    --star-empty: #D2C9BA;
+    --star-empty: var(--border-control);
 
     /* Semantic Status Colors */
     --status-success-bg: #E6F4EC;
@@ -76,6 +76,7 @@
     /* Borders & Focus */
     --border-subtle: #E5DDD0;
     --border-strong: #CCC2B1;
+    --border-control: #857C71;
     --focus-ring: #1B4D3E;
 
     /* Tactile Book Spine & Surface Elevation */
@@ -158,7 +159,7 @@
         --accent-secondary-soft: light-dark(#F9EFE6, #292018);
         --rating-star: light-dark(#C96A12, #FBBF24);
         --rating-star-text: light-dark(#9A4D1C, #FBBF24);
-        --star-empty: light-dark(#D2C9BA, #3D423E);
+        --star-empty: var(--border-control);
 
         --status-success-bg: light-dark(#E6F4EC, #142B21);
         --status-success-text: light-dark(#165B38, #7BE3B5);
@@ -172,6 +173,7 @@
 
         --border-subtle: light-dark(#E5DDD0, #2B302D);
         --border-strong: light-dark(#CCC2B1, #3E4541);
+        --border-control: light-dark(#857C71, #858F87);
         --focus-ring: light-dark(#1B4D3E, #64C6A6);
 
         --shadow-sm: light-dark(0 1px 2px rgba(28, 25, 23, 0.05), 0 1px 3px rgba(0, 0, 0, 0.35));
@@ -206,7 +208,7 @@
         --accent-secondary-soft: #292018;
         --rating-star: #FBBF24;
         --rating-star-text: #FBBF24;
-        --star-empty: #3D423E;
+        --star-empty: var(--border-control);
         --status-success-bg: #142B21;
         --status-success-text: #7BE3B5;
         --status-warning-bg: #2D2212;
@@ -218,6 +220,7 @@
         --status-info-text: #B4B0A8;
         --border-subtle: #2B302D;
         --border-strong: #3E4541;
+        --border-control: #858F87;
         --focus-ring: #64C6A6;
         --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
         --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);

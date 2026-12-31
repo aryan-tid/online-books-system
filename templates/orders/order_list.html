@@ -35,21 +35,16 @@
                             </div>
                         </div>
 
-                        {% if order.status == "DELIVERED" %}
-                            {% include "components/_status_badge.html" with label=order.get_status_display variant="success" %}
-                        {% elif order.status == "CANCELLED" %}
-                            {% include "components/_status_badge.html" with label=order.get_status_display variant="danger" %}
-                        {% elif order.status == "PROCESSING" or order.status == "SHIPPED" %}
-                            {% include "components/_status_badge.html" with label=order.get_status_display variant="warning" %}
-                        {% else %}
-                            {% include "components/_status_badge.html" with label=order.get_status_display variant="neutral" %}
-                        {% endif %}
+                        {% include "components/_order_status_badge.html" with order=order %}
                     </div>
 
                     <div class="order-card-items-preview">
-                        {% for item in order.items.all %}
-                            <span>{{ item.book.title }} (&times;{{ item.quantity }}){% if not forloop.last %},{% endif %}</span>
+                        {% for item in order.preview_items %}
+                            <span>{{ item.book_title }} (&times;{{ item.quantity }}){% if not forloop.last %},{% endif %}</span>
                         {% endfor %}
+                        {% if order.remaining_items_count %}
+                            <span class="form-help">+{{ order.remaining_items_count }} more item{{ order.remaining_items_count|pluralize }}</span>
+                        {% endif %}
                     </div>
 
                     <div class="order-card-footer">
@@ -62,6 +57,7 @@
                 </article>
             {% endfor %}
         </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Order history pages" %}
     {% else %}
         {% url 'catalogue:book_list' as browse_url %}
         {% include "components/_empty_state.html" with title="No orders placed yet" description="Once you complete checkout, your order tracking and printable receipts will appear here." action_label="Explore Books" action_url=browse_url %}

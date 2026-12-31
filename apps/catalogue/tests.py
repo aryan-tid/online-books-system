@@ -1,6 +1,5 @@
 """Unit and integration tests for Thread 2 catalogue seeder, selectors, and views."""
 
-import re
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -9,6 +8,8 @@ from django.core.management import call_command
 from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from apps.core.testing import form_token
+from django.utils import timezone
 
 from apps.catalogue.models import Author, Book, Genre, Review
 from apps.catalogue.selectors import (
@@ -107,14 +108,14 @@ class CatalogueSelectorsTests(TestCase):
 
         mid_price = search_and_filter_books(min_price="450", max_price="600")
         self.assertTrue(mid_price.exists())
-        self.assertTrue(all(450 <= b.price <= 600 for b in mid_price))
+        self.assertTrue(all(45000 <= b.effective_paise <= 60000 for b in mid_price))
 
     def test_sorting_options(self) -> None:
         asc = list(search_and_filter_books(sort_by="price_asc"))
-        self.assertEqual(asc, sorted(asc, key=lambda b: (b.price, b.title)))
+        self.assertEqual(asc, sorted(asc, key=lambda b: (b.effective_paise, b.title, b.pk)))
 
         desc = list(search_and_filter_books(sort_by="price_desc"))
-        self.assertEqual(desc, sorted(desc, key=lambda b: (-b.price, b.title)))
+        self.assertEqual(desc, sorted(desc, key=lambda b: (-b.effective_paise, b.title, b.pk)))
 
         by_rating = list(search_and_filter_books(sort_by="rating"))
         self.assertIsNotNone(by_rating[0].avg_rating)
@@ -128,7 +129,8 @@ class CatalogueSelectorsTests(TestCase):
         book = data["book"]
         self.assertEqual(book.review_count, 2)
         self.assertAlmostEqual(book.avg_rating, 4.5)
-        self.assertEqual(data["reviews"].count(), 2)
+        self.assertEqual(len(data["reviews"]), 2)
+        self.assertEqual(data["reviews_page_obj"].paginator.count, 2)
         related = list(data["related_books"])
         self.assertEqual(len(related), 4)
         self.assertNotIn(book, related)
@@ -287,34 +289,36 @@ class VerifiedReviewsAndRecommendationsTests(TestCase):
 
         detail = get_book_detail_with_related(self.book.slug, user=self.user)
         verified_map = {r.user_id: r.is_verified_buyer for r in detail["reviews"]}
-        self.assertTrue(verified_map[self.user.pk])
+        self.assertFalse(verified_map[self.user.pk])
         self.assertFalse(verified_map[self.second_user.pk])
 
-        # Completing via ReadingList also grants Verified Reader status
+        # Only delivered purchases can earn a purchase badge.
+        Order.objects.filter(user=self.user).update(status=Order.Status.DELIVERED)
         ReadingList.objects.create(
             user=self.second_user,
             book=self.book,
-            status=ReadingList.Status.COMPLETED,
+            status=ReadingList.Status.COMPLETED, completed_at=timezone.now(),
         )
         detail_after = get_book_detail_with_related(self.book.slug, user=self.user)
         verified_after = {r.user_id: r.is_verified_buyer for r in detail_after["reviews"]}
-        self.assertTrue(verified_after[self.second_user.pk])
+        self.assertFalse(verified_after[self.second_user.pk])
+        self.assertTrue(verified_after[self.user.pk])
 
         # Book detail page renders Verified Reader badge and review submission form
         self.client.login(username="reader", password="Reader@12345")
         res = self.client.get(reverse("catalogue:book_detail", kwargs={"slug": self.book.slug}))
-        self.assertContains(res, "Verified Reader")
+        self.assertContains(res, "Verified Purchase")
+        self.assertContains(res, "Marked as Read")
         self.assertContains(res, "Update Your Review")
 
         # POST review endpoint updates review
         detail_url = reverse("catalogue:book_detail", kwargs={"slug": self.book.slug})
         detail_html = self.client.get(detail_url).content.decode("utf-8")
-        token_match = re.search(r'name="submission_token"\s+value="([^"]+)"', detail_html)
-        self.assertIsNotNone(token_match)
-
+        review_path = reverse("catalogue:submit_review", args=[self.book.slug])
+        token = form_token(detail_html, review_path)
         post_res = self.client.post(
             reverse("catalogue:submit_review", kwargs={"slug": self.book.slug}),
-            {"submission_token": token_match.group(1), "rating": 5, "comment": "Submitted via detail form."},
+            {"submission_token": token, "rating": 5, "comment": "Submitted via detail form."},
         )
         self.assertEqual(post_res.status_code, 302)
         self.assertEqual(
@@ -324,7 +328,7 @@ class VerifiedReviewsAndRecommendationsTests(TestCase):
 
         # Invalid review via AJAX preserves rating & returns 422 partial with field error
         detail_html_2 = self.client.get(detail_url).content.decode("utf-8")
-        token_2 = re.search(r'name="submission_token"\s+value="([^"]+)"', detail_html_2).group(1)
+        token_2 = form_token(detail_html_2, review_path)
         bad_review = self.client.post(
             reverse("catalogue:submit_review", kwargs={"slug": self.book.slug}),
             {"submission_token": token_2, "rating": 2, "comment": "   "},
@@ -347,7 +351,7 @@ class VerifiedReviewsAndRecommendationsTests(TestCase):
         ReadingList.objects.create(
             user=self.user,
             book=completed_fiction,
-            status=ReadingList.Status.COMPLETED,
+            status=ReadingList.Status.COMPLETED, completed_at=timezone.now(),
         )
 
         # Cancelled order should NOT exclude the book

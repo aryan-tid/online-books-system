@@ -1,56 +1,78 @@
-"""Single-use server-side form submission tokens for double-submit & replay protection."""
+"""Stateless form issuance, durable consumption, and checkout replay responses."""
 
-from __future__ import annotations
-
+import json
 import secrets
+from functools import wraps
+from hashlib import sha256
 
-from django.http import HttpRequest
+from django.contrib import messages
+from django.core import signing
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect
 
-SESSION_KEY = "_obs_idempotency_tokens"
-MAX_TOKENS = 128
+from .http import is_ajax_request
+from .services import execute_submission
 
-
-def _extract_token(request: HttpRequest) -> str:
-    """Read submission token from POST body or X-Submission-Token header."""
-    return str(
-        request.POST.get("submission_token")
-        or request.headers.get("X-Submission-Token")
-        or ""
-    ).strip()
+TOKEN_LIFETIME = 7200
 
 
-def issue_submission_token(request: HttpRequest) -> str:
-    """Issue and store a single-use submission token in the session (FIFO bounded)."""
-    token = secrets.token_urlsafe(24)
-    tokens = list(request.session.get(SESSION_KEY, []))
-    tokens.append(token)
-    if len(tokens) > MAX_TOKENS:
-        tokens = tokens[-MAX_TOKENS:]
-    request.session[SESSION_KEY] = tokens
-    request.session.modified = True
-    return token
+def _signer(request, action):
+    # The session identifier is part of the signing salt, never the rendered token.
+    return signing.TimestampSigner(salt=f"obs.form:{request.user.pk}:{request.session.session_key}:{action}")
 
 
-def is_submission_token_valid(request: HttpRequest) -> bool:
-    """Check whether a required single-use form token is present and unused."""
-    submitted = _extract_token(request)
-    if not submitted:
-        return False
-    tokens = list(request.session.get(SESSION_KEY, []))
-    return submitted in tokens
+def issue_submission_token(request, action):
+    return _signer(request, action).sign(secrets.token_urlsafe(24))
 
 
-def consume_submission_token(request: HttpRequest) -> bool:
-    """Strictly validate and atomically consume a single-use form token."""
-    submitted = _extract_token(request)
-    if not submitted:
-        return False
+def _fingerprint(request):
+    data = [(k, request.POST.getlist(k)) for k in sorted(request.POST)
+            if k not in {"csrfmiddlewaretoken", "submission_token"}]
+    for name in sorted(request.FILES):
+        for upload in request.FILES.getlist(name):
+            digest = sha256()
+            for chunk in upload.chunks():
+                digest.update(chunk)
+            upload.seek(0)
+            data.append((name, digest.hexdigest()))
+    return sha256(json.dumps(data).encode()).hexdigest()
 
-    tokens = list(request.session.get(SESSION_KEY, []))
-    if submitted not in tokens:
-        return False
 
-    tokens.remove(submitted)
-    request.session[SESSION_KEY] = tokens
-    request.session.modified = True
-    return True
+def _reject(request, message):
+    if is_ajax_request(request):
+        return JsonResponse({"error": message, "refresh": True}, status=409)
+    return HttpResponse(message, content_type="text/plain", status=409)
+
+
+def single_submission(view):
+    """Protect POSTs after authorization. Never cache response HTML or submitted PII."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if request.method != "POST":
+            return view(request, *args, **kwargs)
+        token = request.POST.get("submission_token") or request.headers.get("X-Submission-Token", "")
+        try:
+            _signer(request, request.path).unsign(token, max_age=TOKEN_LIFETIME)
+        except signing.SignatureExpired:
+            return _reject(request, "This form expired. Refresh the page and try again.")
+        except signing.BadSignature:
+            return _reject(request, "Invalid form token. Refresh the page and try again.")
+
+        fingerprint = _fingerprint(request)
+        record, response = execute_submission(
+            key=sha256(token.encode()).hexdigest(), user=request.user, action=request.path,
+            fingerprint=fingerprint, lifetime=TOKEN_LIFETIME, operation=lambda: view(request, *args, **kwargs),
+        )
+        if response is not None:
+            return response
+        if record.fingerprint != fingerprint:
+            return _reject(request, "This form was submitted with different details. Refresh the page.")
+        message = "This request was already processed."
+        if not record.result_url:
+            return _reject(request, message)
+        if is_ajax_request(request):
+            return JsonResponse({"redirect_url": record.result_url, "message": message})
+        messages.info(request, message)
+        return redirect(record.result_url)
+
+    return wrapped

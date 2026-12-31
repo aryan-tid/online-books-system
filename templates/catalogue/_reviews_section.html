@@ -45,7 +45,7 @@
             novalidate
         >
             {% csrf_token %}
-            {% idempotency_token %}
+            {% idempotency_token 'catalogue:submit_review' book.slug %}
             <div class="review-form-header">
                 <h3>{% if user_review %}Update Your Review{% else %}Write a Reader Review{% endif %}</h3>
                 <span class="form-help">Share your thoughts with fellow readers.</span>
@@ -98,7 +98,10 @@
                         <div class="review-author-meta">
                             <strong class="review-author">{{ review.user.display_name }}</strong>
                             {% if review.is_verified_buyer %}
-                                {% include "components/_status_badge.html" with label="Verified Reader" variant="success" %}
+                                {% include "components/_status_badge.html" with label="Verified Purchase" variant="success" %}
+                                <span class="sr-only">Delivered order with simulated payment</span>
+                            {% elif review.marked_as_read %}
+                                {% include "components/_status_badge.html" with label="Marked as Read" variant="neutral" %}
                             {% endif %}
                             <span class="review-date">{{ review.created_at|date:"M j, Y" }}</span>
                         </div>
@@ -110,6 +113,9 @@
                 </article>
             {% endfor %}
         </div>
+        {% if reviews_page_obj %}
+            {% include "components/_pagination.html" with page_obj=reviews_page_obj base_query_string="" pagination_label="Review pages" %}
+        {% endif %}
     {% else %}
         {% include "components/_empty_state.html" with title="No reviews yet" description="Readers have not left commentary for this edition yet." %}
     {% endif %}

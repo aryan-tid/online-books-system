@@ -10,7 +10,7 @@
 {% block content %}
 <section class="section" data-reveal>
     {% if book %}
-        {% include "dashboard/_manage_nav.html" with page_heading="Edit Book Edition" page_subtitle="Update metadata, pricing, cover, or inventory count for this edition." %}
+        {% include "dashboard/_manage_nav.html" with page_heading="Edit Book Edition" page_subtitle="Update metadata, pricing or cover for this edition." %}
     {% else %}
         {% include "dashboard/_manage_nav.html" with page_heading="Add New Book Edition" page_subtitle="Register a new title in the Leaf & Spine catalogue. Blank covers auto-generate an editorial SVG cover." %}
     {% endif %}
@@ -93,10 +93,14 @@
                 </div>
 
                 <div class="form-field">
+                    {% if form.stock %}
                     <label for="{{ form.stock.id_for_label }}" class="form-label">{{ form.stock.label }}</label>
                     {{ form.stock }}
                     {% if form.stock.errors %}
                         <div class="field-error">{{ form.stock.errors }}</div>
+                    {% endif %}
+                    {% else %}
+                        <p class="form-help">Use the Books inventory table to adjust stock.</p>
                     {% endif %}
                 </div>
 
@@ -145,12 +149,7 @@
                 </div>
 
                 <div class="form-field">
-                    <label for="{{ form.cover_url.id_for_label }}" class="form-label">{{ form.cover_url.label }}</label>
-                    {{ form.cover_url }}
-                    <span class="form-help">{{ form.cover_url.help_text }}</span>
-                    {% if form.cover_url.errors %}
-                        <div class="field-error">{{ form.cover_url.errors }}</div>
-                    {% endif %}
+                    <p class="form-help">Upload a JPEG, PNG or WebP up to 2 MB. Without an image, a cover is generated from the book details.</p>
                 </div>
             </div>
 

@@ -93,6 +93,7 @@
                 </article>
             {% endfor %}
         </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Genres pages" %}
     {% else %}
         {% url 'catalogue:genre_list' as reset_url %}
         {% include "components/_empty_state.html" with title="No matching genres found" description="Try another keyword or clear your filter to inspect all curated shelves." action_label="Show All Genres" action_url=reset_url %}

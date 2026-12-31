@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import json
 import os
+import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -158,6 +159,8 @@ class Command(BaseCommand):
             )
 
         if existing is not None:
+            if not existing.is_superuser or existing.email != override["email"] or existing.username != override["username"]:
+                raise CommandError("Administrator identity conflicts with an existing account.")
             admin_user = existing
             admin_user.email = override["email"]
             admin_user.username = override["username"]
@@ -191,6 +194,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options) -> None:
+        if not settings.ALLOW_DEMO_DATA:
+            raise CommandError("Demo fixtures require DJANGO_ENV=demo and DJANGO_DEBUG=True. Use createsuperuser.")
         admin_override = self._resolve_admin_override(options)
         if options.get("admin_only"):
             if admin_override is None:
@@ -258,7 +263,9 @@ class Command(BaseCommand):
                 else None
             )
             cover_url = (b.get("cover_url") or "").strip()
-            if cover_url.startswith("/static/"):
+            if not re.fullmatch(r"/static/images/covers/[0-9]{13}\.(?:jpg|jpeg|png|webp)", cover_url):
+                cover_url = ""
+            if cover_url:
                 rel_static = cover_url.removeprefix("/static/")
                 static_file = Path(settings.BASE_DIR) / "static" / rel_static
                 cover_url = static(rel_static) if static_file.exists() else ""
@@ -557,7 +564,11 @@ class Command(BaseCommand):
                 defaults={
                     "transaction_id": tx_id,
                     "amount": Decimal(pay_info["amount"]),
-                    "status": pay_info["status"],
+                    "status": {
+                        "FAILED": Payment.Status.CANCELLED,
+                        "PENDING": Payment.Status.PENDING,
+                        "COMPLETED": Payment.Status.SIMULATED,
+                    }[pay_info["status"]],
                     "paid_at": paid_at,
                 },
             )

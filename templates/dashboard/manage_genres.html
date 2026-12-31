@@ -14,7 +14,7 @@
     <div class="manage-taxonomy-top">
         <form method="post" action="{% url 'dashboard:manage_genres' %}" class="panel manage-taxonomy-create" novalidate>
             {% csrf_token %}
-            {% idempotency_token %}
+            {% idempotency_token 'dashboard:manage_genres' %}
             <h2>Add New Genre</h2>
             {% include "components/_form_errors.html" with form=form %}
             <div class="form-field">

@@ -6,7 +6,7 @@
     </td>
     <td data-label="Role &amp; Status">
         <div class="manage-inline-actions">
-            {% if managed_user.is_admin_role %}
+            {% if managed_user.has_admin_assignment %}
                 {% include "components/_status_badge.html" with label="Admin" variant="success" %}
             {% else %}
                 {% include "components/_status_badge.html" with label="Customer" variant="neutral" %}
@@ -21,6 +21,7 @@
         <span class="form-help">{{ managed_user.completed_count }} Completed &middot; {{ managed_user.reading_count }} Reading &middot; Goal {{ managed_user.annual_reading_goal }}</span>
     </td>
     <td data-label="Actions">
+        {% if managed_user|protected_from:request.user %}Protected account{% else %}
         <div class="manage-inline-actions">
             <a
                 href="{% url 'dashboard:manage_user_edit' managed_user.pk %}"
@@ -43,13 +44,13 @@
                     data-ajax-form
                     data-swap-target="#manage-user-{{ managed_user.pk }}"
                     data-confirm-title="Change User Role"
-                    data-confirm="{% if managed_user.is_admin_role %}Demote {{ managed_user.display_name }} to Customer?{% else %}Promote {{ managed_user.display_name }} to Administrator?{% endif %}"
-                    data-confirm-ok="{% if managed_user.is_admin_role %}Demote{% else %}Promote{% endif %}"
+                    data-confirm="{% if managed_user.has_admin_assignment %}Demote {{ managed_user.display_name }} to Customer?{% else %}Promote {{ managed_user.display_name }} to Administrator?{% endif %}"
+                    data-confirm-ok="{% if managed_user.has_admin_assignment %}Demote{% else %}Promote{% endif %}"
                     class="manage-inline-form"
                 >
                     {% csrf_token %}
-                    {% idempotency_token %}
-                    {% if managed_user.is_admin_role %}
+                    {% idempotency_token 'dashboard:manage_user_role' managed_user.pk %}
+                    {% if managed_user.has_admin_assignment %}
                         <input type="hidden" name="role" value="CUSTOMER">
                         <button
                             type="submit"
@@ -87,7 +88,7 @@
                     class="manage-inline-form"
                 >
                     {% csrf_token %}
-                    {% idempotency_token %}
+                    {% idempotency_token 'dashboard:manage_user_delete' managed_user.pk %}
                     <button
                         type="submit"
                         class="btn-icon btn-icon--danger"
@@ -101,5 +102,6 @@
                 </form>
             {% endif %}
         </div>
+        {% endif %}
     </td>
 </tr>

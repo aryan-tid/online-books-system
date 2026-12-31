@@ -54,7 +54,7 @@
                 <div class="hero-covers-row">
                     {% for book in featured_books|slice:":3" %}
                         <a href="{% url 'catalogue:book_detail' book.slug %}" class="hero-cover-card">
-                            {% include "components/_book_cover.html" with book=book link_book=False priority=True %}
+                            {% include "components/_book_cover.html" with book=book link_book=False priority=forloop.first %}
                             <span class="hero-cover-caption">
                                 <span class="hero-cover-book-title">{{ book.title }}</span>
                                 <span class="hero-cover-book-author">{{ book.author.name }}</span>
@@ -100,7 +100,7 @@
                 {% endif %}
             </a>
         {% empty %}
-            {% include "components/_empty_state.html" with title="No genres catalogued yet" description="Run the database seeder to populate curated genre shelves." %}
+            {% include "components/_empty_state.html" with title="No genres catalogued yet" description="New shelves will appear here as books arrive." %}
         {% endfor %}
     </div>
 </section>

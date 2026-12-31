@@ -1,7 +1,7 @@
 {% load core_tags %}
 <form method="post" action="{{ form_action }}" class="form-grid" novalidate>
     {% csrf_token %}
-    {% idempotency_token %}
+    {% idempotency_token form_action %}
     {% include "components/_form_errors.html" with form=form %}
 
     <div class="manage-form-columns">
@@ -28,11 +28,7 @@
             {{ form.target_segment }}
             {% if form.target_segment.errors %}<div class="field-error">{{ form.target_segment.errors }}</div>{% endif %}
         </div>
-        <div class="form-field">
-            <label for="{{ form.allowed_users.id_for_label }}" class="form-label">{{ form.allowed_users.label }}</label>
-            {{ form.allowed_users }}
-            {% if form.allowed_users.errors %}<div class="field-error">{{ form.allowed_users.errors }}</div>{% endif %}
-        </div>
+        {% include "dashboard/_promo_user_picker.html" with field=form.allowed_users %}
     </div>
 
     <div class="manage-form-columns manage-form-columns--two-up">

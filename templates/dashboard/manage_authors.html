@@ -14,7 +14,7 @@
     <div class="manage-taxonomy-top">
         <form method="post" action="{% url 'dashboard:manage_authors' %}" class="panel manage-taxonomy-create" novalidate>
             {% csrf_token %}
-            {% idempotency_token %}
+            {% idempotency_token 'dashboard:manage_authors' %}
             <h2>Add New Author</h2>
             {% include "components/_form_errors.html" with form=form %}
             <div class="form-field">

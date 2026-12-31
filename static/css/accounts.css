@@ -76,7 +76,7 @@
 
 .auth-footer-link {
     font-weight: 600;
-    color: var(--accent-primary);
+    color: var(--accent-link);
     text-decoration: underline;
     text-underline-offset: 2px;
 }
@@ -369,3 +369,16 @@
         color: var(--status-danger-text);
     }
 }
+
+.access-card input {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--touch-target-min);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: inherit;
+}
+.access-card .form-help ul { padding-inline-start: var(--space-4); }

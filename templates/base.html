@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#FAF7F2" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
     <title>{% block title %}Leaf &amp; Spine — Independent Bookshop{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}Leaf &amp; Spine is an independent online bookshop featuring curated editions, verified reader reviews, and personal reading-goal tracking.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}Leaf &amp; Spine is an independent online bookshop featuring curated editions, reader reviews, and personal reading-goal tracking.{% endblock %}">
     <link rel="canonical" href="{% block canonical_url %}{{ request.scheme }}://{{ request.get_host }}{{ request.path }}{% endblock %}">
     <meta property="og:site_name" content="Leaf &amp; Spine">
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
@@ -28,13 +28,14 @@
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/motion.css' %}">
     {% block extra_css %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/interaction.css' %}">
     {% block structured_data %}{% endblock %}
 </head>
 <body
     data-state-url="{% url 'core:state' %}"
-    {% if user.is_authenticated or request.resolver_match.app_name == 'orders' or request.resolver_match.app_name == 'reading' or request.resolver_match.app_name == 'accounts' %}
-        data-revalidate-on-restore="true"
-    {% endif %}
+    data-identity="{{ identity }}"
+    data-revalidate-on-restore="true"
+    data-catalogue="{% if request.resolver_match.app_name == 'catalogue' %}true{% else %}false{% endif %}"
     {% block body_attrs %}{% endblock %}
 >
     <a href="#main-content" class="sr-only skip-link">Skip to main content</a>
@@ -59,6 +60,7 @@
             </a>
 
             <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+                <button type="button" class="btn btn-ghost nav-close" data-action="close-mobile-nav">Close menu</button>
                 <ul class="nav-links">
                     <li><a href="{% url 'catalogue:home' %}" class="nav-link"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
                     <li><a href="{% url 'catalogue:book_list' %}" class="nav-link"{% if request.resolver_match.url_name == 'book_list' %} aria-current="page"{% endif %}>Browse Books</a></li>
@@ -285,6 +287,7 @@
         </div>
     </dialog>
 
+    <script src="{% static 'js/partials.js' %}" defer nonce="{{ csp_nonce }}"></script>
     <script src="{% static 'js/core.js' %}" defer nonce="{{ csp_nonce }}"></script>
     <script src="{% static 'js/reading.js' %}" defer nonce="{{ csp_nonce }}"></script>
     <script src="{% static 'js/orders.js' %}" defer nonce="{{ csp_nonce }}"></script>

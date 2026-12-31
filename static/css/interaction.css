@@ -1,0 +1,19 @@
+/* Shared interaction requirements apply after the individual page styles. */
+@media (pointer: coarse) {
+    body :is(button, .btn, .btn-icon, .form-control, .nav-link, .user-dropdown-link,
+        .nav-cart-icon-link, .avatar-trigger, .pagination-page, .library-tab, .manage-tab,
+        .coupon-input, .cart-inline-btn, .cart-qty-btn, .alert-close, .promo-drawer-summary,
+        .suggest-pill, .suggest-book-row, .filter-chip, .alpha-pill, .checkbox-field, .status-pill-btn) {
+        min-height: var(--touch-target-min);
+        min-width: var(--touch-target-min);
+    }
+    body .coupon-box :is(.coupon-input, button) {
+        min-height: var(--touch-target-min);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    body *:active, body *:hover { transition: none !important; }
+    body :is(button, .btn, .book-cover-frame, .book-card, .nav-link, .payment-option-card, .genre-pill-label) {
+        transform: none !important;
+    }
+}

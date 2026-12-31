@@ -2,17 +2,27 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
-from django.db.models import Avg, BooleanField, Case, Count, Exists, F, OuterRef, Prefetch, Q, QuerySet, Value, When
+from django.db.models import Avg, Case, Count, Exists, F, FloatField, OuterRef, Q, QuerySet, Subquery, Value, When
+from django.db.models.functions import Cast, Coalesce, Least
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
 from apps.orders.models import Order, OrderItem
-from apps.orders.selectors import attach_pricing_to_books, get_storefront_promo_strip
+from apps.orders.selectors import (
+    attach_pricing_to_books,
+    build_pricing_context,
+    delivered_paid_orders_q,
+    get_active_offers_for_user,
+    get_storefront_promo_strip,
+    with_effective_paise,
+)
 from apps.reading.models import ReadingList, Wishlist
 from apps.reading.selectors import get_user_book_states
 
@@ -27,6 +37,9 @@ SORT_OPTIONS = [
 
 VALID_SORT_KEYS = {key for key, _ in SORT_OPTIONS}
 BOOKS_PER_PAGE = 12
+GENRES_PER_PAGE = 12
+AUTHORS_PER_PAGE = 24
+REVIEWS_PER_PAGE = 10
 
 
 def _normalize_sort(sort_by: str | None) -> str:
@@ -48,15 +61,16 @@ def _apply_book_sort(queryset: QuerySet[Book], sort_by: str | None = "newest") -
     """Apply consistent editorial sorting to an annotated Book queryset."""
     normalized = _normalize_sort(sort_by)
     if normalized == "price_asc":
-        return queryset.order_by("price", "title")
+        return queryset.order_by("effective_paise", "title", "pk")
     if normalized == "price_desc":
-        return queryset.order_by("-price", "title")
+        return queryset.order_by("-effective_paise", "title", "pk")
     if normalized == "rating":
         return queryset.order_by(
             F("avg_rating").desc(nulls_last=True),
             "-review_count",
             "-created_at",
             "title",
+            "pk",
         )
     return queryset.order_by("-created_at", "-id")
 
@@ -67,7 +81,7 @@ def _parse_decimal(value: Any) -> Decimal | None:
         return None
     try:
         parsed = Decimal(str(value).strip())
-        return parsed if parsed >= 0 else None
+        return parsed if parsed.is_finite() and 0 <= parsed <= Decimal("100000000") else None
     except (InvalidOperation, ValueError):
         return None
 
@@ -101,6 +115,7 @@ def get_featured_books(limit: int = 8) -> QuerySet[Book]:
             "-review_count",
             "-stock",
             "title",
+            "pk",
         )[:limit]
     )
 
@@ -127,6 +142,7 @@ def search_and_filter_books(
     max_price: Decimal | str | float | None = None,
     in_stock_only: bool | str = False,
     sort_by: str = "newest",
+    *, user=None, active_offers=None,
 ) -> QuerySet[Book]:
     """Search across title, author, ISBN, and description with filters and sorting."""
     qs = _annotated_books_queryset()
@@ -153,11 +169,13 @@ def search_and_filter_books(
     if parsed_min is not None and parsed_max is not None and parsed_min > parsed_max:
         parsed_min, parsed_max = parsed_max, parsed_min
 
+    if parsed_min is not None or parsed_max is not None or sort_by in {"price_asc", "price_desc"}:
+        offers = active_offers if active_offers is not None else get_active_offers_for_user(user)
+        qs = with_effective_paise(qs, offers)
     if parsed_min is not None:
-        qs = qs.filter(price__gte=parsed_min)
-
+        qs = qs.filter(effective_paise__gte=int((parsed_min * 100).to_integral_value(rounding="ROUND_CEILING")))
     if parsed_max is not None:
-        qs = qs.filter(price__lte=parsed_max)
+        qs = qs.filter(effective_paise__lte=int(parsed_max * 100))
 
     if _parse_bool(in_stock_only):
         qs = qs.filter(stock__gt=0)
@@ -165,42 +183,40 @@ def search_and_filter_books(
     return _apply_book_sort(qs, sort_by)
 
 
-def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
-    """Return an annotated Book, verified reviews, related books, and user states."""
+def get_book_detail_with_related(slug: str, user: Any = None, *, review_page: str | int = 1) -> dict[str, Any]:
+    """Return an annotated Book, paginated verified reviews, related books, and user states."""
     book = get_object_or_404(_annotated_books_queryset(), slug=slug)
     purchased_subquery = OrderItem.objects.filter(
+        delivered_paid_orders_q("order__"),
         book=book,
         order__user_id=OuterRef("user_id"),
-    ).exclude(order__status=Order.Status.CANCELLED)
+    )
     completed_subquery = ReadingList.objects.filter(
         book=book,
         user_id=OuterRef("user_id"),
         status=ReadingList.Status.COMPLETED,
     )
-    reviews = (
+    reviews_qs = (
         book.reviews.select_related("user")
         .annotate(
-            is_verified_buyer=Case(
-                When(Exists(purchased_subquery), then=Value(True)),
-                When(Exists(completed_subquery), then=Value(True)),
-                default=Value(False),
-                output_field=BooleanField(),
-            )
+            is_verified_buyer=Exists(purchased_subquery),
+            marked_as_read=Exists(completed_subquery),
         )
-        .order_by("-created_at")
+        .order_by("-created_at", "-pk")
     )
+    reviews_page_obj = Paginator(reviews_qs, REVIEWS_PER_PAGE).get_page(review_page)
     more_by_author = list(
         _annotated_books_queryset()
         .filter(author=book.author)
         .exclude(pk=book.pk)
-        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")[:4]
+        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title", "pk")[:4]
     )
     author_book_ids = {b.pk for b in more_by_author}
     related_books = list(
         _annotated_books_queryset()
         .filter(genre=book.genre)
         .exclude(pk__in={book.pk, *author_book_ids})
-        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")[:4]
+        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title", "pk")[:4]
     )
     rating_counts = {
         row["rating"]: row["count"]
@@ -258,7 +274,8 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
     return {
         "book": book,
         "book_jsonld": book_jsonld,
-        "reviews": reviews,
+        "reviews": reviews_page_obj.object_list,
+        "reviews_page_obj": reviews_page_obj,
         "more_by_author": more_by_author,
         "related_books": related_books,
         "rating_breakdown": rating_breakdown,
@@ -272,7 +289,7 @@ def get_book_detail_with_related(slug: str, user: Any = None) -> dict[str, Any]:
 
 
 def get_personalized_recommendations(user: Any, limit: int = 4) -> list[Book]:
-    """Return deterministic, explainable book recommendations with reason tags."""
+    """Return deterministic, SQL-ranked book recommendations with reason tags."""
     if not user or not getattr(user, "is_authenticated", False):
         fallback = list(
             _annotated_books_queryset().order_by(
@@ -280,6 +297,7 @@ def get_personalized_recommendations(user: Any, limit: int = 4) -> list[Book]:
                 "-review_count",
                 "-stock",
                 "title",
+                "pk",
             )[:limit]
         )
         for book in fallback:
@@ -290,64 +308,60 @@ def get_personalized_recommendations(user: Any, limit: int = 4) -> list[Book]:
             )
         return fallback
 
-    completed_ids = set(
-        ReadingList.objects.filter(
-            user=user,
-            status__in=(ReadingList.Status.COMPLETED, ReadingList.Status.READING),
-        ).values_list("book_id", flat=True)
+    excluded_shelf = ReadingList.objects.filter(
+        user=user,
+        book_id=OuterRef("pk"),
+        status__in=(ReadingList.Status.COMPLETED, ReadingList.Status.READING),
     )
-    owned_ids = set(
-        OrderItem.objects.filter(order__user=user)
-        .exclude(order__status=Order.Status.CANCELLED)
-        .values_list("book_id", flat=True)
-    )
-    excluded_ids = completed_ids | owned_ids
+    excluded_owned = OrderItem.objects.filter(
+        order__user=user,
+        book_id=OuterRef("pk"),
+    ).exclude(order__status=Order.Status.CANCELLED)
 
-    fav_genre_ids = set(user.favorite_genres.values_list("id", flat=True))
-    high_rated_genre_ids = set(
-        Review.objects.filter(user=user, rating__gte=4).values_list("book__genre_id", flat=True)
+    fav_genre = user.favorite_genres.through.objects.filter(user_id=user.pk, genre_id=OuterRef("genre_id"))
+    high_rated_genre = Review.objects.filter(user=user, rating__gte=4, book__genre_id=OuterRef("genre_id"))
+    completed_genre = ReadingList.objects.filter(
+        user=user, status=ReadingList.Status.COMPLETED, book__genre_id=OuterRef("genre_id"),
     )
-    completed_genre_ids = set(
-        ReadingList.objects.filter(user=user, status=ReadingList.Status.COMPLETED).values_list(
-            "book__genre_id", flat=True
+    wishlist_genre = Wishlist.objects.filter(user=user, book__genre_id=OuterRef("genre_id"))
+
+    signal_expr = (
+        Case(When(Exists(fav_genre), then=Value(4.0)), default=Value(0.0), output_field=FloatField())
+        + Case(When(Exists(high_rated_genre), then=Value(3.0)), default=Value(0.0), output_field=FloatField())
+        + Case(When(Exists(completed_genre), then=Value(2.5)), default=Value(0.0), output_field=FloatField())
+        + Case(When(Exists(wishlist_genre), then=Value(2.0)), default=Value(0.0), output_field=FloatField())
+    )
+    stock_bonus = Case(When(stock__gt=0, then=Value(0.2)), default=Value(0.0), output_field=FloatField())
+    avg_expr = Coalesce(Cast(F("avg_rating"), FloatField()), Value(0.0), output_field=FloatField())
+    review_bonus = Cast(Least(F("review_count"), Value(10)), FloatField()) * Value(0.05)
+
+    recs = list(
+        _annotated_books_queryset()
+        .filter(~Exists(excluded_shelf), ~Exists(excluded_owned))
+        .annotate(
+            has_fav_genre=Exists(fav_genre),
+            has_high_rated_genre=Exists(high_rated_genre),
+            has_completed_genre=Exists(completed_genre),
+            has_wishlist_genre=Exists(wishlist_genre),
+            rec_avg=avg_expr,
+            rec_score=signal_expr + avg_expr + review_bonus + stock_bonus,
         )
+        .order_by("-rec_score", "-rec_avg", "-review_count", "title", "pk")[:limit]
     )
-    wishlist_genre_ids = set(
-        Wishlist.objects.filter(user=user).values_list("book__genre_id", flat=True)
-    )
-
-    candidates = list(_annotated_books_queryset().exclude(pk__in=excluded_ids))
-    scored: list[tuple[tuple[float, float, int, str], Book]] = []
-
-    for book in candidates:
-        signal_score = 0.0
-        reasons: list[str] = []
-
-        if book.genre_id in fav_genre_ids:
-            signal_score += 4.0
-            reasons.append(f"Matches your favorite genre: {book.genre.name}")
-        if book.genre_id in high_rated_genre_ids:
-            signal_score += 3.0
-            reasons.append(f"Because you highly rated books in {book.genre.name}")
-        if book.genre_id in completed_genre_ids:
-            signal_score += 2.5
-            reasons.append(f"Because you enjoyed books in {book.genre.name}")
-        if book.genre_id in wishlist_genre_ids:
-            signal_score += 2.0
-            reasons.append(f"Inspired by your wishlist in {book.genre.name}")
-
-        avg_rating = float(book.avg_rating or 0.0)
-        review_count = int(book.review_count or 0)
-        total_score = signal_score + avg_rating + min(review_count, 10) * 0.05 + (0.2 if book.is_in_stock else 0.0)
-        book.recommendation_reason = (
-            reasons[0]
-            if reasons
-            else ("Top-rated edition across our shelves" if book.avg_rating else "Curated archival pick")
-        )
-        scored.append(((-total_score, -avg_rating, -review_count, book.title), book))
-
-    scored.sort(key=lambda item: item[0])
-    return [book for _, book in scored[:limit]]
+    for book in recs:
+        if book.has_fav_genre:
+            book.recommendation_reason = f"Matches your favorite genre: {book.genre.name}"
+        elif book.has_high_rated_genre:
+            book.recommendation_reason = f"Because you highly rated books in {book.genre.name}"
+        elif book.has_completed_genre:
+            book.recommendation_reason = f"Because you enjoyed books in {book.genre.name}"
+        elif book.has_wishlist_genre:
+            book.recommendation_reason = f"Inspired by your wishlist in {book.genre.name}"
+        else:
+            book.recommendation_reason = (
+                "Top-rated edition across our shelves" if book.avg_rating else "Curated archival pick"
+            )
+    return recs
 
 
 def _author_initials(name: str) -> str:
@@ -360,39 +374,65 @@ def _author_initials(name: str) -> str:
     return "AU"
 
 
-def get_all_genres_directory(query: str | None = None) -> list[Genre]:
-    """Return genres annotated with counts, avg ratings, and top 3 prefetched books."""
+def get_genres_directory_context(query: str | None = None, page_number: str | int = 1) -> dict[str, Any]:
+    """Return paginated genres with counts, avg ratings, and SQL-bounded top 3 books each."""
     cleaned_query = (query or "").strip()
-    top_books_qs = (
-        Book.objects.select_related("author", "genre")
-        .annotate(avg_rating=Avg("reviews__rating"))
-        .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title")
-    )
     genres_qs = (
         Genre.objects.annotate(
             book_count=Count("books", distinct=True),
             avg_rating=Avg("books__reviews__rating"),
         )
         .filter(book_count__gt=0)
-        .prefetch_related(Prefetch("books", queryset=top_books_qs, to_attr="prefetched_books"))
+        .order_by("name", "pk")
     )
-
     if cleaned_query:
         genres_qs = genres_qs.filter(
             Q(name__icontains=cleaned_query) | Q(description__icontains=cleaned_query)
         )
 
-    genres = list(genres_qs.order_by("name"))
+    page_obj = Paginator(genres_qs, GENRES_PER_PAGE).get_page(page_number)
+    genres = list(page_obj.object_list)
+    genre_ids = [genre.pk for genre in genres]
+    top_by_genre: dict[int, list[Book]] = defaultdict(list)
+    if genre_ids:
+        top_pks = (
+            Book.objects.filter(genre_id=OuterRef("genre_id"))
+            .annotate(avg_rating=Avg("reviews__rating"))
+            .order_by(F("avg_rating").desc(nulls_last=True), "-created_at", "title", "pk")
+            .values("pk")[:3]
+        )
+        top_books = (
+            Book.objects.select_related("author", "genre")
+            .filter(genre_id__in=genre_ids, pk__in=Subquery(top_pks))
+            .annotate(avg_rating=Avg("reviews__rating"))
+            .order_by("genre_id", F("avg_rating").desc(nulls_last=True), "-created_at", "title", "pk")
+        )
+        for book in top_books:
+            if len(top_by_genre[book.genre_id]) < 3:
+                top_by_genre[book.genre_id].append(book)
     for genre in genres:
-        genre.top_books = list(getattr(genre, "prefetched_books", []))[:3]
-    return genres
+        genre.top_books = top_by_genre[genre.pk]
+
+    base_query_string = urlencode({"q": cleaned_query}) if cleaned_query else ""
+    return {
+        "genres": genres,
+        "page_obj": page_obj,
+        "query": cleaned_query,
+        "base_query_string": base_query_string,
+    }
+
+
+def get_all_genres_directory(query: str | None = None, page_number: str | int = 1) -> list[Genre]:
+    """Return a bounded page of genres annotated with counts, ratings, and top 3 books."""
+    return get_genres_directory_context(query=query, page_number=page_number)["genres"]
 
 
 def get_all_authors_directory(
     query: str | None = None,
     letter: str | None = None,
+    page_number: str | int = 1,
 ) -> dict[str, Any]:
-    """Return authors annotated with book count & avg rating, filtered by query and A-Z letter."""
+    """Return paginated authors annotated with book count & avg rating."""
     cleaned_query = (query or "").strip()
     cleaned_letter = (letter or "").strip().upper()
     if len(cleaned_letter) != 1 or not cleaned_letter.isalpha() or not cleaned_letter.isascii():
@@ -409,19 +449,23 @@ def get_all_authors_directory(
     if cleaned_letter:
         authors_qs = authors_qs.filter(name__istartswith=cleaned_letter)
 
-    authors = list(authors_qs.order_by("name"))
+    page_obj = Paginator(authors_qs.order_by("name", "pk"), AUTHORS_PER_PAGE).get_page(page_number)
+    authors = list(page_obj.object_list)
     for author in authors:
         author.initials = _author_initials(author.name)
 
+    params = {k: v for k, v in (("q", cleaned_query), ("letter", cleaned_letter)) if v}
     return {
         "authors": authors,
+        "page_obj": page_obj,
+        "base_query_string": urlencode(params),
         "query": cleaned_query,
         "selected_letter": cleaned_letter,
         "alphabet": list("ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
     }
 
 
-def get_search_suggestions(query: str | None, limit: int = 5) -> dict[str, Any]:
+def get_search_suggestions(query: str | None, limit: int = 5, *, user=None) -> dict[str, Any]:
     """Return lightweight JSON autocomplete matches for books, genres, and authors."""
     cleaned = (query or "").strip()
     if len(cleaned) < 2:
@@ -457,12 +501,12 @@ def get_search_suggestions(query: str | None, limit: int = 5) -> dict[str, Any]:
                 "slug": book.slug,
                 "author_name": book.author.name,
                 "genre_name": book.genre.name,
-                "price": f"{book.price:.2f}",
+                "price": f"{book.pricing['effective_price']:.2f}",
                 "display_cover": book.display_cover,
                 "is_in_stock": book.is_in_stock,
                 "url": reverse("catalogue:book_detail", kwargs={"slug": book.slug}),
             }
-            for book in books_qs
+            for book in attach_pricing_to_books(books_qs, user=user)
         ],
         "genres": [
             {
@@ -485,39 +529,66 @@ def get_search_suggestions(query: str | None, limit: int = 5) -> dict[str, Any]:
     }
 
 
-def get_genre_shelf(slug: str, sort_by: str = "newest", user: Any = None) -> dict[str, Any]:
-    """Return a Genre (with annotated count) and all its sorted annotated books."""
+def get_genre_shelf(
+    slug: str,
+    sort_by: str = "newest",
+    user: Any = None,
+    page_number: str | int = 1,
+) -> dict[str, Any]:
+    """Return a Genre and a paginated slice of its sorted, priced books."""
     genre = get_object_or_404(
         Genre.objects.annotate(book_count=Count("books", distinct=True)),
         slug=slug,
     )
     normalized_sort = _normalize_sort(sort_by)
-    books_qs = _apply_book_sort(_annotated_books_queryset().filter(genre=genre), normalized_sort)
-    books = attach_pricing_to_books(books_qs, user=user)
+    pricing_ctx = build_pricing_context(user=user)
+    books_qs = _annotated_books_queryset().filter(genre=genre)
+    if normalized_sort in {"price_asc", "price_desc"}:
+        books_qs = with_effective_paise(books_qs, pricing_ctx.active_offers)
+    page_obj = Paginator(_apply_book_sort(books_qs, normalized_sort), BOOKS_PER_PAGE).get_page(page_number)
+    books = attach_pricing_to_books(
+        page_obj.object_list, user=user, active_offers=pricing_ctx.active_offers, user_ctx=pricing_ctx.user_ctx,
+    )
     states = get_user_book_states(user, [book.pk for book in books])
     return {
         "genre": genre,
         "books": books,
+        "page_obj": page_obj,
+        "base_query_string": urlencode({"sort": normalized_sort}) if normalized_sort != "newest" else "",
         "sort_by": normalized_sort,
         "sort_options": SORT_OPTIONS,
-        "promo_strip_items": get_storefront_promo_strip(user=user, genre=genre, limit=3),
+        "promo_strip_items": get_storefront_promo_strip(
+            user=user, genre=genre, limit=3,
+            active_offers=pricing_ctx.active_offers, user_ctx=pricing_ctx.user_ctx,
+        ),
         **states,
     }
 
 
-def get_author_profile(author_id: int, sort_by: str = "newest", user: Any = None) -> dict[str, Any]:
-    """Return an Author (with bio and book count) and all their sorted annotated books."""
+def get_author_profile(
+    author_id: int,
+    sort_by: str = "newest",
+    user: Any = None,
+    page_number: str | int = 1,
+) -> dict[str, Any]:
+    """Return an Author profile and a paginated slice of their sorted, priced books."""
     author = get_object_or_404(
         Author.objects.annotate(book_count=Count("books", distinct=True)),
         pk=author_id,
     )
     normalized_sort = _normalize_sort(sort_by)
-    books_qs = _apply_book_sort(_annotated_books_queryset().filter(author=author), normalized_sort)
-    books = attach_pricing_to_books(books_qs, user=user)
+    offers = get_active_offers_for_user(user)
+    books_qs = _annotated_books_queryset().filter(author=author)
+    if normalized_sort in {"price_asc", "price_desc"}:
+        books_qs = with_effective_paise(books_qs, offers)
+    page_obj = Paginator(_apply_book_sort(books_qs, normalized_sort), BOOKS_PER_PAGE).get_page(page_number)
+    books = attach_pricing_to_books(page_obj.object_list, user=user, active_offers=offers)
     states = get_user_book_states(user, [book.pk for book in books])
     return {
         "author": author,
         "books": books,
+        "page_obj": page_obj,
+        "base_query_string": urlencode({"sort": normalized_sort}) if normalized_sort != "newest" else "",
         "sort_by": normalized_sort,
         "sort_options": SORT_OPTIONS,
         **states,
@@ -525,12 +596,18 @@ def get_author_profile(author_id: int, sort_by: str = "newest", user: Any = None
 
 
 def get_storefront_home_context(user: Any = None) -> dict[str, Any]:
-    """Build context for the Storefront Home page with user reading/wishlist state."""
+    """Build context for the Storefront Home page with one request-local pricing context."""
     featured_books = list(get_featured_books(limit=8))
     recent_books = list(get_recent_books(limit=8))
     is_auth = bool(user and getattr(user, "is_authenticated", False))
     recommended_books = get_personalized_recommendations(user, limit=4) if is_auth else []
-    attach_pricing_to_books([*featured_books, *recent_books, *recommended_books], user=user)
+    pricing_ctx = build_pricing_context(user=user)
+    attach_pricing_to_books(
+        [*featured_books, *recent_books, *recommended_books],
+        user=user,
+        active_offers=pricing_ctx.active_offers,
+        user_ctx=pricing_ctx.user_ctx,
+    )
     book_ids = (
         {book.pk for book in featured_books}
         | {book.pk for book in recent_books}
@@ -542,7 +619,9 @@ def get_storefront_home_context(user: Any = None) -> dict[str, Any]:
         "featured_books": featured_books,
         "recent_books": recent_books,
         "recommended_books": recommended_books,
-        "promo_strip_items": get_storefront_promo_strip(user=user, limit=4),
+        "promo_strip_items": get_storefront_promo_strip(
+            user=user, limit=4, active_offers=pricing_ctx.active_offers, user_ctx=pricing_ctx.user_ctx,
+        ),
         **states,
     }
 
@@ -575,7 +654,9 @@ def get_book_list_context(params: QueryDict, user: Any = None) -> dict[str, Any]
     in_stock_only = _parse_bool(params.get("in_stock"))
     sort_by = _normalize_sort(params.get("sort"))
 
+    offers = get_active_offers_for_user(user)
     books_qs = search_and_filter_books(
+        user=user, active_offers=offers,
         query=query,
         genre_slug=genre_slug,
         author_id=author_raw,
@@ -609,7 +690,7 @@ def get_book_list_context(params: QueryDict, user: Any = None) -> dict[str, Any]
 
     pagination_params = params.copy()
     pagination_params.pop("page", None)
-    attach_pricing_to_books(page_obj.object_list, user=user)
+    attach_pricing_to_books(page_obj.object_list, user=user, active_offers=offers)
     states = get_user_book_states(user, [book.pk for book in page_obj.object_list])
 
     return {

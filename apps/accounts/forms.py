@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
@@ -74,7 +76,7 @@ class CustomerRegistrationForm(forms.Form):
         ),
     )
     password = forms.CharField(
-        label="Password",
+        label="Password", strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "class": "form-control",
@@ -143,10 +145,18 @@ class CustomerLoginForm(forms.Form):
         ),
     )
 
+    admin_code = forms.RegexField(
+        regex=r"^[0-9]{6}$", required=False, label="Authenticator code (administrators only)",
+        widget=forms.TextInput(attrs={"class": "form-control", "inputmode": "numeric",
+                                     "autocomplete": "one-time-code", "maxlength": 6}),
+    )
+
     def __init__(self, request=None, *args, **kwargs) -> None:
         self.request = request
         self.user_cache = None
         super().__init__(*args, **kwargs)
+        if not settings.REQUIRE_ADMIN_OTP:
+            self.fields.pop("admin_code")
 
     def clean(self) -> dict:
         cleaned_data = super().clean()
@@ -163,11 +173,16 @@ class CustomerLoginForm(forms.Form):
                     username=matched_user.username,
                     password=password,
                 )
-                if self.user_cache is None and not matched_user.is_active:
-                    raise ValidationError("This account is currently inactive.")
+            else:
+                User().set_password(password)
 
             if self.user_cache is None:
                 raise ValidationError("Invalid email/username or password. Please try again.")
+
+            if self.user_cache.is_admin_role and settings.REQUIRE_ADMIN_OTP:
+                from .services import verify_admin_code
+
+                self.user_cache.otp_device = verify_admin_code(self.user_cache, cleaned_data.get("admin_code"))
 
         return cleaned_data
 
@@ -207,7 +222,7 @@ class ProfileUpdateForm(forms.ModelForm):
         ),
     )
     email = forms.EmailField(
-        required=True,
+        required=True, disabled=True,
         label="Email Address",
         widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
     )
@@ -392,3 +407,45 @@ class UserAddressForm(forms.ModelForm):
             "pincode",
             "is_default",
         ]
+
+class EmailChangeForm(forms.Form):
+    email = forms.EmailField(label="Email to confirm", max_length=254, widget=forms.EmailInput(
+        attrs={"autocomplete": "email", "class": "form-control"}))
+    password = forms.CharField(label="Current password", strip=False, widget=forms.PasswordInput(
+        attrs={"autocomplete": "current-password", "class": "form-control"}))
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exclude(pk=self.user.pk).exists():
+            raise ValidationError("That email address is unavailable.")
+        return email
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise ValidationError("Check your current password.")
+        return password
+
+
+class _SavePasswordMixin:
+    """Keep Django's validation and token handling, persisting only credential fields."""
+
+    def save(self, commit=True):
+        from .services import save_changed_password
+
+        user = super().save(commit=False)
+        if commit:
+            save_changed_password(user)
+        return user
+
+
+class ResetPasswordForm(_SavePasswordMixin, SetPasswordForm):
+    """Choose a new password after validating Django's reset token."""
+
+
+class ChangePasswordForm(_SavePasswordMixin, PasswordChangeForm):
+    """Also require the current password for signed-in changes."""

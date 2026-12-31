@@ -38,7 +38,11 @@
 <section class="section">
     <div class="results-toolbar shelf-toolbar">
         <p class="results-count">
-            Showing <strong>{{ genre.book_count }}</strong> edition{{ genre.book_count|pluralize }} in {{ genre.name }}
+            {% if page_obj.paginator.count %}
+                Showing <strong>{{ page_obj.start_index }}&ndash;{{ page_obj.end_index }}</strong> of <strong>{{ genre.book_count }}</strong> edition{{ genre.book_count|pluralize }} in {{ genre.name }}
+            {% else %}
+                Showing <strong>0</strong> editions in {{ genre.name }}
+            {% endif %}
         </p>
 
         <form method="get" action="{% url 'catalogue:genre_detail' genre.slug %}" class="sort-form">
@@ -59,6 +63,7 @@
                 {% include "components/_book_card.html" with book=book reveal=True reveal_delay=forloop.counter %}
             {% endfor %}
         </div>
+        {% include "components/_pagination.html" with page_obj=page_obj base_query_string=base_query_string pagination_label="Genre shelf pages" %}
     {% else %}
         {% url 'catalogue:book_list' as browse_url %}
         {% include "components/_empty_state.html" with title="No books on this shelf yet" description="Explore the full catalogue to find titles across other genres." action_label="Browse All Books" action_url=browse_url %}

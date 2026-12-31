@@ -9,7 +9,7 @@
         novalidate
     >
         {% csrf_token %}
-        {% idempotency_token %}
+        {% idempotency_token 'accounts:profile' %}
         {% include "components/_form_errors.html" with form=form %}
 
         <div class="profile-form-row">
@@ -34,6 +34,9 @@
             <div class="form-field">
                 <label for="{{ form.email.id_for_label }}" class="form-label">{{ form.email.label }}</label>
                 {{ form.email }}
+                <a href="{% url 'accounts:change_email' %}">{% if user.email_confirmed_at %}Change email{% else %}Confirm or change email{% endif %}</a>
+                {% if user.pending_email %}<p class="form-help">Awaiting confirmation at {{ user.pending_email }}.</p>{% endif %}
+                <a href="{% url 'accounts:password_change' %}">Change password</a>
                 {% if form.email.errors %}
                     <div class="field-error">{{ form.email.errors }}</div>
                 {% endif %}
